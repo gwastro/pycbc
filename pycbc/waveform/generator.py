@@ -1423,7 +1423,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
                     ulms[det] = ulm
                     vlms[det] = vlm
                 ulms = strain.apply_gates_to_fd(ulms, self.gates)
-                vlms = strain.apply_gates_to_fd(ulms, self.gates)
+                vlms = strain.apply_gates_to_fd(vlms, self.gates)
                 for det in ulms:
                     h[det][mode] = (ulms[det], vlms[det])
         return h
