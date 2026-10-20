@@ -28,6 +28,7 @@
 """Splits a table in an xml file into multiple pieces."""
 
 import argparse
+import itertools
 
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
@@ -175,7 +176,7 @@ index_list = [round(num_per_file * idx) for idx in range(num_files)]
 index_list.append(length)
 assert index_list[0] == 0
 
-for num, (idx1, idx2) in enumerate(zip(index_list[:-1], index_list[1:], strict=True)):
+for num, (idx1, idx2) in enumerate(itertools.pairwise(index_list)):
     assert idx2 > idx1
     # create a blank xml document and add the process id
     outdoc = ligolw.Document()

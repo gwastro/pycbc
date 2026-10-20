@@ -6,6 +6,7 @@ except ImportError:
     # fpconst is not part of the standard library and might not be available
     PosInf = float("+inf")
     NegInf = float("-inf")
+import itertools
 import logging
 import math
 
@@ -136,7 +137,7 @@ class IrregularBins(Bins):
         if len(boundaries) < 2:
             raise ValueError("less than two boundaries provided")
         boundaries = tuple(boundaries)
-        if any(a > b for a, b in zip(boundaries[:-1], boundaries[1:], strict=True)):
+        if any(a > b for a, b in itertools.pairwise(boundaries)):
             raise ValueError("non-monotonic boundaries provided")
 
         self.boundaries = boundaries
