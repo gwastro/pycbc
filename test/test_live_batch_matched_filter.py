@@ -76,7 +76,7 @@ class _FakeStrain(object):
 
     def overwhitened_data(self, delta_f):
         if delta_f not in self.cache:
-            flen = int(round(SAMPLE_RATE / delta_f)) // 2 + 1
+            flen = round(SAMPLE_RATE / delta_f) // 2 + 1
             stilde = _random_fseries(self.rng, flen, delta_f)
             stilde.psd = FrequencySeries(
                 numpy.ones(flen, dtype=numpy.float32), delta_f=delta_f

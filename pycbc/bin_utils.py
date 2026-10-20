@@ -211,7 +211,7 @@ class LinearBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((x - self.minv) / self.delta))
+            return math.floor((x - self.minv) / self.delta)
         if x == self.maxv:
             # special "measure zero" corner case
             return len(self) - 1
@@ -279,7 +279,7 @@ class LinearPlusOverflowBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((x - self.minv) / self.delta)) + 1
+            return math.floor((x - self.minv) / self.delta) + 1
         if x >= self.maxv:
             # +infinity overflow bin
             return len(self) - 1
@@ -343,7 +343,7 @@ class LogarithmicBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((math.log(x) - math.log(self.minv)) / self.delta))
+            return math.floor((math.log(x) - math.log(self.minv)) / self.delta)
         if x == self.maxv:
             # special "measure zero" corner case
             return len(self) - 1
@@ -415,7 +415,7 @@ class LogarithmicPlusOverflowBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return 1 + int(math.floor((math.log(x) - math.log(self.minv)) / self.delta))
+            return 1 + math.floor((math.log(x) - math.log(self.minv)) / self.delta)
         if x >= self.maxv:
             # infinity overflow bin
             return len(self) - 1

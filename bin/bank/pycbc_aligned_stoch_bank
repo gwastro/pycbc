@@ -145,7 +145,7 @@ logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
 nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
-num_samples = int(round(nyquist_freq / opts.delta_f)) + 1
+num_samples = round(nyquist_freq / opts.delta_f) + 1
 psd = pycbc.psd.from_cli(
     opts,
     length=num_samples,

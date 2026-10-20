@@ -604,10 +604,8 @@ class JobSegmenter:
             return
 
         # How many jobs do we need
-        self.num_jobs = int(
-            math.ceil(
-                (self.curr_seg_length - self.data_loss) / float(self.valid_length)
-            )
+        self.num_jobs = math.ceil(
+            (self.curr_seg_length - self.data_loss) / float(self.valid_length)
         )
 
         if self.curr_seg_length == self.data_length:

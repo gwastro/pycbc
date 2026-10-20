@@ -78,7 +78,7 @@ class FixedSamples:
 
         # First dimension
         u1 = original[self.params[0]]
-        i1 = int(round(u1 * len(self.p1)))
+        i1 = round(u1 * len(self.p1))
         if i1 >= len(self.p1):
             i1 = len(self.p1) - 1
         i1 = max(i1, 0)
@@ -100,7 +100,7 @@ class FixedSamples:
         order = p2part.argsort()
         p2part = numpy.array(p2part[order], ndmin=1)
 
-        i2 = int(round(u2 * len(p2part)))
+        i2 = round(u2 * len(p2part))
         if i2 >= len(p2part):
             i2 = len(p2part) - 1
         i2 = max(i2, 0)

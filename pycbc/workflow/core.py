@@ -1438,7 +1438,7 @@ class File(pegasus_workflow.File):
         # Follow the frame convention of using integer filenames,
         # but stretching to cover partially covered seconds.
         start = int(segment[0])
-        end = int(math.ceil(segment[1]))
+        end = math.ceil(segment[1])
         duration = str(end - start)
         start = str(start)
 

@@ -42,8 +42,8 @@ def fd_sine_gaussian(amp, quality, central_frequency, fmin, fmax, delta_f):
     # function. If further speed up is needed caching the v vector and
     # avoiding a numpy.zeros call would be the next thing to speed up.
     # After that the numpy.exp call dominates.
-    kmin = int(round(fmin / delta_f))
-    kmax = int(round(fmax / delta_f))
+    kmin = round(fmin / delta_f)
+    kmax = round(fmax / delta_f)
 
     pi = numpy.pi
     tau = quality / (2 * pi * central_frequency)
