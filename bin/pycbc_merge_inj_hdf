@@ -93,8 +93,7 @@ if __name__ == "__main__":
 
     new_inj_table = []
     for inj_set in injection_tables:
-        for inj in inj_set:
-            new_inj_table.append(inj)
+        new_inj_table.extend(inj_set)
 
     # Store injections sorted by coalescence time
     new_inj_table.sort(key=get_gc_end_time)

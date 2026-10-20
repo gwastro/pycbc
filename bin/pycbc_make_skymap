@@ -284,8 +284,7 @@ def main(
         ]
 
         command.append("--approximant")
-        for apx in approximant:
-            command.append(apx)
+        command.extend(approximant)
         if f_upper:
             command.append("--high-frequency-cutoff")
             command.append(str(f_upper))
@@ -343,8 +342,7 @@ def main(
                 raise RuntimeError(msg)
 
             command.append("--frame-files")
-            for custom_frame in custom_frame_files[ifo]:
-                command.append(custom_frame)
+            command.extend(custom_frame_files[ifo])
 
         # create and open a file to record the
         # single-template process' stdout and stderr
