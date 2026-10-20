@@ -99,7 +99,7 @@ def format_lmns(lmns):
     elif isinstance(lmns, list):
         pass
     else:
-        raise ValueError(
+        raise TypeError(
             "Format of parameter lmns not recognized. See "
             "approximant documentation for more info."
         )
@@ -307,10 +307,12 @@ def lm_deltat(freqs, damping_times):
         for lmn in freqs:
             dt[lmn] = 1.0 / qnm_freq_decay(freqs[lmn], damping_times[lmn], 1.0 / 1000)
         delta_t = min(dt.values())
-    elif isinstance(freqs, dict) and not isinstance(damping_times, dict):
-        raise ValueError("Missing damping times.")
-    elif isinstance(damping_times, dict) and not isinstance(freqs, dict):
-        raise ValueError("Missing frequencies.")
+    elif isinstance(freqs, dict) or isinstance(damping_times, dict):
+        # only one of them is a dict
+        raise TypeError(
+            "freqs and damping_times must both be dicts (one entry per mode) "
+            "or both be single values"
+        )
     else:
         delta_t = 1.0 / qnm_freq_decay(freqs, damping_times, 1.0 / 1000)
 
@@ -327,10 +329,12 @@ def lm_ffinal(freqs, damping_times):
         for lmn in freqs:
             f_max[lmn] = qnm_freq_decay(freqs[lmn], damping_times[lmn], 1.0 / 1000)
         f_final = max(f_max.values())
-    elif isinstance(freqs, dict) and not isinstance(damping_times, dict):
-        raise ValueError("Missing damping times.")
-    elif isinstance(damping_times, dict) and not isinstance(freqs, dict):
-        raise ValueError("Missing frequencies.")
+    elif isinstance(freqs, dict) or isinstance(damping_times, dict):
+        # only one of them is a dict
+        raise TypeError(
+            "freqs and damping_times must both be dicts (one entry per mode) "
+            "or both be single values"
+        )
     else:
         f_final = qnm_freq_decay(freqs, damping_times, 1.0 / 1000)
     return min(f_final, max_freq)

@@ -1016,7 +1016,7 @@ class FieldArray(numpy.recarray):
             numpy.recarray.sort(self, axis=axis, kind=kind, order=order)
         except ValueError as err:
             if isinstance(order, list):
-                raise ValueError("Cannot process more than one order field") from err
+                raise ValueError("Cannot process more than one order field") from err  # noqa: TRY004
             self[:] = self[numpy.argsort(self[order])]
 
     def addattr(self, attrname, value=None, persistent=True):
