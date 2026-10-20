@@ -329,7 +329,7 @@ class Executable(pegasus_workflow.Executable):
         """
         for opt in cp.options(sec):
             namespace = opt.split("|")[0]
-            if namespace == "pycbc" or namespace == "container":
+            if namespace in {"pycbc", "container"}:
                 continue
 
             value = cp.get(sec, opt).strip()

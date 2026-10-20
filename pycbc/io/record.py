@@ -1606,7 +1606,7 @@ def _isstring(dtype):
     Given a numpy dtype, determines whether it is a string. Returns True
     if the dtype is string or unicode.
     """
-    return dtype.type == numpy.str_ or dtype.type == numpy.bytes_
+    return dtype.type in (numpy.str_, numpy.bytes_)
 
 
 def aliases_from_fields(fields):

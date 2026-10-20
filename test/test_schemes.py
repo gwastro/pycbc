@@ -58,11 +58,11 @@ class SchemeTestBase(unittest.TestCase):
         self.context = _context
         self.scheme = _scheme
         # Determine kind (real or complex) from dtype:
-        if self.dtype == float32 or self.dtype == float64:
+        if self.dtype in (float32, float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype == float32 or self.odtype == float64:
+        if self.odtype in (float32, float64):
             self.okind = "real"
         else:
             self.okind = "complex"
