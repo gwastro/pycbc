@@ -58,9 +58,7 @@ for file_name in opts.input_files:
         file_contents.append(json.load(file))
 
 # Get list of trials (i.e. OFFTRIAL_i, ONSOURCE, etc.)
-trials = []
-for fc in file_contents:
-    trials.append(fc["trial_name"])
+trials = [fc["trial_name"] for fc in file_contents]
 # Check that at least one trial exists
 if len(trials) == 0:
     raise ValueError("No trials found in input files.")
@@ -69,9 +67,7 @@ trials = list(set(trials))
 trials.sort()
 
 # Get names of injection sets
-injection_sets = []
-for fc in file_contents:
-    injection_sets.append(fc["inj_set"])
+injection_sets = [fc["inj_set"] for fc in file_contents]
 # Check that at least one injection set exists
 if len(injection_sets) == 0:
     raise ValueError("No injection sets found in input files.")
@@ -81,8 +77,7 @@ injection_sets.sort()
 
 # Prepare headers
 headers = ["Trial Name (percent)"]
-for injection_set in injection_sets:
-    headers.append(f"{injection_set} (Mpc)")
+headers.extend(f"{injection_set} (Mpc)" for injection_set in injection_sets)
 
 # Organize data into a dictionary
 # trial_name -> injection_set -> percent -> exclusion distance
@@ -103,8 +98,9 @@ data = []
 for percent in ("50%", "90%"):
     for trial in trials:
         row = [f"{trial} ({percent})"]
-        for injection_set in injection_sets:
-            row.append(results[trial][injection_set][percent])
+        row.extend(
+            results[trial][injection_set][percent] for injection_set in injection_sets
+        )
         data.append(row)
 
 # Create static table

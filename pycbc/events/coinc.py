@@ -448,10 +448,8 @@ def cluster_coincs_multiifo(stat, time_coincs, timeslide_id, slide, window, **kw
         logger.info("No coincident triggers.")
         return numpy.array([])
 
-    time_avg_num = []
     # find number of ifos and mean time over participating ifos for each coinc
-    for tc in time_coinc_zip:
-        time_avg_num.append(mean_if_greater_than_zero(tc))
+    time_avg_num = [mean_if_greater_than_zero(tc) for tc in time_coinc_zip]
 
     time_avg, num_ifos = zip(*time_avg_num, strict=True)
 

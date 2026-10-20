@@ -108,10 +108,9 @@ def get_options_from_group(option_group):
     option_list = option_group._group_actions
     command_lines = []
     for option in option_list:
-        option_strings = option.option_strings
-        for string in option_strings:
-            if string.startswith("--"):
-                command_lines.append(string)
+        command_lines.extend(
+            string for string in option.option_strings if string.startswith("--")
+        )
     return command_lines
 
 

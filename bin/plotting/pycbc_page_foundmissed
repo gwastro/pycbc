@@ -147,18 +147,17 @@ else:
 # NOTE: Effective distance is hardcoded to these values. It's also normally
 #       meaningless for precessing injections.
 try:
-    eff_dists = []
-    for ifo in ["H1", "L1", "V1"]:
-        eff_dists.append(
-            Detector(ifo).effective_distance(
-                f["injections/distance"][:],
-                f["injections/ra"][:],
-                f["injections/dec"][:],
-                f["injections/polarization"][:],
-                f["injections/tc"][:],
-                f["injections/inclination"][:],
-            )
+    eff_dists = [
+        Detector(ifo).effective_distance(
+            f["injections/distance"][:],
+            f["injections/ra"][:],
+            f["injections/dec"][:],
+            f["injections/polarization"][:],
+            f["injections/tc"][:],
+            f["injections/inclination"][:],
         )
+        for ifo in ["H1", "L1", "V1"]
+    ]
     eff_dists = numpy.array(eff_dists).T
 
     # "Decisive" distance for coincidences is the second smallest

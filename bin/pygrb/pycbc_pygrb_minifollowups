@@ -232,9 +232,7 @@ for num_event in range(num_events):
     logger.info("Processing event: %s", num_event + 1)
     tags = [*args.tags, str(num_event + 1)]
     if args.wiki_file:
-        row = []
-        for key in fp:
-            row.append(fp[key][num_event])
+        row = [dset[num_event] for dset in fp.values()]
         add_wiki_row(args.wiki_file, row)
     # Handle injections
     # They are on unslid data so geocenter time is used

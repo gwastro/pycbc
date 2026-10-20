@@ -144,7 +144,7 @@ if args.output_file.endswith(".html"):
         for i in range(len(trig_id1)):
             for j in range(len(trig_id1_hrm)):
                 if trig_id1[i] == trig_id1_hrm[j]:
-                    idx1_list.append(i)
+                    idx1_list.append(i)  # noqa: PERF401
 
         ifar_exc = numpy.zeros(len(ifar), dtype=numpy.float64)
         fap_exc = numpy.zeros(len(ifar), dtype=numpy.float64)

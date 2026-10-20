@@ -346,22 +346,14 @@ class JointDistribution:
     @property
     def well_reflected(self):
         """Get list of which parameters are well reflected"""
-        reflect = []
-        bounds = self.bounds
-        for param in bounds:
-            if bounds[param].reflected == "well":
-                reflect.append(param)
-        return reflect
+        return [
+            param for param, bnds in self.bounds.items() if bnds.reflected == "well"
+        ]
 
     @property
     def cyclic(self):
         """Get list of which parameters are cyclic"""
-        cyclic = []
-        bounds = self.bounds
-        for param in bounds:
-            if bounds[param].cyclic:
-                cyclic.append(param)
-        return cyclic
+        return [param for param, bnds in self.bounds.items() if bnds.cyclic]
 
     @property
     def bounds(self):

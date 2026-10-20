@@ -47,11 +47,8 @@ else:
     idx = found["injection_index"][:]
     detectors = f.attrs["ifos"].split(" ")
     keys = f["found_after_vetoes"].keys()
-    detectors_used = []
     found = f["found_after_vetoes"]
-    for det in detectors:
-        if det in keys:
-            detectors_used.append(det)
+    detectors_used = [det for det in detectors if det in keys]
     det_two_combo = np.array(list(combinations(detectors_used, 2)))
     tdiff = []
     tdiff_str = []

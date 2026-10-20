@@ -101,9 +101,9 @@ class SupernovaeConvexHull(Constraint):
             pc_file = HFile(pc_filename, "r")
             pc_coefficients = numpy.array(pc_file.get("coefficients"))
             pc_file.close()
-            hull_points = []
-            for dim in range(self.hull_dimention):
-                hull_points.append(pc_coefficients[:, dim])
+            hull_points = [
+                pc_coefficients[:, dim] for dim in range(self.hull_dimention)
+            ]
             hull_points = numpy.array(hull_points).T
             pc_coeffs_hull = scipy.spatial.Delaunay(hull_points)
             self._hull = pc_coeffs_hull

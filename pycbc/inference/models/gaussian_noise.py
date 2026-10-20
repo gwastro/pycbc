@@ -1022,9 +1022,7 @@ class GaussianNoise(BaseGaussianNoise):
     def multi_loglikelihood(self, models):
         """Calculate a multi-model (signal) likelihood"""
         # Generate the waveforms for each submodel
-        wfs = []
-        for m in [*models, self]:
-            wfs.append(m.get_waveforms())
+        wfs = [m.get_waveforms() for m in [*models, self]]
 
         # combine into a single waveform
         combine = {}

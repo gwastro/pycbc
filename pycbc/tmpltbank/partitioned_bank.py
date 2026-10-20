@@ -581,9 +581,10 @@ class PartitionedTmpltbank:
                 self.metric_params.f0,
                 self.metric_params.pn_order,
             )
-            mus = []
-            for freq in self.frequency_map:
-                mus.append(coord_utils.get_mu_params(lambdas, self.metric_params, freq))
+            mus = [
+                coord_utils.get_mu_params(lambdas, self.metric_params, freq)
+                for freq in self.frequency_map
+            ]
             mus = numpy.array(mus)
         else:
             freq_cutoff = None

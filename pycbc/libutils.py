@@ -88,12 +88,7 @@ def pkg_config_header_strings(pkg_libraries):
     """Returns a list of header strings that could be passed to a compiler"""
     _, _, header_dirs = pkg_config(pkg_libraries)
 
-    header_strings = []
-
-    for header_dir in header_dirs:
-        header_strings.append("-I" + header_dir)
-
-    return header_strings
+    return ["-I" + header_dir for header_dir in header_dirs]
 
 
 def pkg_config_check_exists(package):
@@ -134,13 +129,10 @@ def pkg_config_libdirs(packages):
                 f"Package {pkg} cannot be found on the pkg-config search path"
             )
 
-    libdirs = []
-    for token in getoutput(  # noqa: S605
+    output = getoutput(  # noqa: S605
         f"PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --libs-only-L {' '.join(packages)}"
-    ).split():
-        if token.startswith("-L"):
-            libdirs.append(token[2:])
-    return libdirs
+    )
+    return [token[2:] for token in output.split() if token.startswith("-L")]
 
 
 def get_libpath_from_dirlist(libname, dirs):
@@ -169,7 +161,7 @@ def get_libpath_from_dirlist(libname, dirs):
                     or fnmatch.fnmatch(libfile, libname + ".dll")
                     or fnmatch.fnmatch(libfile, "cyg" + libname + "-*.dll")
                 ):
-                    possible.append(libfile)
+                    possible.append(libfile)  # noqa: PERF401
         except OSError:
             pass
         # There might be more than one library found, we want the highest-numbered

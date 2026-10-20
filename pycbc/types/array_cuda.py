@@ -108,9 +108,7 @@ class LowerLatencyReductionKernel(ReductionKernel):
 
     def __call__(self, *args, **kwargs):
         f = self.stage1_func
-        s1_invocation_args = []
-        for arg in args:
-            s1_invocation_args.append(arg.gpudata)
+        s1_invocation_args = [arg.gpudata for arg in args]
         sz = args[0].size
 
         result, block_count, seq_count, grid_size, block_size = call_prepare(

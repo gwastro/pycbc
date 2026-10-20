@@ -381,8 +381,7 @@ class PycbcGrbTrigCombinerExecutable(Executable):
         # Add on/off source and off trial outputs
         output_files = FileList([])
         outfile_types = ["ALL_TIMES", "ONSOURCE", "OFFSOURCE"]
-        for i in range(self.num_trials):
-            outfile_types.append(f"OFFTRIAL_{i + 1}")
+        outfile_types.extend(f"OFFTRIAL_{i + 1}" for i in range(self.num_trials))
         for out_type in outfile_types:
             out_name = (
                 f"{ifo_tag}-{user_tag}_{out_type}-"
