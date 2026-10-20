@@ -398,7 +398,7 @@ def required_opts_multi_ifo(opt, parser, ifo, opt_list, required_by=None):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
             err_str = f"{name} is missing "
             if required_by is not None:
@@ -450,7 +450,7 @@ def ensure_one_opt_multi_ifo(opt, parser, ifo, opt_list):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
             pass
         else:

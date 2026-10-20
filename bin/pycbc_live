@@ -194,12 +194,8 @@ class LiveEventManager:
 
         combined = {}
         for ifo in results[0]:
-            # check if any of the results returned invalid
-            try:
-                for r in results:
-                    if r[ifo] is False:
-                        raise ValueError
-            except ValueError:
+            # skip this ifo if any of the results returned invalid
+            if any(r[ifo] is False for r in results):
                 continue
             combined[ifo] = {}
             for key in results[0][ifo]:

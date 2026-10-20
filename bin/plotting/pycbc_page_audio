@@ -40,14 +40,14 @@ if args.center_time is None:
 else:
     center_time = args.center_time
 # Set up the time window to be audified
+time_window_error = f"--time-window input error. Got {args.time_window}. See help."
 try:
-    split = args.time_window.split(",")
     win_start = float(args.time_window.split(",")[0])
     win_end = float(args.time_window.split(",")[1])
-    if win_start <= 0 or win_end <= 0:
-        raise RuntimeError
-except (RuntimeError, IndexError, ValueError):
-    parser.error(f"--time-window input error. Got {args.time_window}. See help.")
+except (IndexError, ValueError):
+    parser.error(time_window_error)
+if win_start <= 0 or win_end <= 0:
+    parser.error(time_window_error)
 
 logger.info("Loading Strain")
 strain = pycbc.strain.from_cli(args, pycbc.DYN_RANGE_FAC)
