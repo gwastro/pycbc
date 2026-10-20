@@ -1419,7 +1419,7 @@ with ctx:
             fft.fftw.set_planning_limit(args.fftw_planning_limit)
     except (ValueError, RuntimeError):
         logger.exception("Failed to set up FFTW")
-        exit()
+        sys.exit()
 
     if evnt.rank > 0:
         bank.table.sort(order="mchirp")
