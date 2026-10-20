@@ -787,10 +787,14 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
                 else:
                     margin_params[p] = self.primary_model.current_params[p]
         else:
-            for key, value in self.primary_model.current_params.items():
-                # add marginalize_vector_params
-                if key in self.primary_model.marginalized_params_name:
-                    margin_params[key] = value
+            # add marginalize_vector_params
+            margin_params.update(
+                {
+                    key: value
+                    for key, value in self.primary_model.current_params.items()
+                    if key in self.primary_model.marginalized_params_name
+                }
+            )
 
         # add likelihood contribution from other_models, we
         # calculate sh/hh for each marginalized parameter point

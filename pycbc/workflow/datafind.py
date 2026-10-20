@@ -1004,12 +1004,10 @@ def run_datafind_instance(
     # By default ignore missing frames, this case is dealt with outside of here
     df_kwargs["on_gaps"] = "ignore"
     if cp.has_section("datafind"):
-        for item, value in cp.items("datafind"):
-            df_kwargs[item] = value
+        df_kwargs.update(cp.items("datafind"))
     for tag in tags:
         if cp.has_section(f"datafind-{tag}"):
-            for item, value in cp.items(f"datafind-{tag}"):
-                df_kwargs[item] = value
+            df_kwargs.update(cp.items(f"datafind-{tag}"))
 
     # It is useful to print the corresponding command to the logs
     # directory to check if this was expected.
