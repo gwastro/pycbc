@@ -1,6 +1,6 @@
 import datetime as dt
 import unittest
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 
 from astropy.time import Time
 
@@ -159,7 +159,7 @@ class TestTimeConversionsFull(unittest.TestCase):
         time
         """
         gps_now = pycbc.time.gps_now()
-        now_dt = datetime.now(timezone.utc)
+        now_dt = datetime.now(UTC)
 
         dt_from_gps = pycbc.time.gps_to_utc_datetime(gps_now)
 
