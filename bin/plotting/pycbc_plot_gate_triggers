@@ -196,7 +196,7 @@ else:
     out_name = "_".join([out_name, f"WINDOW-{window_name}"])
 
     if args.log_y:
-        out_name = "_".join([out_name, "LOG"])
+        out_name = f"{out_name}_LOG"
 
     out_name = out_name + ".png"  # Filenames via command line may have any extension
 

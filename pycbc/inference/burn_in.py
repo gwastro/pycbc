@@ -449,7 +449,7 @@ class BaseBurnInTests(metaclass=ABCMeta):
         testgroup = "burn_in_tests"
         # write individual test data
         for tst in self.do_tests:
-            subpath = "/".join([path, testgroup, tst])
+            subpath = f"{path}/{testgroup}/{tst}"
             fp.write_data("is_burned_in", self.test_is_burned_in[tst], subpath)
             fp.write_data(
                 "burn_in_iteration", self.test_burn_in_iteration[tst], subpath

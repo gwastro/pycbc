@@ -54,7 +54,7 @@ ax = fig.add_subplot(111)
 ax.scatter(
     xvals[yvals > 0],
     yvals[yvals > 0],
-    label=" ".join([ifo, dq_name, bin_name]),
+    label=f"{ifo} {dq_name} {bin_name}",
     edgecolor="none",
     s=1,
     color=color,

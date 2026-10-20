@@ -373,7 +373,7 @@ class CommonMCMCMetadataIO:
         Writes the number of iterations, effective number of samples,
         autocorrelation times, and burn-in iteration to the history.
         """
-        path = "/".join([self.sampler_group, "checkpoint_history"])
+        path = f"{self.sampler_group}/checkpoint_history"
         # write the current number of iterations
         self.write_data("niterations", self.niterations, path=path, append=True)
         self.write_data(

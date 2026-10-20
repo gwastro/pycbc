@@ -282,7 +282,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
         """Sets the state of the sampler back to the instance saved in a file."""
         with self.io(filename, "r") as fp:
             # get the numpy state
-            numpy_rstate_group = "/".join([fp.sampler_group, "numpy_random_state"])
+            numpy_rstate_group = f"{fp.sampler_group}/numpy_random_state"
             rstate = fp.read_random_state(group=numpy_rstate_group)
             # set the sampler state for epsie
             self._sampler.set_state_from_checkpoint(fp, path=fp.sampler_group)
@@ -349,7 +349,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
                     last_iteration=self.niterations,
                 )
             # write numpy's global state (for the distributions)
-            numpy_rstate_group = "/".join([fp.sampler_group, "numpy_random_state"])
+            numpy_rstate_group = f"{fp.sampler_group}/numpy_random_state"
             fp.write_random_state(group=numpy_rstate_group)
             # write the sampler's state
             self._sampler.checkpoint(fp, path=fp.sampler_group)

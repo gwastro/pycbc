@@ -486,7 +486,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         """
         # Write out the default numpy random state
         group = self.sampler_group if group is None else group
-        dataset_name = "/".join([group, "random_state"])
+        dataset_name = f"{group}/random_state"
         if state is None:
             state = numpy.random.get_state()
         s, arr, pos, has_gauss, cached_gauss = state
@@ -519,7 +519,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         """
         # Read numpy randomstate
         group = self.sampler_group if group is None else group
-        dataset_name = "/".join([group, "random_state"])
+        dataset_name = f"{group}/random_state"
         arr = self[dataset_name][:]
         s = self[dataset_name].attrs["s"]
         pos = self[dataset_name].attrs["pos"]
@@ -541,7 +541,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/strain"
-        group = subgroup if group is None else "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo, strain in strain_dict.items():
             self[group.format(ifo=ifo)] = strain
             self[group.format(ifo=ifo)].attrs["delta_t"] = strain.delta_t
@@ -561,7 +561,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/stilde"
-        group = subgroup if group is None else "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo, stilde in stilde_dict.items():
             self[group.format(ifo=ifo)] = stilde
             self[group.format(ifo=ifo)].attrs["delta_f"] = stilde.delta_f
@@ -584,7 +584,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/psds/0"
-        group = subgroup if group is None else "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo in psds:
             self[group.format(ifo=ifo)] = psds[ifo]
             self[group.format(ifo=ifo)].attrs["delta_f"] = psds[ifo].delta_f
@@ -611,7 +611,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             group = self.injections_group
         else:
-            group = "/".join([group, self.injections_group])
+            group = f"{group}/{self.injections_group}"
         try:
             with h5py.File(injection_file, "r") as fp:
                 super().copy(fp, group)
@@ -639,7 +639,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             group = self.injections_group
         else:
-            group = "/".join([group, self.injections_group])
+            group = f"{group}/{self.injections_group}"
         injset = InjectionSet(self.filename, hdf_group=group)
         return injset.table.view(FieldArray)
 
@@ -927,7 +927,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if isinstance(data, dict):
             # call myself for each key, value pair in the dictionary
             for key, val in data.items():
-                self.write_data(key, val, path="/".join([path, name]), append=append)
+                self.write_data(key, val, path=f"{path}/{name}", append=append)
         # if appending, we need to resize the data on disk, or, if it doesn't
         # exist yet, create a dataset that is resizable along the last
         # dimension
@@ -1055,7 +1055,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             path = self.data_group
         else:
-            path = "/".join([group, self.data_group])
+            path = f"{group}/{self.data_group}"
         data = {}
         for det in self[path]:
             group = self[fmt.format(path, det)]
@@ -1088,7 +1088,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             path = self.data_group
         else:
-            path = "/".join([group, self.data_group])
+            path = f"{group}/{self.data_group}"
         psds = {}
         for det in self[path]:
             group = self[fmt.format(path, det)]
