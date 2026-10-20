@@ -124,11 +124,12 @@ def prefetch(url, attempts=5):
             os.replace(tmp, contents)
             with open(os.path.join(entry, "url"), "w") as fh:
                 fh.write(url)
-            return "ok"
         except Exception as exc:  # best effort  # noqa: BLE001
             last_exc = exc
             if i < attempts:
                 time.sleep(min(5, 2**i))
+        else:
+            return "ok"
     raise last_exc
 
 

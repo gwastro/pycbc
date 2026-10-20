@@ -520,10 +520,11 @@ class MCMCMetadataIO:
             thin_start[~self.is_burned_in] = int(
                 numpy.ceil(self.niterations / self.thinned_by)
             )
-            return thin_start
         except ValueError:
             # no burn in, just return array of zeros
             return numpy.zeros(self.nchains, dtype=int)
+        else:
+            return thin_start
 
     @property
     def thin_interval(self):

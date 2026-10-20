@@ -141,9 +141,10 @@ def _init_threads(backend):
             HAVE_FFTW_THREADED = True
             _fftw_threaded_set = True
             _fftw_threaded_lib = backend
-            return 0
         except (OSError, AttributeError):
             return 1
+        else:
+            return 0
     else:
         # We get here when we were given the 'unthreaded' backend
         HAVE_FFTW_THREADED = False

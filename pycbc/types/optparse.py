@@ -593,9 +593,10 @@ def angle_as_radians(s):
         warnings.warn(
             f"Angle units not specified for {value}, assuming radians", stacklevel=1
         )
-        return value
     except ValueError:
         pass
+    else:
+        return value
     # looks like we have units, so do some parsing
     rematch = re.match("([0-9.e+-]+) *(deg|rad)", s)
     value = float(rematch.group(1))
