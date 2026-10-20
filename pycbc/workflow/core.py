@@ -2443,13 +2443,11 @@ def get_full_analysis_chunk(science_segs):
 
     """
     extents = [science_segs[ifo].extent() for ifo in science_segs]
-    min, max = extents[0]
+    start, end = extents[0]
     for lo, hi in extents:
-        if min > lo:
-            min = lo
-        if max < hi:
-            max = hi
-    return segments.segment(min, max)
+        start = min(start, lo)
+        end = max(end, hi)
+    return segments.segment(start, end)
 
 
 def get_random_label():
