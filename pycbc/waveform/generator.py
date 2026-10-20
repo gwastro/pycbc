@@ -1622,8 +1622,8 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
                     hslms[det] = hslm
                 hclm = strain.apply_gates_to_fd(hclm, self.gates)
                 hslm = strain.apply_gates_to_fd(hslm, self.gates)
-                for det in hlm:
-                    hlm[det][mode] = (hclm[det], hslm[det])
+                for det, det_modes in hlm.items():
+                    det_modes[mode] = (hclm[det], hslm[det])
         return hlm
 
     @staticmethod

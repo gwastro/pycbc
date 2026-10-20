@@ -54,8 +54,8 @@ class Constraint:
             constraint_arg = re.sub(rf"\b{arg}(?!\_|\=)", swp, constraint_arg)
         self.constraint_arg = constraint_arg
         self.transforms = transforms
-        for kwarg in kwargs:
-            setattr(self, kwarg, kwargs[kwarg])
+        for kwarg, value in kwargs.items():
+            setattr(self, kwarg, value)
 
     def __call__(self, params):
         """Evaluates constraint."""

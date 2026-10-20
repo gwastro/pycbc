@@ -1229,9 +1229,8 @@ def make_skipped_html(workflow, skipped_data, out_dir, tags):
     html_string += "Specifically, the following single detector triggers "
     html_string += "were found in these coincidences. "
     html_template = "{} event at time {} appeared {} times. "
-    for ifo in parsed_data:
-        for time in parsed_data[ifo]:
-            n_occurances = parsed_data[ifo][time]
+    for ifo, ifo_data in parsed_data.items():
+        for time, n_occurances in ifo_data.items():
             html_string += html_template.format(ifo, time, n_occurances)
 
     html_string += '"'

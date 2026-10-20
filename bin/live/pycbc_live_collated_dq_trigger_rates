@@ -195,10 +195,9 @@ bin_dq_triggers = np.zeros(num_bins)
 
 logger.info("Reading triggers from %s", args.trigger_file)
 with HFile(args.trigger_file, "r") as trigf:
-    for bin_name in template_bins:
+    for bin_name, template_ids in template_bins.items():
         # bins are named as 'bin{bin_num}'
         bin_num = int(bin_name[3:])
-        template_ids = template_bins[bin_name]
         for template_id in template_ids:
             # get dq states for all triggers with this template
             # dq state is either 0 or 1 for each trigger
@@ -216,10 +215,10 @@ with HFile(args.output, "w") as f:
     ifo_group.create_dataset("observing_livetime", data=livetime)
     ifo_group.create_dataset("dq_flag_livetime", data=flagged_time)
     bin_group = ifo_group.create_group("bins")
-    for bin_name in template_bins:
+    for bin_name, bin_tids in template_bins.items():
         bin_num = int(bin_name[3:])
         bgrp = bin_group.create_group(bin_name)
-        bgrp.create_dataset("tids", data=template_bins[bin_name])
+        bgrp.create_dataset("tids", data=bin_tids)
         bgrp.create_dataset("total_triggers", data=bin_total_triggers[bin_num])
         bgrp.create_dataset("dq_triggers", data=bin_dq_triggers[bin_num])
 

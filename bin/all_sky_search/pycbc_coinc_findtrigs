@@ -584,8 +584,8 @@ for ldata in ldatas:
         data[key] += ldata[key]
 
 if len(data["stat"]) > 0:
-    for key in data:
-        data[key] = numpy.concatenate(data[key])
+    for key, values in data.items():
+        data[key] = numpy.concatenate(values)
 
 if args.cluster_window and len(data["stat"]) > 0:
     timestring0 = f"{args.pivot_ifo}/time"
@@ -602,8 +602,8 @@ if args.cluster_window and len(data["stat"]) > 0:
 logger.info("saving coincident triggers")
 f = HFile(args.output_file, "w")
 if len(data["stat"]) > 0:
-    for key in data:
-        var = data[key][cid] if args.cluster_window else data[key]
+    for key, values in data.items():
+        var = values[cid] if args.cluster_window else values
         f.create_dataset(
             key, data=var, compression="gzip", compression_opts=9, shuffle=True
         )

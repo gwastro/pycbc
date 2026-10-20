@@ -196,8 +196,8 @@ def load_detector_config(config_files):
             raise ValueError(
                 f"Missing or unkown method, options are {methods.keys()}"
             ) from err
-        for k in kwds:
-            kwds[k] = float(kwds[k])
+        for k, value in kwds.items():
+            kwds[k] = float(value)
         try:
             args = [kwds.pop(arg) for arg in arg_names]
         except KeyError as err:

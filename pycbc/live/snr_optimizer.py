@@ -395,10 +395,10 @@ def check_snr_optimizer_options(args, parser):
         parser.error("You need to install pyswarms to use the pso optimizer.")
 
     # Check all the options are suitable for the chosen optimizer
-    for k in options:
+    for k, opt_values in options.items():
         if args.snr_opt_method == k:
             continue
-        if any(options[k]):
+        if any(opt_values):
             parser.error(
                 "Argument has been supplied which is not suitable "
                 f"for the optimizer given ({args.snr_opt_method})"

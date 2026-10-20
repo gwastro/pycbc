@@ -577,9 +577,9 @@ def setup_interval_coinc_inj(
             ifiles[ifo] = f
 
     injinj_files = FileList()
-    for ifo in ifiles:  # ifiles is keyed on ifo
-        if ifiles[ifo] not in injinj_files:
-            injinj_files.append(ifiles[ifo])
+    for ifile in ifiles.values():  # ifiles is keyed on ifo
+        if ifile not in injinj_files:
+            injinj_files.append(ifile)
 
     findcoinc_exe = PyCBCFindCoincExecutable(
         workflow.cp,

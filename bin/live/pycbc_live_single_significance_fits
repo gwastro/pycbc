@@ -289,8 +289,8 @@ if args.prune_loudest:
         args.sngl_ranking,
         args.prune_stat_threshold,
     )
-    for ifo in events:
-        times = events[ifo].data["end_time"][:]
+    for ifo, ifo_events in events.items():
+        times = ifo_events.data["end_time"][:]
         outwith_window = np.ones_like(times, dtype=bool)
         for t in times_to_prune[ifo]:
             outwith_window &= abs(times - t) > args.prune_window
@@ -303,7 +303,7 @@ if args.prune_loudest:
         pruned_trigger_times[ifo] = times[within_window]
 
         # Remove pruned events from the arrays we will fit
-        events[ifo] = events[ifo].select(outwith_window)
+        events[ifo] = ifo_events.select(outwith_window)
         event_bins[ifo] = event_bins[ifo][outwith_window]
 
         # Report the number of pruned triggers in each bin

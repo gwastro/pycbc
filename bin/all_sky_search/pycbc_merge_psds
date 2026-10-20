@@ -65,8 +65,8 @@ for psd_file in args.psd_files:
 
         inc[ifo] += 1
 
-for ifo in start:
-    outf[ifo + "/start_time"] = numpy.array(start[ifo], dtype=numpy.uint32)
+for ifo, ifo_start in start.items():
+    outf[ifo + "/start_time"] = numpy.array(ifo_start, dtype=numpy.uint32)
     outf[ifo + "/end_time"] = numpy.array(end[ifo], dtype=numpy.uint32)
 
 outf.attrs["low_frequency_cutoff"] = f.attrs["low_frequency_cutoff"]

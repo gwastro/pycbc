@@ -194,8 +194,7 @@ def kl(
 
     sample_groups = {"P": (samples1, pdf1), "Q": (samples2, pdf2)}
     pdfs = {}
-    for n in sample_groups:
-        samples, pdf = sample_groups[n]
+    for n, (samples, pdf) in sample_groups.items():
         if pdf:
             pdfs[n] = samples
         else:
@@ -246,8 +245,7 @@ def js(
     """
     sample_groups = {"P": samples1, "Q": samples2}
     pdfs = {}
-    for n in sample_groups:
-        samples = sample_groups[n]
+    for n, samples in sample_groups.items():
         method = "kde" if kde else "hist"
         pdfs[n] = compute_pdf(samples, method, bins, hist_min, hist_max)
 

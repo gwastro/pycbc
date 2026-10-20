@@ -611,8 +611,8 @@ class MultiSignalModel(HierarchicalModel):
                 support[lbl] = set(model.multi_signal_support)
 
         # pick the primary model if it supports the set of constituent models
-        for lbl in support:
-            if ctypes <= support[lbl]:
+        for lbl, supported in support.items():
+            if ctypes <= supported:
                 self.primary_model = lbl
                 logger.info("MultiSignalModel: PrimaryModel == %s", lbl)
                 break

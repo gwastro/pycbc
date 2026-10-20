@@ -479,10 +479,10 @@ def add_fields(input_array, arrays, names=None, assubarray=False):
                 groups[key] = [(subkey, arr)]
         # now cycle over the groups, adding all of the fields in each group
         # as a subarray
-        for group_name in groups:
+        for group_name, subfields in groups.items():
             # we'll create a dictionary out of the subarray field names ->
             # subarrays
-            thisdict = dict(groups[group_name])
+            thisdict = dict(subfields)
             # check if the input array has this field; if so, remove it, then
             # add it back with the other new arrays
             if group_name in input_array.fieldnames:

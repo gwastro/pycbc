@@ -1794,7 +1794,7 @@ class GEOToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
             if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
@@ -1806,9 +1806,7 @@ class GEOToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -1961,7 +1959,7 @@ class LISAToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
             if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
@@ -1973,9 +1971,7 @@ class LISAToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -2128,7 +2124,7 @@ class LISAToGEO(BaseTransform):
             "latitude-geo": cls.default_params_name["default_latitude_geo"],
             "polarization-geo": cls.default_params_name["default_polarization_geo"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
             if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
@@ -2140,9 +2136,7 @@ class LISAToGEO(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
