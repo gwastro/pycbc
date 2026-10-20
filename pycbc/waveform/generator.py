@@ -971,15 +971,13 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
             # resize all to nearest power of 2
             hps = {}
             hcs = {}
-            for det in h:
-                hp = h[det]
-                hc = h[det]
+            for det, (hp, hc) in h.items():
                 hp.resize(ceilpow2(len(hp) - 1) + 1)
                 hc.resize(ceilpow2(len(hc) - 1) + 1)
                 hps[det] = hp
                 hcs[det] = hc
             hps = strain.apply_gates_to_fd(hps, self.gates)
-            hcs = strain.apply_gates_to_fd(hps, self.gates)
+            hcs = strain.apply_gates_to_fd(hcs, self.gates)
             h = {det: (hps[det], hcs[det]) for det in h}
         return h
 
