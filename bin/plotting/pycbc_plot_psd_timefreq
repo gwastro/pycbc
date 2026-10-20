@@ -142,9 +142,9 @@ ax.set_xlim(start.min() - 5000, end.max() + 5000)
 ax.set_ylim(numpy.min(freqs), numpy.max(freqs))
 
 ticks = [
-    start.min() + 86400 * days for days in range((end.max() - start.min()) / 86400 + 1)
+    start.min() + 86400 * days for days in range((end.max() - start.min()) // 86400 + 1)
 ]
-ticklabels = numpy.arange((end.max() - start.min()) / 86400 + 1)
+ticklabels = numpy.arange((end.max() - start.min()) // 86400 + 1)
 ax.set_xticks(ticks)
 ax.set_xticklabels(ticklabels)
 
