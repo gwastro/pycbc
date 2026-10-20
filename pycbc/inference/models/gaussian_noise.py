@@ -66,7 +66,7 @@ def catch_waveform_error(method):
             retval = method(self, *args, **kwargs)
         except NoWaveformError:
             retval = self._nowaveform_handler()
-        except (RuntimeError, FailedWaveformError) as e:
+        except (RuntimeError, FailedWaveformError):
             try:
                 ignore_failed = self.ignore_failed_waveforms
             except AttributeError:
@@ -74,7 +74,7 @@ def catch_waveform_error(method):
             if ignore_failed:
                 retval = self._nowaveform_handler()
             else:
-                raise e
+                raise
         return retval
 
     return method_wrapper

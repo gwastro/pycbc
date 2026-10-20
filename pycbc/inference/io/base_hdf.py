@@ -157,12 +157,12 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         else:
             try:
                 attrs = self[group].attrs
-            except KeyError as e:
+            except KeyError:
                 if create_missing:
                     self.create_group(group)
                     attrs = self[group].attrs
                 else:
-                    raise e
+                    raise
         return attrs
 
     @abstractmethod

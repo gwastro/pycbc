@@ -866,10 +866,10 @@ class FieldArray(numpy.recarray):
         # first try to get the attribute
         try:
             return numpy.ndarray.__getattribute__(self, attr)
-        except AttributeError as e:
+        except AttributeError:
             # don't try getitem, which might get back here
             if no_fallback:
-                raise (e)
+                raise
 
             # might be a field, try to retrive it using getitem
             if attr in self.fields:
