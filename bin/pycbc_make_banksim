@@ -165,7 +165,8 @@ log_path = confs.get("workflow", "log-path")
 
 tempfile.tempdir = log_path
 tempfile.template = "banksim.dag.log."
-logfile = tempfile.mktemp()
+log_fd, logfile = tempfile.mkstemp()
+os.close(log_fd)
 
 mchirp_window = None
 if confs.has_option("banksim", "mchirp-window"):

@@ -89,7 +89,8 @@ except configparser.Error:
 
 tempfile.tempdir = log_path
 tempfile.template = "faithsim.dag.log."
-logfile = tempfile.mktemp()
+log_fd, logfile = tempfile.mkstemp()
+os.close(log_fd)
 
 try:
     accounting_group = confs.get("workflow", "accounting-group")
