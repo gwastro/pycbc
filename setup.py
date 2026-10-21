@@ -96,7 +96,7 @@ def get_version_info():
     # If this is a pycbc git repo always populate version information using GIT
     try:
         vinfo = _version_helper.generate_git_version_info()
-    except Exception:
+    except Exception:  # noqa: BLE001
         vinfo = VersionDummy()
         vinfo.version = "2.13.dev1"
         vinfo.release = False
