@@ -114,7 +114,7 @@ os.chmod("scripts/pycbc_faithsim", 0o0755)
 
 logger.info("Creating injection file")
 inj_str = "lalapps_inspinj " + get_ini_opts(confs, "inspinj") + "--output inj.xml"
-os.system(inj_str)
+os.system(inj_str)  # noqa: S605
 
 logger.info("Splitting template bank")
 subprocess.call(

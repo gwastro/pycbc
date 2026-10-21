@@ -60,7 +60,7 @@ def pkg_config(pkg_libraries):
 
     # Check that we have the packages
     for pkg in pkg_libraries:
-        if os.system(f"pkg-config --exists {pkg} 2>/dev/null") == 0:
+        if pkg_config_check_exists(pkg):
             pass
         else:
             logger.error("Could not find library %s", pkg)
@@ -70,7 +70,7 @@ def pkg_config(pkg_libraries):
     if len(pkg_libraries) > 0:
         # PKG_CONFIG_ALLOW_SYSTEM_CFLAGS explicitly lists system paths.
         # On system-wide LAL installs, this is needed for swig to find lalswig.i
-        for token in getoutput(
+        for token in getoutput(  # noqa: S605
             "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags "
             f"{' '.join(pkg_libraries)}"
         ).split():
@@ -97,7 +97,14 @@ def pkg_config_header_strings(pkg_libraries):
 
 
 def pkg_config_check_exists(package):
-    return os.system(f"pkg-config --exists {package} 2>/dev/null") == 0
+    try:
+        result = subprocess.run(
+            ["pkg-config", "--exists", package], stderr=subprocess.DEVNULL, check=False
+        )
+    except OSError:
+        # pkg-config isn't installed
+        return False
+    return result.returncode == 0
 
 
 def pkg_config_libdirs(packages):
@@ -128,7 +135,7 @@ def pkg_config_libdirs(packages):
             )
 
     libdirs = []
-    for token in getoutput(
+    for token in getoutput(  # noqa: S605
         f"PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --libs-only-L {' '.join(packages)}"
     ).split():
         if token.startswith("-L"):

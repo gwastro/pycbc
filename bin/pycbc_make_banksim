@@ -211,7 +211,7 @@ logger.info("Creating injection file")
 if confs.has_section("inspinj"):
     logger.info("Using lalapps_inspinj to create injections")
     inj_str = "lalapps_inspinj " + get_ini_opts(confs, "inspinj") + "--output inj.xml"
-    os.system(inj_str)
+    os.system(inj_str)  # noqa: S605
 elif confs.has_section("external_injection"):
     logger.info(
         "Using external injection file. Please ensure "
@@ -221,7 +221,7 @@ elif confs.has_section("external_injection"):
     if inj_file_path == "inj.xml":
         pass
     else:
-        os.system(f"cp {inj_file_path} inj.xml")
+        shutil.copy(inj_file_path, "inj.xml")
 else:
     raise ValueError(
         "Need to specify the injection method. Either "
