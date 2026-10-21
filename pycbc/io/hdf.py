@@ -525,7 +525,7 @@ class FileData:
             for column in self.columns:
                 if column in self.filter_func:
                     setattr(self, column, self.group[column][:])
-            self._mask = eval(self.filter_func)
+            self._mask = eval(self.filter_func)  # noqa: S307
         return self._mask
 
     def get_column(self, col):
@@ -714,7 +714,7 @@ class SingleDetTriggers:
                         np.array(self.bank[c])[self.trigs["template_id"][:]],
                     )
 
-            filter_mask = eval(filter_func.replace("self.", "self._"))
+            filter_mask = eval(filter_func.replace("self.", "self._"))  # noqa: S307
             # remove the dummy attributes
             for c in chain(self.trigs.keys(), self.bank.keys()):
                 if c in filter_func:

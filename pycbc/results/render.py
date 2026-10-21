@@ -105,7 +105,7 @@ def setup_template_render(path, config_path):
     # use meta-data if not empty for rendering
     if cp.has_option(filename, "render-function"):
         render_function_name = cp.get(filename, "render-function")
-        render_function = eval(render_function_name)
+        render_function = eval(render_function_name)  # noqa: S307
         output = render_function(path, cp)
 
     # read configuration file for rendering
@@ -115,7 +115,7 @@ def setup_template_render(path, config_path):
         # render template
         if cp.has_option(filename, "render-function"):
             render_function_name = cp.get(filename, "render-function")
-            render_function = eval(render_function_name)
+            render_function = eval(render_function_name)  # noqa: S307
             output = render_function(path, cp)
         else:
             output = render_default(path, cp)

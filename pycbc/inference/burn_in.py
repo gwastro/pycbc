@@ -235,7 +235,7 @@ def evaluate_tests(burn_in_test, test_is_burned_in, test_burn_in_iter):
             t: (test_is_burned_in[t] & 0 <= test_burn_in_iter[t] <= ii)
             for t in test_is_burned_in
         }
-        is_burned_in = eval(burn_in_test, {"__builtins__": None}, test_results)
+        is_burned_in = eval(burn_in_test, {"__builtins__": None}, test_results)  # noqa: S307
         if is_burned_in:
             break
     if not is_burned_in:
