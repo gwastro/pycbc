@@ -204,7 +204,7 @@ mkdir("plots")
 
 logger.info("Copying scripts")
 shutil.copy(banksim_prog, "scripts/pycbc_banksim")
-os.chmod("scripts/pycbc_banksim", 0o0777)
+os.chmod("scripts/pycbc_banksim", 0o0755)
 
 logger.info("Creating injection file")
 if confs.has_section("inspinj"):
@@ -364,7 +364,7 @@ for i, j in enumerate(indices):
 maxmatch=array(maxmatch, dtype =dtypef)
 savetxt(options.output_file, maxmatch,fmt=('%5.5f', '%s', '%i', '%s', '%i', '%5.5f'), delimiter=' ')
 """)  # noqa: E501
-os.chmod("scripts/pycbc_banksim_match_combine", 0o0777)
+os.chmod("scripts/pycbc_banksim_match_combine", 0o0755)
 
 with open("scripts/pycbc_banksim_collect_results", "w") as f:
     f.write("""#!/usr/bin/env python
@@ -438,7 +438,7 @@ for row in res:
 
     f.write(outstr)
 """)  # noqa: E501
-os.chmod("scripts/pycbc_banksim_collect_results", 0o0777)
+os.chmod("scripts/pycbc_banksim_collect_results", 0o0755)
 
 if gpu:
     with open("cconfig", "w") as f:
@@ -496,7 +496,7 @@ if gpu:
 
     exit 0
     """)
-    os.chmod("scripts/diff_match.sh", 0o0777)
+    os.chmod("scripts/diff_match.sh", 0o0755)
 
 logger.info("Creating submit script")
 with open("submit.sh", "w") as f:
@@ -508,13 +508,13 @@ with open("submit.sh", "w") as f:
         f.write("""#!/bin/bash
     condor_submit_dag banksim.dag
     """)
-os.chmod("submit.sh", 0o0777)
+os.chmod("submit.sh", 0o0755)
 
 with open("partial_results.sh", "w") as f:
     f.write("""#!/bin/bash
 scripts/pycbc_banksim_collect_results
 """)
-os.chmod("partial_results.sh", 0o0777)
+os.chmod("partial_results.sh", 0o0755)
 
 dag.write_sub_files()
 dag.write_script()
@@ -636,6 +636,6 @@ mplot(q, ispin1z, (imchirp-tmchirp)/imchirp, "plots/q-s1z-mchirpreldiff.png")
 mplot(q, ispin2z, (imchirp-tmchirp)/imchirp, "plots/q-s2z-mchirpreldiff.png")
 
 """)  # noqa: E501
-os.chmod("scripts/pycbc_banksim_plots", 0o0777)
+os.chmod("scripts/pycbc_banksim_plots", 0o0755)
 
 logger.info("Done")
