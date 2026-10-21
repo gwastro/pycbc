@@ -503,7 +503,7 @@ def get_obj_attrs(obj):
                     value = getattr(obj, name)
                     if not name.startswith("__") and not inspect.ismethod(value):
                         pr[name] = value
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001, S112
                     continue
 
     return pr
@@ -589,7 +589,7 @@ def props_sgburst(obj, **kwargs):
                 value = getattr(obj, name)
                 if not name.startswith("__") and not inspect.ismethod(value):
                     pr[name] = value
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S112
                 continue
 
     # Get the parameters to generate the waveform

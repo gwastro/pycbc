@@ -125,7 +125,7 @@ parser.add_argument(
 parser.add_argument(
     "--stage-input-dir",
     type=str,
-    default="/dev/shm",
+    default="/dev/shm",  # noqa: S108
     help="Directory to stage input files",
 )
 stat.insert_statistic_option_group(parser)
