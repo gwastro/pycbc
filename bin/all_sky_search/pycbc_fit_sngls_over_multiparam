@@ -201,11 +201,10 @@ parser.add_argument(
     help="hdf5 file(s) containing fit coefficients for each "
     "individual template. Can smooth over multiple "
     "files provided they correspond to the same bank "
-    "and fitting settings. Required; should be veto-removed "
-    "when template-fit-file-veto-times-only is provided",
+    "and fitting settings. Required",
 )
 parser.add_argument(
-    "--template-fit-file-veto-times-only",
+    "--vetoed-triggers-fit-file",
     nargs="+",
     help="hdf5 file(s) containing fit coefficients for each "
     "individual template during veto-times only. Optional",
@@ -289,6 +288,7 @@ parser.add_argument(
     help="If given, will output the input file fits to fit_by_template group.",
 )
 args = parser.parse_args()
+veto_fit = (args.vetoed_triggers_fit_file is not None)
 
 smooth_kwargs = args.smoothing_keywords or []
 
@@ -309,8 +309,8 @@ for inputstr in smooth_kwargs:
 
 assert len(args.log_param) == len(args.fit_param) == len(args.smoothing_width)
 
-if args.template_fit_file_veto_times_only is not None:
-    assert len(args.template_fit_file) == len(args.template_fit_file_veto_times_only)
+if veto_fit is not None:
+    assert len(args.template_fit_file) == len(veto_fit)
 
 init_logging(args.verbose)
 
@@ -476,7 +476,7 @@ rang = numpy.arange(0, num_templates)
 # smoothed_vals[:,2] is the total number of triggers in the template
 smoothed_vals = numpy.zeros((num_templates, 3))
 
-if args.template_fit_file_veto_times_only is not None:
+if veto_fit is not None:
     analysis_time_veto = 0
     attr_dict_veto = {}
 
@@ -492,7 +492,7 @@ if args.template_fit_file_veto_times_only is not None:
     # Check on fit files on veto-times having the same number of templates, as
     # expected if they use the same bank, if provided
     num_templates = None
-    for filename in args.template_fit_file_veto_times_only:
+    for filename in veto_fit:
         with HFile(filename, "r") as fits_veto:
             if num_templates is None:
                 num_templates = fits_veto["template_id"].size
@@ -554,7 +554,7 @@ if args.template_fit_file_veto_times_only is not None:
     invalphan_veto = invalpha_veto * nabove_veto
 
     # convert the sum above into a mean
-    analysis_time_veto /= len(args.template_fit_file_veto_times_only)
+    analysis_time_veto /= len(veto_fit)
 
     nabove_rate = nabove / analysis_time
     nabove_veto_rate = nabove_veto / analysis_time_veto
@@ -563,7 +563,7 @@ if args.template_fit_file_veto_times_only is not None:
     invalpha_veto[iidx] = invalpha[iidx]
     nabove_veto[iidx] = nabove[iidx] * analysis_time_veto / analysis_time
 
-    if len(args.template_fit_file_veto_times_only) > 1:
+    if len(veto_fit) > 1:
         # From the num_templates * n_files arrays, average within each template.
         # To do this, we average the n_files occurrences which have the same tid
 
@@ -664,7 +664,7 @@ if len(parvals) == 1 and args.smoothing_method == "smooth_tophat":
     smoothed_vals[:, 1] = smoothed_vals[:, 0] / invmean
     smoothed_vals[:, 2] = (ntsum[right] - ntsum[left]) / num
 
-    if args.template_fit_file_veto_times_only is not None:
+    if veto_fit is not None:
         nasum_veto = nabove_veto.cumsum()
         invsum_veto = invalphan_veto.cumsum()
         ntsum_veto = ntotal_veto.cumsum()
@@ -728,7 +728,7 @@ elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
     parvals = [p[unsort] for p in parvals]
     smoothed_vals = smoothed_vals[unsort, :]
 
-    if args.template_fit_file_veto_times_only is not None:
+    if veto_fit is not None:
         nabove_veto_sort = nabove_veto[par_sort]
         invalphan_veto_sort = invalphan_veto[par_sort]
         ntotal_veto_sort = ntotal_veto[par_sort]
@@ -758,7 +758,7 @@ else:
         smoothed_vals[i, :] = smooth(
             nabove, invalphan, ntotal, d, args.smoothing_method, **kwarg_dict
         )
-        if args.template_fit_file_veto_times_only is not None:
+        if veto_fit is not None:
             smoothed_vals_veto[i, :] = smooth(
                 nabove_veto,
                 invalphan_veto,
@@ -783,7 +783,7 @@ for param, vals, slog in zip(args.fit_param, parvals, args.log_param, strict=Tru
     elif slog in ["true", "True", "TRUE"]:
         outfile[param] = numpy.exp(vals)
 
-if args.template_fit_file_veto_times_only is not None:
+if veto_fit is not None:
     outfile.create_group("dq_state_0")
     outfile.create_group("dq_state_1")
     outfile["dq_state_0"]["count_above_thresh"] = smoothed_vals[:, 0]
@@ -801,7 +801,7 @@ if args.output_fits_by_template:
     fbt_group = outfile.create_group("fit_by_template")
     for k, v in fbt_dict.items():
         fbt_group[k] = v
-    if args.template_fit_file_veto_times_only is not None:
+    if veto_fit is not None:
         for dq_state in ["dq_state_0", "dq_state_1"]:
             fbt_group = outfile[dq_state].create_group("fit_by_template")
             for k, v in fbt_dict.items():
@@ -810,7 +810,7 @@ if args.output_fits_by_template:
 # Add metadata, some is inherited from template level fit
 for k, v in attr_dict.items():
     outfile.attrs[k] = v
-if args.template_fit_file_veto_times_only is not None:
+if veto_fit is not None:
     for k, v in attr_dict.items():
         outfile["dq_state_0"].attrs[k] = v
     for k, v in attr_dict_veto.items():
@@ -818,14 +818,14 @@ if args.template_fit_file_veto_times_only is not None:
 if analysis_time != 0:
     outfile.attrs["analysis_time"] = analysis_time
 
-if args.template_fit_file_veto_times_only is not None:
+if veto_fit is not None:
     if analysis_time != 0:
         outfile["dq_state_0"].attrs["analysis_time"] = analysis_time
     if analysis_time_veto != 0:
         outfile["dq_state_1"].attrs["analysis_time"] = analysis_time_veto
 # Add a magic file attribute so that coinc_findtrigs can parse it
 outfile.attrs["stat"] = attr_dict["ifo"] + "-fit_coeffs"
-if args.template_fit_file_veto_times_only is not None:
+if veto_fit is not None:
     outfile["dq_state_0"].attrs["stat"] = attr_dict["ifo"] + "-fit_coeffs"
     outfile["dq_state_1"].attrs["stat"] = attr_dict_veto["ifo"] + "-fit_coeffs"
 logger.info("Done!")

@@ -201,10 +201,10 @@ parser.add_argument(
     help="Approximant for template duration. Default SEOBNRv4",
 )
 parser.add_argument(
-    "--remove-unvetoed",
+    "--fit-vetoed",
     action="store_true",
-    help="If provided, remove triggers from unvetoed times "
-    "and use triggers from vetoed times for fitting",
+    help="If provided, ignore triggers from unvetoed times "
+    "and use only triggers from vetoed times for fitting",
 )
 
 statsmod.insert_statistic_option_group(
@@ -273,7 +273,7 @@ if args.save_trig_param:
             # Should only happen if there are no triggers in the template
             tparam.append(np.nan)
 
-if not args.remove_unvetoed:
+if not args.fit_vetoed:
     # Calculate total time being analysed from segments
     # use set() to eliminate duplicates
     segment_starts = sorted(set(trigf[f"{args.ifo}/search/start_time"][:]))
@@ -334,7 +334,7 @@ if args.gating_veto_windows:
         gveto_segs = events.veto.start_end_to_segments(
             gate_times + gveto_before, gate_times + gveto_after
         ).coalesce()
-        if not args.remove_unvetoed:
+        if not args.fit_vetoed:
             all_segments -= gveto_segs
             gveto_retain_idx = events.veto.indices_outside_times(
                 time, gate_times + gveto_before, gate_times + gveto_after
@@ -399,7 +399,7 @@ if args.prune_param:
         if statpruneall.size > 0:
             loudest = np.argmax(statpruneall)
         else:
-            raise NotImplementedError("No trigger is available for prunning")
+            raise RuntimeError("No trigger is available for prunning")
         lstat = statpruneall[loudest]
         ltid = tidpruneall[loudest]
         ltime = timepruneall[loudest]
