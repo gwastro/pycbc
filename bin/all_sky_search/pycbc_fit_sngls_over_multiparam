@@ -288,7 +288,7 @@ parser.add_argument(
     help="If given, will output the input file fits to fit_by_template group.",
 )
 args = parser.parse_args()
-veto_fit = (args.vetoed_triggers_fit_file is not None)
+veto_fit = args.vetoed_triggers_fit_file or []
 
 smooth_kwargs = args.smoothing_keywords or []
 
