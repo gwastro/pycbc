@@ -994,6 +994,30 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
             )
             self.assertAlmostEqual(geo, det, delta=5.0, msg=msg)
 
+    def test_sampled_time(self):
+        """With tc sampled, the loglr is the gaussian_noise model's."""
+        for frame in ["geocentric", "H1"]:
+            static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
+            tc = self.tc
+            if frame != "geocentric":
+                static["tc_ref_frame"] = frame
+                tc = Detector(frame).arrival_time(
+                    self.tc, self.inj["ra"], self.inj["dec"]
+                )
+            loglrs = []
+            for model in (models.MarginalizedTime, models.GaussianNoise):
+                model = model(
+                    ["tc"],
+                    copy.deepcopy(self.data),
+                    dict.fromkeys(self.ifos, self.flow),
+                    psds=self.psds,
+                    static_params=static,
+                )
+                model.update(tc=tc)
+                loglrs.append(model.loglr)
+            self.assertGreater(loglrs[1], 100)
+            self.assertAlmostEqual(loglrs[0], loglrs[1], places=6, msg=frame)
+
 
 suite = unittest.TestSuite()
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestModels))

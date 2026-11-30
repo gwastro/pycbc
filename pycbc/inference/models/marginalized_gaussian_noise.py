@@ -27,6 +27,7 @@ from scipy import special
 
 from pycbc.detector import Detector
 from pycbc.waveform import generator
+from pycbc.waveform.utils import apply_fd_time_shift
 
 from .gaussian_noise import (
     BaseGaussianNoise,
@@ -336,7 +337,15 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         hphp = {}
         hchc = {}
         hphc = {}
+        refframe = params.get("tc_ref_frame", "geocentric")
+        # If the time and sky are sampled rather than marginalized, there is
+        # only one time to evaluate at, so skip the full time series
+        one_time = not any(
+            p in self.marginalized_vector_priors for p in ("tc", "ra", "dec")
+        )
         for det, (hp, hc) in wfs.items():
+            if det not in self.dets:
+                self.dets[det] = Detector(det)
             # the kmax of the waveforms may be different than internal kmax
             kmax = min(max(len(hp), len(hc)), self._kmax[det])
             slc = slice(self._kmin[det], kmax)
@@ -344,6 +353,20 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             # whiten both polarizations
             hp[self._kmin[det] : kmax] *= self._weight[det][slc]
             hc[self._kmin[det] : kmax] *= self._weight[det][slc]
+
+            hphp[det] = hp[slc].inner(hp[slc]).real
+            hchc[det] = hc[slc].inner(hc[slc]).real
+            hphc[det] = hp[slc].inner(hc[slc]).real
+
+            if one_time:
+                tc = self.dets[det].arrival_time(
+                    params["tc"], params["ra"], params["dec"], refframe
+                )
+                hp = apply_fd_time_shift(hp, tc, kmin=self._kmin[det])
+                hc = apply_fd_time_shift(hc, tc, kmin=self._kmin[det])
+                cplx_hpd[det] = hp[slc].inner(self._whitened_data[det][slc])
+                cplx_hcd[det] = hc[slc].inner(self._whitened_data[det][slc])
+                continue
 
             # Use a higher sample rate if requested
             if self.sample_rate is not None:
@@ -371,10 +394,6 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 h_norm=1,
             )
 
-            hphp[det] = hp[slc].inner(hp[slc]).real
-            hchc[det] = hc[slc].inner(hc[slc]).real
-            hphc[det] = hp[slc].inner(hc[slc]).real
-
             snr_proxy = (cplx_hpd[det] / hphp[det] ** 0.5).squared_norm() + (
                 cplx_hcd[det] / hchc[det] ** 0.5
             ).squared_norm()
@@ -383,13 +402,10 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.draw_ifos(snr_estimate, log=False, **self.kwargs)
         self.snr_draw(snrs=snr_estimate)
 
-        refframe = params.get("tc_ref_frame", "geocentric")
         ra = params["ra"]
         dec = params["dec"]
         ref_tc = params["tc"]
         for det in wfs:
-            if det not in self.dets:
-                self.dets[det] = Detector(det)
             tc = self.dets[det].arrival_time(ref_tc, ra, dec, refframe)
             if self.precalc_antenna_factors:
                 fp, fc, _ = self.get_precalc_antenna_factors(det)
@@ -402,8 +418,11 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                     ra, dec, params["polarization"], tc
                 )
 
-            cplx_hd = fp * cplx_hpd[det].at_time(tc, interpolate="quadratic")
-            cplx_hd += fc * cplx_hcd[det].at_time(tc, interpolate="quadratic")
+            if one_time:
+                cplx_hd = fp * cplx_hpd[det] + fc * cplx_hcd[det]
+            else:
+                cplx_hd = fp * cplx_hpd[det].at_time(tc, interpolate="quadratic")
+                cplx_hd += fc * cplx_hcd[det].at_time(tc, interpolate="quadratic")
             hh = fp * fp * hphp[det] + fc * fc * hchc[det] + 2.0 * fp * fc * hphc[det]
 
             sh_total += cplx_hd
