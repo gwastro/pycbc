@@ -551,7 +551,6 @@ if len(veto_fit) > 0:
     # so calculating weighted sums or averages of 1/alpha is appropriate
 
     invalpha_veto = 1.0 / alpha_veto
-    invalphan_veto = invalpha_veto * nabove_veto
 
     # convert the sum above into a mean
     analysis_time_veto /= len(veto_fit)
@@ -562,6 +561,7 @@ if len(veto_fit) > 0:
 
     invalpha_veto[iidx] = invalpha[iidx]
     nabove_veto[iidx] = nabove[iidx] * analysis_time_veto / analysis_time
+    invalphan_veto = invalpha_veto * nabove_veto
 
     if len(veto_fit) > 1:
         # From the num_templates * n_files arrays, average within each template.
