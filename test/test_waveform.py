@@ -230,14 +230,21 @@ class TestWaveform(unittest.TestCase):
     def test_phenomxphm_spintaylor(self):
         """IMRPhenomXPHM-SpinTaylor is IMRPhenomXPHM with SpinTaylor angles"""
         kwargs = dict(
-            mass1=40.0, mass2=30.0, spin1x=0.4, spin1y=-0.3, spin1z=0.2,
-            spin2x=-0.2, spin2y=0.3, spin2z=-0.1, inclination=1.0,
-            f_lower=20.0, f_ref=20.0, delta_f=1.0 / 8,
+            mass1=40.0,
+            mass2=30.0,
+            spin1x=0.4,
+            spin1y=-0.3,
+            spin1z=0.2,
+            spin2x=-0.2,
+            spin2y=0.3,
+            spin2z=-0.1,
+            inclination=1.0,
+            f_lower=20.0,
+            f_ref=20.0,
+            delta_f=1.0 / 8,
         )
         with self.context:
-            alias, _ = get_fd_waveform(
-                approximant="IMRPhenomXPHM-SpinTaylor", **kwargs
-            )
+            alias, _ = get_fd_waveform(approximant="IMRPhenomXPHM-SpinTaylor", **kwargs)
             explicit, _ = get_fd_waveform(
                 approximant="IMRPhenomXPHM", phenomx_prec_version=320, **kwargs
             )
@@ -251,8 +258,8 @@ class TestWaveform(unittest.TestCase):
             # a time-domain version is also available
             hp, _ = get_td_waveform(
                 approximant="IMRPhenomXPHM-SpinTaylor",
-                delta_t=1.0 / 2048, **{k: v for k, v in kwargs.items()
-                                       if k != "delta_f"}
+                delta_t=1.0 / 2048,
+                **{k: v for k, v in kwargs.items() if k != "delta_f"},
             )
             self.assertGreater(len(hp), 0)
 

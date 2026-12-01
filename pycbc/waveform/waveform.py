@@ -1360,9 +1360,7 @@ _phenomxphm_spintaylor_fd_sequence.required = parameters.cbc_fd_required
 if "IMRPhenomXPHM" in cpu_fd:
     cpu_fd[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd
     fd_sequence[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd_sequence
-    _filter_time_lengths[_PHENOMXPHM_SPINTAYLOR] = _filter_time_lengths[
-        "IMRPhenomXPHM"
-    ]
+    _filter_time_lengths[_PHENOMXPHM_SPINTAYLOR] = _filter_time_lengths["IMRPhenomXPHM"]
 
 # Load external waveforms #####################################################
 if "PYCBC_WAVEFORM" in os.environ:
