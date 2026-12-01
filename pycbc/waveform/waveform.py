@@ -203,6 +203,10 @@ def _check_lal_pars(p):
         lalsimulation.SimInspiralWaveformParamsInsertPhenomXPrecVersion(
             lal_pars, int(p["phenomx_prec_version"])
         )
+    if p.get("phenomx_final_spin_mod") is not None:
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPFinalSpinMod(
+            lal_pars, int(p["phenomx_final_spin_mod"])
+        )
     # TestingGR parameters:
     if p["dchi0"] is not None:
         lalsimulation.SimInspiralWaveformParamsInsertNonGRDChi0(lal_pars, p["dchi0"])
@@ -1328,19 +1332,26 @@ cpu_fd["multiband"] = multiband_fd_waveform
 # IMRPhenomXPHM with SpinTaylor precession ####################################
 # lalsimulation does not provide a separate approximant for this model; it is
 # IMRPhenomXPHM with the PhenomXPrecVersion option set to one of the SpinTaylor
-# versions (310, 311, 320, 321, 330). The name used here follows the
-# convention used by other LVK codes, which select PhenomXPrecVersion = 320.
-# Setting ``phenomx_prec_version`` explicitly overrides this default.
+# versions (310, 311, 320, 321, 330). The defaults used here match the
+# IMRPhenomXPHM-SpinTaylor analyses in the GWTC-4.0 and GWTC-5.0 parameter
+# estimation data releases: PhenomXPrecVersion = 320 and
+# PhenomXPFinalSpinMod = 2 (PhenomXHMReleaseVersion = 122022 is already the
+# lalsimulation default). Setting ``phenomx_prec_version`` or
+# ``phenomx_final_spin_mod`` explicitly overrides these defaults.
 _PHENOMXPHM_SPINTAYLOR = "IMRPhenomXPHM-SpinTaylor"
-_PHENOMXPHM_SPINTAYLOR_PREC_VERSION = 320
+_PHENOMXPHM_SPINTAYLOR_DEFAULTS = {
+    "phenomx_prec_version": 320,
+    "phenomx_final_spin_mod": 2,
+}
 
 
 def _phenomxphm_spintaylor_args(p):
     """Map the IMRPhenomXPHM-SpinTaylor approximant onto IMRPhenomXPHM."""
     p = p.copy()
     p["approximant"] = "IMRPhenomXPHM"
-    if p.get("phenomx_prec_version") is None:
-        p["phenomx_prec_version"] = _PHENOMXPHM_SPINTAYLOR_PREC_VERSION
+    for name, value in _PHENOMXPHM_SPINTAYLOR_DEFAULTS.items():
+        if p.get(name) is None:
+            p[name] = value
     return p
 
 

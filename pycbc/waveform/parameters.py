@@ -746,6 +746,16 @@ phenomx_prec_version = Parameter(
     "SpinTaylor evolution of the precession angles. By default pass "
     "None and let lalsimulation use its default behaviour.",
 )
+phenomx_final_spin_mod = Parameter(
+    "phenomx_final_spin_mod",
+    dtype=int,
+    default=None,
+    description="Prescription for the final spin of precessing "
+    "IMRPhenomXP/IMRPhenomXPHM waveforms (lalsimulation's "
+    "PhenomXPFinalSpinMod). For example, 2 uses the norm of the total "
+    "in-plane spin vector. By default pass None and let lalsimulation "
+    "use its default behaviour.",
+)
 
 #
 #   Parametrized testing general relativity parameters
@@ -992,7 +1002,14 @@ common_generation_params = ParameterList(
 # Flags having discrete values, optional to generate either
 # a TD, FD, or frequency sequence waveform
 flags_generation_params = ParameterList(
-    [frame_axis, modes_choice, side_bands, mode_array, phenomx_prec_version]
+    [
+        frame_axis,
+        modes_choice,
+        side_bands,
+        mode_array,
+        phenomx_prec_version,
+        phenomx_final_spin_mod,
+    ]
 )
 
 # the following are parameters needed to generate an FD or TD waveform that

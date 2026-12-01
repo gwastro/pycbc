@@ -228,7 +228,7 @@ class TestWaveform(unittest.TestCase):
                                 )
 
     def test_phenomxphm_spintaylor(self):
-        """IMRPhenomXPHM-SpinTaylor is IMRPhenomXPHM with SpinTaylor angles"""
+        """IMRPhenomXPHM-SpinTaylor matches the GWTC-4.0/5.0 LAL settings"""
         kwargs = dict(
             mass1=40.0,
             mass2=30.0,
@@ -246,6 +246,13 @@ class TestWaveform(unittest.TestCase):
         with self.context:
             alias, _ = get_fd_waveform(approximant="IMRPhenomXPHM-SpinTaylor", **kwargs)
             explicit, _ = get_fd_waveform(
+                approximant="IMRPhenomXPHM",
+                phenomx_prec_version=320,
+                phenomx_final_spin_mod=2,
+                **kwargs,
+            )
+            # the final spin prescription must reach lalsimulation as well
+            spin_default, _ = get_fd_waveform(
                 approximant="IMRPhenomXPHM", phenomx_prec_version=320, **kwargs
             )
             msa, _ = get_fd_waveform(
@@ -255,6 +262,9 @@ class TestWaveform(unittest.TestCase):
             self.assertEqual(abs(alias.numpy() - explicit.numpy()).max(), 0.0)
             # the precession version must actually reach lalsimulation
             self.assertGreater(abs(alias.numpy() - msa.numpy()).max() / norm, 1e-3)
+            self.assertGreater(
+                abs(alias.numpy() - spin_default.numpy()).max() / norm, 1e-4
+            )
             # a time-domain version is also available
             hp, _ = get_td_waveform(
                 approximant="IMRPhenomXPHM-SpinTaylor",
