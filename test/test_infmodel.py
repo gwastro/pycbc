@@ -995,6 +995,64 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
             self.assertAlmostEqual(geo, det, delta=5.0, msg=msg)
 
 
+class TestConditionalPolarization(unittest.TestCase):
+    """
+    Tests drawing the marginalized polarization from its likelihood in the
+    marginalized_time model, on the data of TestMarginalizedTimeRefFrame.
+    """
+
+    setUpClass = classmethod(TestMarginalizedTimeRefFrame.setUpClass.__func__)
+
+    def _model(self, conditional, samples=2000):
+        static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
+        static.pop("polarization")
+        variable = ["tc", "polarization"]
+        return models.MarginalizedTime(
+            variable,
+            copy.deepcopy(self.data),
+            dict.fromkeys(self.ifos, self.flow),
+            psds=self.psds,
+            static_params=static,
+            sample_rate=2048,
+            prior=JointDistribution(
+                variable,
+                Uniform(tc=(self.tc - 0.05, self.tc + 0.05)),
+                UniformAngle(polarization=None),
+            ),
+            marginalize_vector_params="tc, polarization",
+            marginalize_vector_samples=samples,
+            marginalize_polarization_conditional=conditional,
+        )
+
+    def _loglrs(self, model, calls):
+        numpy.random.seed(0)
+        loglrs = []
+        for _ in range(calls):
+            model.update()
+            loglrs.append(model.loglr)
+        return numpy.array(loglrs)
+
+    def test_weights_average_to_one(self):
+        """The draw's prior / proposal ratios average to one."""
+        model = self._model(True)
+        model.update()
+        weights = []
+        for _ in range(10):
+            model.marginalize_vector_weights = 0.0
+            model.draw_polarization(300 + 100j, -50 + 200j, 400.0, 380.0, 10.0)
+            weights.append(numpy.exp(model.marginalize_vector_weights))
+        self.assertAlmostEqual(numpy.mean(weights), 1.0, delta=0.05)
+
+    def test_agrees_with_many_prior_draws(self):
+        """It gives the answer of the prior draw, with far less scatter."""
+        conditional = self._loglrs(self._model(True), 5)
+        self.assertGreater(conditional.mean(), 100)
+        prior = self._loglrs(self._model(False, samples=200000), 3)
+        self.assertAlmostEqual(conditional.mean(), prior.mean(), delta=0.1)
+        few_prior = self._loglrs(self._model(False), 5)
+        self.assertLess(conditional.std(), few_prior.std())
+
+
 suite = unittest.TestSuite()
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestModels))
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestWaveformErrors))
@@ -1003,6 +1061,7 @@ suite.addTest(
     unittest.TestLoader().loadTestsFromTestCase(TestBruteTotalMassMarginalize)
 )
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestMarginalizedTimeRefFrame))
+suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestConditionalPolarization))
 
 if __name__ == "__main__":
     from astropy.utils import iers

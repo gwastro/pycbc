@@ -34,7 +34,7 @@ from .gaussian_noise import (
     catch_waveform_error,
     create_waveform_generator,
 )
-from .tools import DistMarg, marginalize_likelihood
+from .tools import DistMarg, marginalize_likelihood, str_to_bool
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +220,12 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     handle marginalization over polarization, phase (where appropriate),
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
+
+    If ``marginalize_polarization_conditional`` is set, a polarization that
+    is marginalized over is drawn for each vector sample from its likelihood
+    instead of from its prior (see `DistMarg.draw_polarization`), which
+    needs far fewer samples when the polarization is well measured. This
+    works with any waveform, but not with ``marginalize_phase``.
     """
 
     name = "marginalized_time"
@@ -233,6 +239,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         high_frequency_cutoff=None,
         normalize=False,
         sample_rate=None,
+        marginalize_polarization_conditional=False,
         **kwargs,
     ):
 
@@ -241,6 +248,28 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
+        self.marginalize_polarization_conditional = str_to_bool(
+            marginalize_polarization_conditional
+        )
+        if self.marginalize_polarization_conditional:
+            if "polarization" not in self.marginalized_vector_priors:
+                raise ValueError(
+                    "marginalize_polarization_conditional needs polarization "
+                    "in marginalize_vector_params"
+                )
+            if self.marginalize_phase:
+                raise ValueError(
+                    "marginalize_polarization_conditional draws from the real "
+                    "part of <s|h>, so it does not support marginalize_phase"
+                )
+            lo, hi = self.marginalized_vector_priors["polarization"].bounds[
+                "polarization"
+            ]
+            if not numpy.isclose((hi - lo) / numpy.pi, round((hi - lo) / numpy.pi)):
+                raise ValueError(
+                    "marginalize_polarization_conditional needs a polarization "
+                    "prior spanning a multiple of pi"
+                )
 
         # set up the boiler-plate attributes
         super().__init__(
@@ -387,28 +416,44 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         ra = params["ra"]
         dec = params["dec"]
         ref_tc = params["tc"]
+        # a polarization drawn below rotates the response at zero
+        # polarization, collected for it in A, B, alpha, beta and gamma
+        conditional = self.marginalize_polarization_conditional
+        polarization = 0.0 if conditional else params["polarization"]
+        A = B = alpha = beta = gamma = 0.0
         for det in wfs:
             if det not in self.dets:
                 self.dets[det] = Detector(det)
             tc = self.dets[det].arrival_time(ref_tc, ra, dec, refframe)
             if self.precalc_antenna_factors:
                 fp, fc, _ = self.get_precalc_antenna_factors(det)
-                pol_phase = numpy.exp(-2.0j * params["polarization"])
+                pol_phase = numpy.exp(-2.0j * polarization)
                 f = (fp + 1.0j * fc) * pol_phase
                 fp = f.real
                 fc = f.imag
             else:
-                fp, fc = self.dets[det].antenna_pattern(
-                    ra, dec, params["polarization"], tc
-                )
+                fp, fc = self.dets[det].antenna_pattern(ra, dec, polarization, tc)
 
-            cplx_hd = fp * cplx_hpd[det].at_time(tc, interpolate="quadratic")
-            cplx_hd += fc * cplx_hcd[det].at_time(tc, interpolate="quadratic")
+            hpd = cplx_hpd[det].at_time(tc, interpolate="quadratic")
+            hcd = cplx_hcd[det].at_time(tc, interpolate="quadratic")
+            cplx_hd = fp * hpd
+            cplx_hd += fc * hcd
             hh = fp * fp * hphp[det] + fc * fc * hchc[det] + 2.0 * fp * fc * hphc[det]
 
-            sh_total += cplx_hd
-            hh_total += hh
+            if conditional:
+                A += cplx_hd
+                B += fc * hpd - fp * hcd
+                alpha += hh
+                beta += fc * fc * hphp[det] + fp * fp * hchc[det]
+                beta -= 2.0 * fp * fc * hphc[det]
+                gamma += fp * fc * (hphp[det] - hchc[det])
+                gamma += (fc * fc - fp * fp) * hphc[det]
+            else:
+                sh_total += cplx_hd
+                hh_total += hh
 
+        if conditional:
+            sh_total, hh_total = self.draw_polarization(A, B, alpha, beta, gamma)
         loglr = self.marginalize_loglr(sh_total, hh_total)
         return (sh_total, hh_total) if self.return_sh_hh else loglr
 
