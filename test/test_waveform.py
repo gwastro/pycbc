@@ -227,6 +227,35 @@ class TestWaveform(unittest.TestCase):
                                     f"{s1y} s1z: {s1z} Inclination: {inclination}"
                                 )
 
+    def test_phenomxphm_spintaylor(self):
+        """IMRPhenomXPHM-SpinTaylor is IMRPhenomXPHM with SpinTaylor angles"""
+        kwargs = dict(
+            mass1=40.0, mass2=30.0, spin1x=0.4, spin1y=-0.3, spin1z=0.2,
+            spin2x=-0.2, spin2y=0.3, spin2z=-0.1, inclination=1.0,
+            f_lower=20.0, f_ref=20.0, delta_f=1.0 / 8,
+        )
+        with self.context:
+            alias, _ = get_fd_waveform(
+                approximant="IMRPhenomXPHM-SpinTaylor", **kwargs
+            )
+            explicit, _ = get_fd_waveform(
+                approximant="IMRPhenomXPHM", phenomx_prec_version=320, **kwargs
+            )
+            msa, _ = get_fd_waveform(
+                approximant="IMRPhenomXPHM", phenomx_prec_version=223, **kwargs
+            )
+            norm = abs(explicit.numpy()).max()
+            self.assertEqual(abs(alias.numpy() - explicit.numpy()).max(), 0.0)
+            # the precession version must actually reach lalsimulation
+            self.assertGreater(abs(alias.numpy() - msa.numpy()).max() / norm, 1e-3)
+            # a time-domain version is also available
+            hp, _ = get_td_waveform(
+                approximant="IMRPhenomXPHM-SpinTaylor",
+                delta_t=1.0 / 2048, **{k: v for k, v in kwargs.items()
+                                       if k != "delta_f"}
+            )
+            self.assertGreater(len(hp), 0)
+
     def test_errors(self):
         func = get_fd_waveform
         self.assertRaises(ValueError, func, approximant="BLAH")

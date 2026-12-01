@@ -736,6 +736,16 @@ mode_array = Parameter(
     "use it's default behaviour."
     "Example: mode_array = [ [2,2], [2,-2] ]",
 )
+phenomx_prec_version = Parameter(
+    "phenomx_prec_version",
+    dtype=int,
+    default=None,
+    description="Version of the precession prescription used by the "
+    "IMRPhenomXP/IMRPhenomXPHM family (lalsimulation's "
+    "PhenomXPrecVersion). For example, 320 selects the numerical "
+    "SpinTaylor evolution of the precession angles. By default pass "
+    "None and let lalsimulation use its default behaviour.",
+)
 
 #
 #   Parametrized testing general relativity parameters
@@ -982,7 +992,7 @@ common_generation_params = ParameterList(
 # Flags having discrete values, optional to generate either
 # a TD, FD, or frequency sequence waveform
 flags_generation_params = ParameterList(
-    [frame_axis, modes_choice, side_bands, mode_array]
+    [frame_axis, modes_choice, side_bands, mode_array, phenomx_prec_version]
 )
 
 # the following are parameters needed to generate an FD or TD waveform that

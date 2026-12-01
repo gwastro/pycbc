@@ -198,6 +198,11 @@ def _check_lal_pars(p):
         for l, m in p["mode_array"]:  # noqa: E741
             lalsimulation.SimInspiralModeArrayActivateMode(ma, l, m)
         lalsimulation.SimInspiralWaveformParamsInsertModeArray(lal_pars, ma)
+    if p.get("phenomx_prec_version") is not None:
+        # use specified version of XPHM approximants; else use vanilla
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPrecVersion(
+            lal_pars, int(p["phenomx_prec_version"])
+        )
     # TestingGR parameters:
     if p["dchi0"] is not None:
         lalsimulation.SimInspiralWaveformParamsInsertNonGRDChi0(lal_pars, p["dchi0"])
@@ -1319,6 +1324,45 @@ cpu_fd["TaylorF2NL"] = nonlinear_tidal_spa
 cpu_fd["PreTaylorF2"] = premerger_taylorf2
 
 cpu_fd["multiband"] = multiband_fd_waveform
+
+# IMRPhenomXPHM with SpinTaylor precession ####################################
+# lalsimulation does not provide a separate approximant for this model; it is
+# IMRPhenomXPHM with the PhenomXPrecVersion option set to one of the SpinTaylor
+# versions (310, 311, 320, 321, 330). The name used here follows the
+# convention used by other LVK codes, which select PhenomXPrecVersion = 320.
+# Setting ``phenomx_prec_version`` explicitly overrides this default.
+_PHENOMXPHM_SPINTAYLOR = "IMRPhenomXPHM-SpinTaylor"
+_PHENOMXPHM_SPINTAYLOR_PREC_VERSION = 320
+
+
+def _phenomxphm_spintaylor_args(p):
+    """Map the IMRPhenomXPHM-SpinTaylor approximant onto IMRPhenomXPHM."""
+    p = p.copy()
+    p["approximant"] = "IMRPhenomXPHM"
+    if p.get("phenomx_prec_version") is None:
+        p["phenomx_prec_version"] = _PHENOMXPHM_SPINTAYLOR_PREC_VERSION
+    return p
+
+
+def _phenomxphm_spintaylor_fd(**p):
+    return _lalsim_fd_waveform(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd.required = parameters.cbc_fd_required
+
+
+def _phenomxphm_spintaylor_fd_sequence(**p):
+    return _lalsim_fd_sequence(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd_sequence.required = parameters.cbc_fd_required
+
+if "IMRPhenomXPHM" in cpu_fd:
+    cpu_fd[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd
+    fd_sequence[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd_sequence
+    _filter_time_lengths[_PHENOMXPHM_SPINTAYLOR] = _filter_time_lengths[
+        "IMRPhenomXPHM"
+    ]
 
 # Load external waveforms #####################################################
 if "PYCBC_WAVEFORM" in os.environ:
