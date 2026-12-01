@@ -309,7 +309,7 @@ for inputstr in smooth_kwargs:
 
 assert len(args.log_param) == len(args.fit_param) == len(args.smoothing_width)
 
-if veto_fit is not None:
+if len(veto_fit) > 0:
     assert len(args.template_fit_file) == len(veto_fit)
 
 init_logging(args.verbose)
@@ -476,7 +476,7 @@ rang = numpy.arange(0, num_templates)
 # smoothed_vals[:,2] is the total number of triggers in the template
 smoothed_vals = numpy.zeros((num_templates, 3))
 
-if veto_fit is not None:
+if len(veto_fit) > 0:
     analysis_time_veto = 0
     attr_dict_veto = {}
 
@@ -664,7 +664,7 @@ if len(parvals) == 1 and args.smoothing_method == "smooth_tophat":
     smoothed_vals[:, 1] = smoothed_vals[:, 0] / invmean
     smoothed_vals[:, 2] = (ntsum[right] - ntsum[left]) / num
 
-    if veto_fit is not None:
+    if len(veto_fit) > 0:
         nasum_veto = nabove_veto.cumsum()
         invsum_veto = invalphan_veto.cumsum()
         ntsum_veto = ntotal_veto.cumsum()
@@ -728,7 +728,7 @@ elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
     parvals = [p[unsort] for p in parvals]
     smoothed_vals = smoothed_vals[unsort, :]
 
-    if veto_fit is not None:
+    if len(veto_fit) > 0:
         nabove_veto_sort = nabove_veto[par_sort]
         invalphan_veto_sort = invalphan_veto[par_sort]
         ntotal_veto_sort = ntotal_veto[par_sort]
@@ -758,7 +758,7 @@ else:
         smoothed_vals[i, :] = smooth(
             nabove, invalphan, ntotal, d, args.smoothing_method, **kwarg_dict
         )
-        if veto_fit is not None:
+        if len(veto_fit) > 0:
             smoothed_vals_veto[i, :] = smooth(
                 nabove_veto,
                 invalphan_veto,
@@ -783,7 +783,7 @@ for param, vals, slog in zip(args.fit_param, parvals, args.log_param, strict=Tru
     elif slog in ["true", "True", "TRUE"]:
         outfile[param] = numpy.exp(vals)
 
-if veto_fit is not None:
+if len(veto_fit) > 0:
     outfile.create_group("dq_state_0")
     outfile.create_group("dq_state_1")
     outfile["dq_state_0"]["count_above_thresh"] = smoothed_vals[:, 0]
@@ -801,7 +801,7 @@ if args.output_fits_by_template:
     fbt_group = outfile.create_group("fit_by_template")
     for k, v in fbt_dict.items():
         fbt_group[k] = v
-    if veto_fit is not None:
+    if len(veto_fit) > 0:
         for dq_state in ["dq_state_0", "dq_state_1"]:
             fbt_group = outfile[dq_state].create_group("fit_by_template")
             for k, v in fbt_dict.items():
@@ -810,7 +810,7 @@ if args.output_fits_by_template:
 # Add metadata, some is inherited from template level fit
 for k, v in attr_dict.items():
     outfile.attrs[k] = v
-if veto_fit is not None:
+if len(veto_fit) > 0:
     for k, v in attr_dict.items():
         outfile["dq_state_0"].attrs[k] = v
     for k, v in attr_dict_veto.items():
@@ -818,14 +818,14 @@ if veto_fit is not None:
 if analysis_time != 0:
     outfile.attrs["analysis_time"] = analysis_time
 
-if veto_fit is not None:
+if len(veto_fit) > 0:
     if analysis_time != 0:
         outfile["dq_state_0"].attrs["analysis_time"] = analysis_time
     if analysis_time_veto != 0:
         outfile["dq_state_1"].attrs["analysis_time"] = analysis_time_veto
 # Add a magic file attribute so that coinc_findtrigs can parse it
 outfile.attrs["stat"] = attr_dict["ifo"] + "-fit_coeffs"
-if veto_fit is not None:
+if len(veto_fit) > 0:
     outfile["dq_state_0"].attrs["stat"] = attr_dict["ifo"] + "-fit_coeffs"
     outfile["dq_state_1"].attrs["stat"] = attr_dict_veto["ifo"] + "-fit_coeffs"
 logger.info("Done!")
