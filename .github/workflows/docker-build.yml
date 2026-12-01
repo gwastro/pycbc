@@ -10,9 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
-          fetch-tags: true
+          fetch-depth: 0
       - name: "Preparing a host container"
         run: "docker build -t pycbc-docker-tmp ."
       - name: "Installing PyCBC and dependencies"
