@@ -54,7 +54,7 @@ from pycbc.vetoes import sgchisq
 logger = logging.getLogger(__name__)
 
 
-def slide_limiter(n_ifos, slide_shift, segment_length):
+def slide_limiter(n_ifos, slide_shift, segment_length, min_shift=0.1):
     """
     This function computes the number of shortslides used by the coherent
     matched filter statistic to obtain as many background triggers as
@@ -71,6 +71,8 @@ def slide_limiter(n_ifos, slide_shift, segment_length):
         The shift of each timeslide in seconds
     segment_length: float
         The duration of segments in the analysis in seconds
+    min_shift: float
+        The minimum duration of the shift of each timeslide in seconds
 
     Returns
     -------
@@ -80,16 +82,21 @@ def slide_limiter(n_ifos, slide_shift, segment_length):
     """
     low, upp = 1, segment_length
     if n_ifos == 1:
-        return 1
+        return 1, slide_shift
     stride_dur = segment_length / 2
     num_slides = 1 + int(stride_dur / (slide_shift * (n_ifos - 1)))
-    assert (num_slides >= low) and (num_slides <= upp), (
-        "the combination (slideshift, segment_dur)"
-        f" = ({slide_shift:.2f},{stride_dur * 2:.2f})"
-        f" goes over the allowed upper bound {upp}"
-    )
-
-    return num_slides
+    if not (num_slides <= upp) and (num_slides >= low):
+        num_slides = upp
+        slide_shift = stride_dur / ((n_ifos - 1) * (num_slides - 1))
+        logger.warning(
+            "the combination (slideshift, segment_dur) goes over the allowed upper bound, replacing slideshift: %f and num_slides: %d",
+            slide_shift,
+            num_slides,
+        )
+    assert (
+        slide_shift >= min_shift
+    ), "the slide shift is below the minimun shift duration"
+    return num_slides, slide_shift
 
 
 # The following block of lines sets up the command-line interface (CLI) for the
@@ -366,7 +373,7 @@ init_logging(args.verbose)
 nifo = len(args.instruments)
 num_slides = 1
 if args.do_shortslides:
-    num_slides = slide_limiter(
+    num_slides, args.slide_shift = slide_limiter(
         nifo, args.slide_shift, args.segment_length[args.instruments[0]]
     )
 # Arrange detectors alphabetically so they are always called in the same order
@@ -1016,9 +1023,9 @@ with ctx:
                                     template,
                                 )
                                 power_chisq_arrays[ifo][new_needed_idx] = new_chisq
-                                power_chisq_dof_arrays[ifo][new_needed_idx] = (
-                                    new_chisq_dof
-                                )
+                                power_chisq_dof_arrays[ifo][
+                                    new_needed_idx
+                                ] = new_chisq_dof
                                 del new_chisq, new_chisq_dof, new_needed_idx
                             chisq[ifo] = power_chisq_arrays[ifo][needed_idx]
                             chisq_dof[ifo] = power_chisq_dof_arrays[ifo][needed_idx]
