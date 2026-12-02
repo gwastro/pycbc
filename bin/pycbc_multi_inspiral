@@ -89,7 +89,8 @@ def slide_limiter(n_ifos, slide_shift, segment_length, min_shift=0.1):
         num_slides = upp
         slide_shift = stride_dur / ((n_ifos - 1) * (num_slides - 1))
         logger.warning(
-            "the combination (slideshift, segment_dur) goes over the allowed upper bound, replacing slideshift: %f and num_slides: %d",
+            "the combination (slideshift, segment_dur) goes over the allowed "
+            "upper bound, replacing slideshift: %f and num_slides: %d",
             slide_shift,
             num_slides,
         )
