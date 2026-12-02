@@ -399,7 +399,7 @@ if args.prune_param:
         if statpruneall.size > 0:
             loudest = np.argmax(statpruneall)
         else:
-            raise RuntimeError("No trigger is available for prunning")
+            raise RuntimeError("No trigger is available for pruning")
         lstat = statpruneall[loudest]
         ltid = tidpruneall[loudest]
         ltime = timepruneall[loudest]
