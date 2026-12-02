@@ -1652,9 +1652,9 @@ class RatioFilterBank(FilterBank):
             The reconstructed fine-bank template on the leaf FFT block grid.
         """
         filter_index = int(filter_index)
-        key = (coarse_index, filter_index)
+        block_length = int(leaf_bank.get_block_length(filter_index))
+        key = (coarse_index, filter_index, block_length)
         if key not in self._fine_templates:
-            block_length = leaf_bank.get_block_length(filter_index)
             freq_length = block_length // 2 + 1
             sample_rate = float(leaf_bank.data_sample_rate)
             delta_f = sample_rate / block_length

@@ -406,6 +406,53 @@ class TestMatchedFilterRatio(unittest.TestCase):
                 )
             bank.close_filehandler()
 
+    @unittest.skipUnless(HAS_MATCHEDFILTER, "matchedfilter is not installed")
+    def test_reconstruct_fine_template_block_length_cache(self):
+        """Verify _fine_templates cache keys distinguish changing leaf block lengths."""
+        import matchedfilter.time_domain as mf_td
+
+        sample_rate = 2048.0
+        seg_len = 64.0
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bank_path = os.path.join(tmpdir, "bank_cache.hdf")
+            _make_synthetic_fir_bank(
+                bank_path, num_levels=2, sample_rate=sample_rate, seg_len=seg_len
+            )
+            n_samples = round(sample_rate * seg_len)
+            bank = RatioFilterBank(
+                bank_path,
+                filter_length=n_samples // 2 + 1,
+                delta_f=1.0 / seg_len,
+                dtype=np.complex64,
+                low_frequency_cutoff=30.0,
+            )
+            coarse_index = int(bank.top_indices[0])
+            bank.build_children(coarse_index)
+            top_template = bank.get_coarse_template(coarse_index)
+            taps, counts, _ = bank.get_firs(coarse_index, level=1)
+
+            leaf_1024 = mf_td.TimeDomainFilterBank(
+                taps, counts, data_sample_rate=sample_rate, fft_lengths=[1024]
+            )
+            leaf_2048 = mf_td.TimeDomainFilterBank(
+                taps, counts, data_sample_rate=sample_rate, fft_lengths=[2048]
+            )
+
+            tmpl_1024 = bank.reconstruct_fine_template(
+                top_template, coarse_index, 0, leaf_1024
+            )
+            tmpl_2048 = bank.reconstruct_fine_template(
+                top_template, coarse_index, 0, leaf_2048
+            )
+
+            self.assertEqual(len(tmpl_1024), 1024 // 2 + 1)
+            self.assertEqual(len(tmpl_2048), 2048 // 2 + 1)
+            self.assertAlmostEqual(float(tmpl_1024.delta_f), sample_rate / 1024.0)
+            self.assertAlmostEqual(float(tmpl_2048.delta_f), sample_rate / 2048.0)
+            self.assertIn((coarse_index, 0, 1024), bank._fine_templates)
+            self.assertIn((coarse_index, 0, 2048), bank._fine_templates)
+            bank.close_filehandler()
+
 
 if __name__ == "__main__":
     unittest.main()
