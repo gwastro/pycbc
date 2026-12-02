@@ -310,7 +310,9 @@ for inputstr in smooth_kwargs:
 assert len(args.log_param) == len(args.fit_param) == len(args.smoothing_width)
 
 if len(veto_fit) > 0:
-    assert len(args.template_fit_file) == len(veto_fit)
+    assert len(args.template_fit_file) == len(veto_fit), \
+        "If provided, vetoed-triggers-fit-file must have one file per "
+        "template-fit-file"
 
 init_logging(args.verbose)
 
