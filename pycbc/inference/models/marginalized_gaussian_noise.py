@@ -363,17 +363,25 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 high_frequency_cutoff=self._f_upper[det],
                 h_norm=1,
             )
-            cplx_hcd[det], _, _ = matched_filter_core(
-                hc,
-                self._whitened_data[det],
-                low_frequency_cutoff=self._f_lower[det],
-                high_frequency_cutoff=self._f_upper[det],
-                h_norm=1,
-            )
-
             hphp[det] = hp[slc].inner(hp[slc]).real
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
+
+            # With only the (2, 2) mode and aligned spins, hc is a constant
+            # multiple of hp, so its series is that multiple of hp's and
+            # needs no inverse FFT of its own
+            alpha = hp[slc].vdot(hc[slc]) / hphp[det]
+            rest = hc[slc] - hp[slc] * alpha
+            if rest.inner(rest).real <= 1e-20 * hchc[det]:
+                cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
+            else:
+                cplx_hcd[det], _, _ = matched_filter_core(
+                    hc,
+                    self._whitened_data[det],
+                    low_frequency_cutoff=self._f_lower[det],
+                    high_frequency_cutoff=self._f_upper[det],
+                    h_norm=1,
+                )
 
             snr_proxy = (cplx_hpd[det] / hphp[det] ** 0.5).squared_norm() + (
                 cplx_hcd[det] / hchc[det] ** 0.5

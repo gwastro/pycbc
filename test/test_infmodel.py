@@ -27,6 +27,7 @@ These are the unittests for pycbc.inference.models
 
 import copy
 import unittest
+from unittest import mock
 
 import numpy
 from scipy import special
@@ -42,7 +43,13 @@ from pycbc.distributions import (
     Uniform,
     UniformAngle,
 )
-from pycbc.filter import highpass, match, resample_to_delta_t, sigma
+from pycbc.filter import (
+    highpass,
+    match,
+    matched_filter_core,
+    resample_to_delta_t,
+    sigma,
+)
 from pycbc.frame import read_frame
 from pycbc.inference import models
 from pycbc.io import get_file
@@ -992,6 +999,48 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
                 f"loglr with tc in {ifo} frame ({det}) differs from geocentric ({geo})"
             )
             self.assertAlmostEqual(geo, det, delta=5.0, msg=msg)
+
+    def test_cross_series_from_plus(self):
+        """
+        With hc a constant multiple of hp, the cross series is taken from
+        the plus series; it gives the loglr of filtering hc itself.
+        """
+        static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
+        static.pop("mass1")
+        model = models.MarginalizedTime(
+            ["tc", "mass1"],
+            copy.deepcopy(self.data),
+            dict.fromkeys(self.ifos, self.flow),
+            psds=self.psds,
+            static_params=static,
+            sample_rate=2048,
+            prior=JointDistribution(
+                ["tc", "mass1"],
+                Uniform(tc=(self.tc - 0.05, self.tc + 0.05)),
+                Uniform(mass1=(20.0, 50.0)),
+            ),
+            marginalize_vector_params="tc",
+        )
+        wfs = model.waveform_generator.generate(mass1=self.inj["mass1"])
+        # a change of 1e-8 in hc that is not a multiple of hp
+        nudged = {}
+        for det, (hp, hc) in wfs.items():
+            hc = hc.copy()
+            hc += 1e-8 * abs(hc) * numpy.exp(1e-3j * numpy.arange(len(hc)))
+            nudged[det] = (hp, hc)
+
+        loglrs, filters = [], []
+        for waveform in (wfs, nudged):
+            numpy.random.seed(0)
+            with mock.patch(
+                "pycbc.filter.matched_filter_core", wraps=matched_filter_core
+            ) as filt:
+                model.update(mass1=self.inj["mass1"], custom_waveform=waveform)
+                loglrs.append(model.loglr)
+            filters.append(filt.call_count)
+        self.assertGreater(loglrs[0], 100)
+        self.assertEqual(filters, [len(self.ifos), 2 * len(self.ifos)])
+        self.assertAlmostEqual(loglrs[0], loglrs[1], delta=1e-4)
 
 
 suite = unittest.TestSuite()
