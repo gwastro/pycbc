@@ -277,7 +277,6 @@ class Detector:
         """
         self.name = str(detector_name)
 
-        lal_detectors = [pfx for pfx, name in get_available_lal_detectors()]
         if detector_name in _ground_detectors:
             self.info = _ground_detectors[detector_name]
             self.response = self.info["response"]
@@ -432,6 +431,7 @@ class Detector:
                 fb = (x * dx + y * dy).sum()
                 fl = (z * dz).sum()
             return fb, fl
+        return None
 
     def antenna_pattern(
         self,

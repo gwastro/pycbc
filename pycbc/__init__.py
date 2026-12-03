@@ -31,7 +31,6 @@ import os
 import random
 import signal
 import string
-import subprocess
 import sys
 import warnings
 from datetime import datetime as dt
@@ -224,7 +223,7 @@ try:
     try:
         _pycudadrv.init()
         device_count = _pycudadrv.Device.count()
-    except Exception:
+    except Exception:  # noqa: BLE001
         device_count = 0
     # Set value to true if there is usable device
     HAVE_CUDA = device_count > 0
@@ -238,7 +237,8 @@ except ImportError:
 
 # Check for MKL capability
 try:
-    import pycbc.fft.mkl
+    # Importing loads the MKL library, so this also catches it failing to load
+    import pycbc.fft.mkl  # noqa: F401
 
     HAVE_MKL = True
 except (ImportError, OSError):
@@ -277,6 +277,6 @@ def load_source(modname, filename):
 # `pycbc.time.gps_now()`.
 try:
     from .time import gps_now
-except Exception:
+except Exception:  # noqa: BLE001
     # If pycbc imported during build this may fail; silently ignore.
     gps_now = None

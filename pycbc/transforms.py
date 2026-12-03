@@ -16,6 +16,7 @@
 This modules provides classes and functions for transforming parameters.
 """
 
+import configparser
 import logging
 import os
 
@@ -407,7 +408,7 @@ class CustomTransformMultiOutputs(CustomTransform):
             # check if option can be cast as a float
             try:
                 func = cp.get_opt_tag(section, var, tag)
-            except Exception:
+            except configparser.Error:
                 func = cp.get_opt_tag(section, all_vars, tag)
                 output_index = slice(outputs.index(var), outputs.index(var) + 1)
             transform_functions[var] = [func, output_index]
@@ -732,7 +733,6 @@ class ChirpDistanceToDistance(BaseTransform):
         Returns the Jacobian for transforming chirp distance to
         luminosity distance, given the chirp mass.
         """
-        ref_mass = 1.4
         mchirp = maps["mchirp"]
         return (2.0 ** (-1.0 / 5) * self.ref_mass / mchirp) ** (-5.0 / 6)
 
@@ -741,7 +741,6 @@ class ChirpDistanceToDistance(BaseTransform):
         Returns the Jacobian for transforming luminosity distance to
         chirp distance, given the chirp mass.
         """
-        ref_mass = 1.4
         mchirp = maps["mchirp"]
         return (2.0 ** (-1.0 / 5) * self.ref_mass / mchirp) ** (5.0 / 6)
 
@@ -1624,7 +1623,6 @@ class LambdaFromMultipleTOVFiles(BaseTransform):
 
     def transform(self, maps):
         """Transforms mass value and eos index into a lambda value"""
-        m = maps[self._mass_param]
         # floor
         eos_index = int(maps["eos"])
         eos = self.get_eos(eos_index)
