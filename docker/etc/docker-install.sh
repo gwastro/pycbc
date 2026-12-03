@@ -11,6 +11,7 @@ python -m pip install --upgrade pip
 python -m pip install --use-feature venv-isolation -r requirements.txt
 python -m pip install --use-feature venv-isolation -r requirements-igwn.txt
 python -m pip install --use-feature venv-isolation -r companion.txt
+python -m pip install --use-feature venv-isolation -r companion-unpackaged.txt
 python -m pip install --use-feature venv-isolation .
 cd /
 
