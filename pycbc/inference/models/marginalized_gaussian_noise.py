@@ -367,12 +367,20 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
 
-            # With only the (2, 2) mode and aligned spins, hc is a constant
-            # multiple of hp, so its series is that multiple of hp's and
-            # needs no inverse FFT of its own
-            alpha = hp[slc].vdot(hc[slc]) / hphp[det]
-            rest = hc[slc] - hp[slc] * alpha
-            if rest.inner(rest).real <= 1e-20 * hchc[det]:
+            # When hc is a constant multiple of hp, as it is with only the
+            # (2, 2) mode and aligned spins, its series is that multiple of
+            # hp's and needs no inverse FFT of its own. A few frequencies are
+            # compared first, so that other waveforms skip the full check.
+            proportional = False
+            p, c = hp[slc].numpy(), hc[slc].numpy()
+            i = numpy.linspace(0, len(p) - 1, 8).astype(int)
+            cross = abs(c[i] * p[i[0]] - p[i] * c[i[0]])
+            scale = abs(c[i] * p[i[0]]) + abs(p[i] * c[i[0]])
+            if numpy.all(cross <= 1e-8 * scale):
+                alpha = hp[slc].vdot(hc[slc]) / hphp[det]
+                rest = hc[slc] - hp[slc] * alpha
+                proportional = rest.inner(rest).real <= 1e-20 * hchc[det]
+            if proportional:
                 cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
             else:
                 cplx_hcd[det], _, _ = matched_filter_core(
