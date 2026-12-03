@@ -1,4 +1,4 @@
-FROM igwn/base:el8
+FROM igwn/base:el10
 
 ADD docker/etc/profile.d/pycbc.sh /etc/profile.d/pycbc.sh
 ADD docker/etc/profile.d/pycbc.csh /etc/profile.d/pycbc.csh
@@ -31,20 +31,19 @@ dnf -y install \
     libpng-devel \
     openssl-devel \
     osg-ca-certs \
-    python3.11 \
-    python3.11-devel \
-    python3.11-pip \
+    python3-gssapi \
+    python3.12 \
+    python3.12-devel \
+    python3.12-pip \
     rsync \
     sqlite-devel \
     swig \
     which \
     zlib-devel
-alternatives --set python /usr/bin/python3.11
-python -m pip install --upgrade pip setuptools wheel cython
-python -m pip install mkl ipython jupyter jupyterhub jupyterlab lalsuite
+python3 -m pip install --no-cache-dir --upgrade pip setuptools wheel cython
+python3 -m pip install --no-cache-dir mkl ipython jupyter jupyterhub jupyterlab lalsuite
 dnf -y install https://repo.opensciencegrid.org/osg/3.5/el8/testing/x86_64/osg-wn-client-3.5-5.osg35.el8.noarch.rpm
 dnf clean all
-python -m pip cache purge
 EOF
 
 # set up environment
@@ -73,11 +72,10 @@ dnf -y install \
     librdmacm-devel \
     openmpi \
     openmpi-devel
-python -m pip install schwimmbad
-MPICC=/lib64/openmpi/bin/mpicc CFLAGS='-I /usr/include/openmpi-x86_64/ -L /usr/lib64/openmpi/lib/ -lmpi' python -m pip install --no-cache-dir mpi4py
+python3 -m pip install --no-cache-dir schwimmbad
+MPICC=/lib64/openmpi/bin/mpicc CFLAGS='-I /usr/include/openmpi-x86_64/ -L /usr/lib64/openmpi/lib/ -lmpi' python3 -m pip install --no-cache-dir mpi4py
 echo "/usr/lib64/openmpi/lib/" > /etc/ld.so.conf.d/openmpi.conf
 dnf clean all
-python -m pip cache purge
 EOF
 
 # Now update all of our library installations
@@ -92,8 +90,8 @@ ENV PATH="/usr/local/bin:/usr/bin:/bin:/lib64/openmpi/bin/bin"
 ENV LAL_DATA_PATH="/cvmfs/software.igwn.org/pycbc/lalsuite-extra/current/share/lalsimulation:/opt/pycbc/pycbc-software/share/lal-data"
 
 # When the container is started with
-#   docker run -it pycbc/pycbc-el8:latest
+#   docker run -it pycbc/pycbc-el10:latest
 # the default is to start a login shell as the pycbc user.
 # This can be overridden to log in as root with
-#   docker run -it pycbc/pycbc-el8:latest /bin/bash -l
+#   docker run -it pycbc/pycbc-el10:latest /bin/bash -l
 CMD ["/bin/su", "-l", "pycbc"]

@@ -63,10 +63,11 @@ if [ "x${PYCBC_CONTAINER}" == "xpycbc_rhel_virtualenv" ]; then
 
   echo -e "\\n>> [`date`] Installing PyCBC dependencies from requirements.txt"
   cd /pycbc
-  pip install -r requirements.txt
-  pip install -r requirements-igwn.txt
-  pip install -r companion.txt
-  pip install -r companion-unpackaged.txt
+  pip install \
+    -r requirements.txt \
+    -r requirements-igwn.txt \
+    -r companion.txt \
+    -r companion-unpackaged.txt
 
   echo -e "\\n>> [`date`] Installing PyCBC from source"
   pip install .
