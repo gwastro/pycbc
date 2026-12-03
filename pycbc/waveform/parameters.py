@@ -744,7 +744,9 @@ phenomx_prec_version = Parameter(
     "IMRPhenomXP/IMRPhenomXPHM family (lalsimulation's "
     "PhenomXPrecVersion). For example, 320 selects the numerical "
     "SpinTaylor evolution of the precession angles. By default pass "
-    "None and let lalsimulation use its default behaviour.",
+    "None and let lalsimulation use its default behaviour. See "
+    "https://lscsoft.docs.ligo.org/lalsuite/dev/lalsimulation/group___l_a_l_sim_i_m_r_phenom_x__c.html "
+    "for details on available settings.",
 )
 phenomx_final_spin_mod = Parameter(
     "phenomx_final_spin_mod",
@@ -754,7 +756,9 @@ phenomx_final_spin_mod = Parameter(
     "IMRPhenomXP/IMRPhenomXPHM waveforms (lalsimulation's "
     "PhenomXPFinalSpinMod). For example, 2 uses the norm of the total "
     "in-plane spin vector. By default pass None and let lalsimulation "
-    "use its default behaviour.",
+    "use its default behaviour. See "
+    "https://lscsoft.docs.ligo.org/lalsuite/dev/lalsimulation/group___l_a_l_sim_i_m_r_phenom_x__c.html "
+    "for details on available settings.",
 )
 
 #
