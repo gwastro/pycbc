@@ -248,15 +248,11 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
-        self.marginalize_polarization_conditional = str_to_bool(
-            marginalize_polarization_conditional
+        self.marginalize_polarization_conditional = (
+            str_to_bool(marginalize_polarization_conditional)
+            and "polarization" in self.marginalized_vector_priors
         )
         if self.marginalize_polarization_conditional:
-            if "polarization" not in self.marginalized_vector_priors:
-                raise ValueError(
-                    "marginalize_polarization_conditional needs polarization "
-                    "in marginalize_vector_params"
-                )
             if self.marginalize_phase:
                 raise ValueError(
                     "marginalize_polarization_conditional draws from the real "
