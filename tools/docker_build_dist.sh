@@ -67,6 +67,7 @@ if [ "x${PYCBC_CONTAINER}" == "xpycbc_rhel_virtualenv" ]; then
   pip install -r requirements.txt
   pip install -r requirements-igwn.txt
   pip install -r companion.txt
+  pip install -r companion-unpackaged.txt
 
   echo -e "\\n>> [`date`] Installing PyCBC from source"
   pip install .
