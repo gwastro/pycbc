@@ -4,11 +4,14 @@ set -e
 
 # Install PyCBC
 #
+# `constraints.txt`` forces `packaging` to use the already-installed RPM
+# version, which pip cannot upgrade.
 # --use-feature venv-isolation is required here:
 # See https://github.com/pypa/pip/issues/14278
 cd /scratch
-python3 -m pip install --no-cache-dir --upgrade pip
-python3 -m pip install --no-cache-dir --use-feature venv-isolation \
+echo "packaging==24.2" > constraints.txt
+python3 -m pip install -c constraints.txt --no-cache-dir --upgrade pip
+python3 -m pip install -c constraints.txt --no-cache-dir --use-feature venv-isolation \
 	-r requirements.txt \
 	-r requirements-igwn.txt \
 	-r companion.txt \

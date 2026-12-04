@@ -27,7 +27,6 @@ dnf -y install \
     gsl-devel \
     hdf5 \
     hdf5-devel \
-    krb5-devel \
     libjpeg-devel \
     libpng-devel \
     openssl-devel \
