@@ -8,11 +8,12 @@ set -e
 # See https://github.com/pypa/pip/issues/14278
 cd /scratch
 python3 -m pip install --no-cache-dir --upgrade pip
-python3 -m pip install --no-cache-dir --use-feature venv-isolation -r requirements.txt
-python3 -m pip install --no-cache-dir --use-feature venv-isolation -r requirements-igwn.txt
-python3 -m pip install --no-cache-dir --use-feature venv-isolation -r companion.txt
-python3 -m pip install --no-cache-dir --use-feature venv-isolation -r companion-unpackaged.txt
-python3 -m pip install --no-cache-dir --use-feature venv-isolation .
+python3 -m pip install --no-cache-dir --use-feature venv-isolation \
+	-r requirements.txt \
+	-r requirements-igwn.txt \
+	-r companion.txt \
+	-r companion-unpackaged.txt \
+	.
 cd /
 
 # Copy PyCBC source repository into the image
