@@ -32,6 +32,7 @@ dnf -y install \
     libpng-devel \
     openssl-devel \
     osg-ca-certs \
+    python3-gssapi \
     python3.12 \
     python3.12-devel \
     python3.12-pip \
