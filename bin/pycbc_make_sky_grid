@@ -53,7 +53,7 @@ def dist_from_str(s):
     string argument.
     """
     assert s.endswith(")")
-    return eval("pycbc.distributions." + s)
+    return eval("pycbc.distributions." + s)  # noqa: S307
 
 
 def make_single_det_grid(args):

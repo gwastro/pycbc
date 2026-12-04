@@ -25,6 +25,8 @@
 
 import configparser
 import logging
+import os
+import signal
 from abc import ABCMeta, abstractmethod, abstractproperty
 
 import numpy
@@ -619,8 +621,7 @@ class BaseMCMC(metaclass=ABCMeta):
         if self.checkpoint_signal:
             # kill myself with the specified signal
             logger.info("Exiting with SIG %s", self.checkpoint_signal)
-            kill_cmd = f"os.kill(os.getpid(), signal.SIG{self.checkpoint_signal})"
-            exec(kill_cmd)
+            os.kill(os.getpid(), getattr(signal, f"SIG{self.checkpoint_signal}"))
         # clear the in-memory chain to save memory
         logger.info("Clearing samples from memory")
         self.clear_samples()

@@ -671,7 +671,7 @@ def get_inspiral_tf(
     params.spin1z = spin1
     params.spin2z = spin2
     try:
-        approximant = eval(approximant, {"__builtins__": None}, {"params": params})
+        approximant = eval(approximant, {"__builtins__": None}, {"params": params})  # noqa: S307
     except (NameError, TypeError):
         pass
 

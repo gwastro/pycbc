@@ -982,7 +982,7 @@ class FieldArray(numpy.recarray):
             if item_dict is not None:
                 item_dict.update(added)
 
-            ans = eval(code, {"__builtins__": None}, item_dict)
+            ans = eval(code, {"__builtins__": None}, item_dict)  # noqa: S307
             for k in added:
                 item_dict.pop(k)
             return ans

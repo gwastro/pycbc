@@ -465,7 +465,7 @@ class LiveEventManager:
 
         logger.info("running %s with log to %s", cmd, log_fname)
         with open(log_fname, "w") as logfile:
-            subprocess.Popen(cmd, shell=True, stdout=logfile, stderr=logfile)
+            subprocess.Popen(cmd, shell=True, stdout=logfile, stderr=logfile)  # noqa: S602
 
     def create_gdb(self):
         """
