@@ -62,8 +62,7 @@ def dict_to_args(opts_dict):
             continue
         if len(value.split()) > 1:
             # value is a list, append individually
-            for v in value.split():
-                dargs.append(v)
+            dargs.extend(value.split())
         else:
             # Single value option - append once
             dargs.append(value)

@@ -578,10 +578,7 @@ def props(obj, **kwargs):
 
 def check_args(args, required_args):
     """Check that required args are given"""
-    missing = []
-    for arg in required_args:
-        if (arg not in args) or (args[arg] is None):
-            missing.append(arg)
+    missing = [arg for arg in required_args if (arg not in args) or (args[arg] is None)]
 
     if len(missing) != 0:
         raise ValueError("Please provide {}".format(", ".join(missing)))

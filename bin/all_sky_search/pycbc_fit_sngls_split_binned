@@ -194,9 +194,10 @@ for par in usedparams:
     if par in ["template_duration", "duration"]:
         logger.info("Reading duration from trigger file")
         # Loop over template regions, return the first duration value from each region.
-        dur = []
-        for ref in trigf[args.ifo + "/template_duration_template"][:]:
-            dur.append(trigf[args.ifo + "/template_duration"][ref][0])
+        dur = [
+            trigf[args.ifo + "/template_duration"][ref][0]
+            for ref in trigf[args.ifo + "/template_duration_template"][:]
+        ]
         params["template_duration"] = np.array(dur)
     else:
         logger.info("Calculating %s from template parameters", par)
@@ -494,9 +495,7 @@ lines.append(line_fit)
 labels.append(args.fit_function + " fit to counts")
 fig.legend(lines, labels, labelspacing=0.2, loc="upper left", title=args.bin_param)
 
-pidx = []
-for i in range(args.num_bins):
-    pidx.append([np.argwhere(pind == i)])
+pidx = [[np.argwhere(pind == i)] for i in range(args.num_bins)]
 
 logger.info("Starting bin, histogram and plot loop")
 maxyval = 0

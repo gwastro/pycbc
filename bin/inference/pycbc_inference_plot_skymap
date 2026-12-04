@@ -62,6 +62,6 @@ kwds = {
     "title": "Sky map",
     "caption": "Sky location posterior probability.",
 }
-for key in kwds:
-    meta.add_text(str(key), str(kwds[key]))
+for key, value in kwds.items():
+    meta.add_text(str(key), str(value))
 im.save(opts.output_file, "png", pnginfo=meta)

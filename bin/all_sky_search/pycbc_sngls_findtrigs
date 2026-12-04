@@ -286,9 +286,9 @@ data = {
 
 logger.info("saving triggers")
 f = io.HFile(args.output_file, "w")
-for key in data:
+for key, values in data.items():
     f.create_dataset(
-        key, data=data[key], compression="gzip", compression_opts=9, shuffle=True
+        key, data=values, compression="gzip", compression_opts=9, shuffle=True
     )
 # Store segments
 f[f"segments/{ifo}/start"], f[f"segments/{ifo}/end"] = trigs.valid

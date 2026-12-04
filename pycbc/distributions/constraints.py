@@ -54,8 +54,8 @@ class Constraint:
             constraint_arg = re.sub(rf"\b{arg}(?!\_|\=)", swp, constraint_arg)
         self.constraint_arg = constraint_arg
         self.transforms = transforms
-        for kwarg in kwargs:
-            setattr(self, kwarg, kwargs[kwarg])
+        for kwarg, value in kwargs.items():
+            setattr(self, kwarg, value)
 
     def __call__(self, params):
         """Evaluates constraint."""
@@ -101,9 +101,9 @@ class SupernovaeConvexHull(Constraint):
             pc_file = HFile(pc_filename, "r")
             pc_coefficients = numpy.array(pc_file.get("coefficients"))
             pc_file.close()
-            hull_points = []
-            for dim in range(self.hull_dimention):
-                hull_points.append(pc_coefficients[:, dim])
+            hull_points = [
+                pc_coefficients[:, dim] for dim in range(self.hull_dimention)
+            ]
             hull_points = numpy.array(hull_points).T
             pc_coeffs_hull = scipy.spatial.Delaunay(hull_points)
             self._hull = pc_coeffs_hull

@@ -297,10 +297,11 @@ if opts.vary_fupper:
     lambdas = tmpltbank.get_chirp_params(
         r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params.f0, metric_params.pn_order
     )
-    mus = []
-    for freq in fs:
-        if freq >= low_eve and freq <= high_eve:
-            mus.append(tmpltbank.get_mu_params(lambdas, metric_params, freq))
+    mus = [
+        tmpltbank.get_mu_params(lambdas, metric_params, freq)
+        for freq in fs
+        if freq >= low_eve and freq <= high_eve
+    ]
     mus = numpy.array(mus)
 else:
     ref_eve = numpy.zeros(100000)

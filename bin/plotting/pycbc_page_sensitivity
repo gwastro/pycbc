@@ -412,8 +412,8 @@ for j in range(len(args.bins) - 1):
 
 if args.hdf_out:
     outfile = HFile(args.hdf_out, "w")
-    for key in plotdict:
-        outfile.create_dataset(key, data=plotdict[key])
+    for key, values in plotdict.items():
+        outfile.create_dataset(key, data=values)
 
 ax = plt.gca()
 

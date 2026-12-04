@@ -88,13 +88,11 @@ def mean_square(data, delta_t, srate, short_stride, stride):
 
     # Calculate mean square of data every step within a window equal to
     # stride seconds
-    m_s = []
     inv_time = int(1.0 / short_stride)
-    for index in range(int(delta_t - stride + 1)):
-        m_s.append(
-            numpy.mean(short_ms[inv_time * index : inv_time * int(index + stride)])
-        )
-    return m_s
+    return [
+        numpy.mean(short_ms[inv_time * index : inv_time * int(index + stride)])
+        for index in range(int(delta_t - stride + 1))
+    ]
 
 
 def calc_filt_psd_variation(

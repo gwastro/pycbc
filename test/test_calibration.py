@@ -41,8 +41,8 @@ class CalibrateTestBase(unittest.TestCase):
         cp.add_section("test")
         ifo_name = "ifo"
         cp.set("test", f"{ifo_name}_model", "cubic_spline")
-        for key in parameters:
-            cp.set("test", f"{ifo_name}_{key}", parameters[key])
+        for key, value in parameters.items():
+            cp.set("test", f"{ifo_name}_{key}", value)
         from_config = strain.read_model_from_config(cp, ifo_name, "test")
         self.assertTrue(
             all([from_config.name == "cubic_spline", from_config.ifo_name == ifo_name])

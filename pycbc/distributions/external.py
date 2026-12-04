@@ -234,9 +234,7 @@ class DistributionFunctionFromFile(External):
         corresponding parameter value at the given CDF value.
         """
         if self.interp["cdfinv"] == callable:
-            cdf_list = []
-            for x_value in self.x_list:
-                cdf_list.append(self._cdf(x_value))
+            cdf_list = [self._cdf(x_value) for x_value in self.x_list]
             self.interp["cdfinv"] = scipy_interpolate.interp1d(cdf_list, self.x_list)
         return {
             self.params[0]: np.float64(self.interp["cdfinv"](kwargs[self.params[0]]))

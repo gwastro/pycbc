@@ -90,7 +90,7 @@ def read_events_from_config(cp):
     config_files = []
     samples_files = []
     for event in events:
-        section = "-".join(["event", event])
+        section = f"event-{event}"
         label = cp.get(section, "label") if cp.has_option(section, "label") else event
         cf = shlex.split(cp.get(section, "config-files"))
         sf = shlex.split(cp.get(section, "samples-files"))

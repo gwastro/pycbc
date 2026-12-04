@@ -105,7 +105,7 @@ def read_events_from_config(cp):
     cpopts = []
     nruns = []
     for event in events:
-        section = "-".join(["event", event])
+        section = f"event-{event}"
         # get the label
         label = cp.get(section, "label") if cp.has_option(section, "label") else event
         labels.append(label)

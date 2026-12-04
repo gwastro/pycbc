@@ -114,9 +114,9 @@ data["template/spin1z"] = [s1z]
 data["template/spin2z"] = [s2z]
 
 if args.output_file:
-    for key in data:
-        outfile.create_dataset(key, data=data[key])
+    for key, values in data.items():
+        outfile.create_dataset(key, data=values)
 
 if args.print_params:
-    for key in data:
-        print(key.split("/")[1], str(data[key]))  # noqa: T201
+    for key, values in data.items():
+        print(key.split("/")[1], str(values))  # noqa: T201

@@ -722,8 +722,7 @@ class Workflow(pegasus_workflow.Workflow):
         # Set the ifos to analyse
         ifos = []
         if self.cp.has_section("workflow-ifos"):
-            for ifo in self.cp.options("workflow-ifos"):
-                ifos.append(ifo.upper())
+            ifos.extend(ifo.upper() for ifo in self.cp.options("workflow-ifos"))
 
         self.ifos = ifos
         self.ifos.sort(key=str.lower)

@@ -204,13 +204,12 @@ data = []
 row_labels = []
 rank_method = pystat.get_statistic_from_opts(args, list(files.keys()))
 
-for ifo in files:
+for ifo, d in files.items():
     # ignore ifo if coinc didn't participate (only for multi-ifo workflow)
     if statmapfile[f"{ifo}/time"][n] == -1.0:
         continue
 
     row_labels.append(ifo)
-    d = files[ifo]
     i = idx[ifo]
     tid = d["template_id"][i]
     rchisq = d["chisq"][i] / (d["chisq_dof"][i] * 2 - 2)

@@ -70,8 +70,8 @@ def render_workflow_html_template(
     kwds = {"render-function": "render_tmplt", "filenames": ",".join(filenames)}
     kwds.update(kwargs)
 
-    for key in kwds:
-        kwds[key] = str(kwds[key])
+    for key, value in kwds.items():
+        kwds[key] = str(value)
 
     makedir(os.path.dirname(filename))
     save_html_with_metadata(str(output), filename, None, kwds)

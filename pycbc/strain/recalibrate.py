@@ -522,7 +522,7 @@ class PhysicalModel:
         # read transfer functions
         tfs = []
         tf_names = ["a-tst", "a-pu", "c", "d"]
-        for tag in ["-".join([ifo, "transfer-function", name]) for name in tf_names]:
+        for tag in [f"{ifo}-transfer-function-{name}" for name in tf_names]:
             tf_path = cp.get_opt_tag(section, tag, None)
             tfs.append(cls.tf_from_file(tf_path))
         a_tst0 = tfs[0][:, 1]
@@ -533,15 +533,15 @@ class PhysicalModel:
 
         # if upper stage actuation is included, read that in and add it
         # to a_pu0
-        uim_tag = "-".join([ifo, "transfer-function-a-uim"])
+        uim_tag = f"{ifo}-transfer-function-a-uim"
         if cp.has_option(section, uim_tag):
             tf_path = cp.get_opt_tag(section, uim_tag, None)
             a_pu0 += cls.tf_from_file(tf_path)[:, 1]
 
         # read fc0, fs0, and qinv0
-        fc0 = cp.get_opt_tag(section, "-".join([ifo, "fc0"]), None)
-        fs0 = cp.get_opt_tag(section, "-".join([ifo, "fs0"]), None)
-        qinv0 = cp.get_opt_tag(section, "-".join([ifo, "qinv0"]), None)
+        fc0 = cp.get_opt_tag(section, f"{ifo}-fc0", None)
+        fs0 = cp.get_opt_tag(section, f"{ifo}-fs0", None)
+        qinv0 = cp.get_opt_tag(section, f"{ifo}-qinv0", None)
 
         return cls(
             freq=freq,
@@ -586,7 +586,7 @@ class PhysicalModel:
             "kappa_pu_im",
         ]
         # calibration param labels as they exist in config files
-        arg_labels = ["".join(["calib_", name]) for name in arg_names]
+        arg_labels = [f"calib_{name}" for name in arg_names]
         # default values for calibration params
         default_values = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
         # make list of calibration param values

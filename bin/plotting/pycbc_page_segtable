@@ -123,18 +123,16 @@ for segment_name in opts.segment_names:
 
             # loop over segments names from segment_definer table
             # from the segment XML files
-            for key in seg_dict:
+            for key, segs in seg_dict.items():
                 # if you find the segment flag for this IFO then add those
                 # segments to the list and exit this for loop
                 # this is a for loop because the version of the flag may not
                 # be defined by the command line
                 if key == segment_flag or key.startswith(segment_flag + ":"):
                     if not len(base_segs[ifo]) and name == names[0]:
-                        base_segs[ifo] = seg_dict[key].coalesce()
+                        base_segs[ifo] = segs.coalesce()
                     else:
-                        comp_segs[ifo] = (
-                            comp_segs[ifo].coalesce() + seg_dict[key].coalesce()
-                        )
+                        comp_segs[ifo] = comp_segs[ifo].coalesce() + segs.coalesce()
                         comp_segs[ifo].coalesce()
                     break
 

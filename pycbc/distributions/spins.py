@@ -325,8 +325,8 @@ class IndependentChiPChiEff(Arbitrary):
         chi_eff = get_param_bounds_from_config(cp, section, tag, "chi_eff")
         chi_a = get_param_bounds_from_config(cp, section, tag, "chi_a")
         xi_bounds = get_param_bounds_from_config(cp, section, tag, "xi_bounds")
-        if cp.has_option("-".join([section, tag]), "nsamples"):
-            nsamples = int(cp.get("-".join([section, tag]), "nsamples"))
+        if cp.has_option(f"{section}-{tag}", "nsamples"):
+            nsamples = int(cp.get(f"{section}-{tag}", "nsamples"))
         else:
             nsamples = None
         return cls(

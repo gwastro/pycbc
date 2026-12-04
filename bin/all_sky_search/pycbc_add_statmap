@@ -629,8 +629,8 @@ while True:
     }
 
     logger.info("Maximum IFAR values per combination:")
-    for k in max_ifars:
-        logger.info("%s: %.3g", k, max_ifars[k])
+    for k, combo_max_ifar in max_ifars.items():
+        logger.info("%s: %.3g", k, combo_max_ifar)
     if args.verbose:  # Logging statements
         max_combd = combined_fg_data.data[ifar_key].argmax()
         max_combd_ifar = combined_fg_data.data[ifar_key][max_combd]

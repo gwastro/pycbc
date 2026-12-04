@@ -286,12 +286,12 @@ allfgbg = fg.sg_pdf - fg.bg_pdf
 if args.diagnostic_plots:
     logger.info("ln Bayes factors from %s %s", min(allfgbg), max(allfgbg))
     col = {"H1L1": "r", "H1L1V1": "b", "H1V1": "m", "L1V1": "g"}
-    for cty in col:
+    for cty, colour in col.items():
         in_type = fg.ctype == cty
         plt.semilogx(
             fg.stat[in_type],
             fg.sg_pdf[in_type],
-            col[cty] + "+",
+            colour + "+",
             ms=3,
             alpha=0.6,
             label=cty,
@@ -303,12 +303,12 @@ if args.diagnostic_plots:
     plt.savefig(args.plot_dir + "fg_stat_vs_sgpdf.png")
     plt.close()
 
-    for cty in col:
+    for cty, colour in col.items():
         in_type = fg.ctype == cty
         plt.semilogx(
             fg.stat[in_type],
             fg.bg_pdf[in_type],
-            col[cty] + "+",
+            colour + "+",
             ms=3,
             alpha=0.6,
             label=cty,
@@ -320,12 +320,12 @@ if args.diagnostic_plots:
     plt.savefig(args.plot_dir + "fg_stat_vs_bgpdf.png")
     plt.close()
 
-    for cty in col:
+    for cty, colour in col.items():
         in_type = fg.ctype == cty
         plt.plot(
             fg.stat[in_type],
             allfgbg[in_type],
-            col[cty] + "+",
+            colour + "+",
             ms=3,
             alpha=0.6,
             label=cty,
@@ -341,12 +341,12 @@ if args.diagnostic_plots:
     plt.savefig(args.plot_dir + "fg_logstat_vs_fgbg_bf.png")
     plt.close()
 
-    for cty in col:
+    for cty, colour in col.items():
         in_type = fg.ctype == cty
         plt.loglog(
             fg.stat[in_type],
             fg.ifar[in_type],
-            col[cty] + "+",
+            colour + "+",
             ms=3,
             alpha=0.6,
             label=cty,

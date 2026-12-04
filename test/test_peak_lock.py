@@ -152,8 +152,8 @@ class TestPeakLockSearch(unittest.TestCase):
         before = dict(model.tstart)
         model.update(**POINT)
         _ = model.loglr
-        for ifo in before:
-            self.assertEqual(before[ifo], model.tstart[ifo])
+        for ifo, tstart in before.items():
+            self.assertEqual(tstart, model.tstart[ifo])
 
     def test_the_region_follows_a_moving_peak(self):
         """
@@ -203,8 +203,8 @@ class TestPeakLockSearch(unittest.TestCase):
         for _ in range(3):
             model.update(**POINT)
             _ = model.loglr
-        for ifo in first:
-            self.assertAlmostEqual(first[ifo], model.tstart[ifo], places=9)
+        for ifo, tstart in first.items():
+            self.assertAlmostEqual(tstart, model.tstart[ifo], places=9)
 
     def test_a_matched_reference_barely_moves_the_region(self):
         """
@@ -220,12 +220,12 @@ class TestPeakLockSearch(unittest.TestCase):
         before = dict(model.tstart)
         model.update(**POINT)
         _ = model.loglr
-        for ifo in before:
+        for ifo, tstart in before.items():
             self.assertLessEqual(
-                abs(model.tstart[ifo] - before[ifo]) * SAMPLE_RATE,
+                abs(model.tstart[ifo] - tstart) * SAMPLE_RATE,
                 1.0,
                 f"a matched reference moved {ifo} by "
-                f"{(model.tstart[ifo] - before[ifo]) * SAMPLE_RATE} samples",
+                f"{(model.tstart[ifo] - tstart) * SAMPLE_RATE} samples",
             )
 
     def test_the_region_lands_on_a_sample_of_its_own_grid(self):
@@ -242,8 +242,8 @@ class TestPeakLockSearch(unittest.TestCase):
         before = dict(model.tstart)
         model.update(**POINT)
         _ = model.loglr
-        for ifo in before:
-            samples = (model.tstart[ifo] - before[ifo]) * SAMPLE_RATE
+        for ifo, tstart in before.items():
+            samples = (model.tstart[ifo] - tstart) * SAMPLE_RATE
             self.assertAlmostEqual(
                 samples,
                 round(samples),

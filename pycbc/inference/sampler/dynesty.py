@@ -491,8 +491,8 @@ class DynestySampler(BaseSampler):
             self.write_results(fn)
 
         # Restore properties that couldn't be pickled if we are continuing
-        for key in saved:
-            setattr(self._sampler, key, saved[key])
+        for key, value in saved.items():
+            setattr(self._sampler, key, value)
 
     def resume_from_checkpoint(self):
         try:

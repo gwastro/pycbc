@@ -429,9 +429,9 @@ class _HDFInjectionSet(metaclass=ABCMeta):
         injvals = {param: group[param][()] for param in parameters}
         # make sure Numpy S strings are loaded as strings and not bytestrings
         # (which could mess with approximant names, for example)
-        for k in injvals:
-            if injvals[k].dtype.kind == "S":
-                injvals[k] = injvals[k].astype("U")
+        for k, vals in injvals.items():
+            if vals.dtype.kind == "S":
+                injvals[k] = vals.astype("U")
         # if there were no variable args, then we only have a single injection
         numinj = 1 if len(parameters) == 0 else next(iter(injvals.values())).size
         # add any static args in the file

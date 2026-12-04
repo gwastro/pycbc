@@ -61,11 +61,7 @@ def mkdir(dir_name):
 
 
 def matches_in_list(slist, match):
-    matches = []
-    for st in slist:
-        if st.startswith(match):
-            matches.append(st)
-    return matches
+    return [st for st in slist if st.startswith(match)]
 
 
 parser = ArgumentParser()
@@ -137,17 +133,16 @@ dag = CondorDAG(logfile)
 dag.set_dag_file("faithsim")
 
 fs_secs = matches_in_list(confs.sections(), "faithsim")
-fsjobs = []
-for sec in fs_secs:
-    fsjobs.append(
-        BaseJob(
-            "log",
-            "scripts/pycbc_faithsim",
-            confs,
-            sec,
-            accounting_group=accounting_group,
-        )
+fsjobs = [
+    BaseJob(
+        "log",
+        "scripts/pycbc_faithsim",
+        confs,
+        sec,
+        accounting_group=accounting_group,
     )
+    for sec in fs_secs
+]
 
 rjob = BaseJob(
     "log",

@@ -115,13 +115,12 @@ for psd_segment in range(len(psds)):
     indices = numpy.searchsorted(freqs, freqsegs)
 
     # Take the ASD of each frequency bin using the method given
-    asdless = []
-    for index in range(1, len(indices)):
-        asdless.append(
-            reduction_function[opts.reduction_method](
-                asd[indices[index - 1] : indices[index]]
-            )
+    asdless = [
+        reduction_function[opts.reduction_method](
+            asd[indices[index - 1] : indices[index]]
         )
+        for index in range(1, len(indices))
+    ]
 
     Y, X = numpy.meshgrid(freqsegs[:-1], time)
     im = ax.pcolormesh(
@@ -142,10 +141,10 @@ ax.set_yscale("log")
 ax.set_xlim(start.min() - 5000, end.max() + 5000)
 ax.set_ylim(numpy.min(freqs), numpy.max(freqs))
 
-ticks = []
-for days in range((end.max() - start.min()) / 86400 + 1):
-    ticks.append(start.min() + 86400 * days)
-ticklabels = numpy.arange((end.max() - start.min()) / 86400 + 1)
+ticks = [
+    start.min() + 86400 * days for days in range((end.max() - start.min()) // 86400 + 1)
+]
+ticklabels = numpy.arange((end.max() - start.min()) // 86400 + 1)
 ax.set_xticks(ticks)
 ax.set_xticklabels(ticklabels)
 

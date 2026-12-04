@@ -133,9 +133,7 @@ class SbankDaxGenerator(wf.Executable):
         config_overrides = []
 
         if seed_files is not None:
-            sfs = []
-            for seed_file in seed_files:
-                sfs.append(seed_file.name)
+            sfs = [seed_file.name for seed_file in seed_files]
             config_overrides.append(f'workflow:seed-bank:"{" ".join(sfs)}"')
 
         if config_overrides:

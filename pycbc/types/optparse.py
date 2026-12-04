@@ -490,9 +490,11 @@ def convert_to_process_params_dict(opt):
             new_val = []
             for key in val:
                 if isinstance(val[key], list):
-                    for item in val[key]:
-                        if item is not None:
-                            new_val.append(":".join([key, str(item)]))
+                    new_val.extend(
+                        ":".join([key, str(item)])
+                        for item in val[key]
+                        if item is not None
+                    )
                 elif val[key] is not None:
                     new_val.append(":".join([key, str(val[key])]))
             setattr(opt, arg, new_val)

@@ -27,8 +27,7 @@ _save_params = [
     "end_time",
 ]
 
-for zz in _redshifts:
-    _d_lum.append(WMAP9.luminosity_distance(zz).value)
+_d_lum.extend(WMAP9.luminosity_distance(zz).value for zz in _redshifts)
 _dlum_interp = interp1d(_d_lum, _redshifts)
 
 
