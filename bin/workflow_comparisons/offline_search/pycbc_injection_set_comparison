@@ -110,7 +110,7 @@ class Injections:
 
     def __eq__(self, other):
         if not isinstance(other, Injections):
-            raise ValueError(
+            raise TypeError(
                 f"{other} cannot be compared to Injections instance; is"
                 " not itself an instance"
             )
@@ -252,7 +252,7 @@ class RunInjectionResults:
 
     def __eq__(self, other):
         if not isinstance(other, RunInjectionResults):
-            raise ValueError(
+            raise TypeError(
                 f"{other} cannot be compared to RunInjectionResults"
                 " instance; is not itself an instance"
             )

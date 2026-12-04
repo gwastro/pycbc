@@ -540,13 +540,13 @@ class _HDFInjectionSet(metaclass=ABCMeta):
             for field in write_params:
                 try:
                     fp[field] = samples[field]
-                except TypeError as e:
+                except TypeError:
                     # can get this in python 3 if the val was a numpy.str_ type
                     # we'll try again as a string type
                     if samples[field].dtype.char == "U":
                         fp[field] = samples[field].astype("S")
                     else:
-                        raise e
+                        raise
 
 
 class CBCHDFInjectionSet(_HDFInjectionSet):

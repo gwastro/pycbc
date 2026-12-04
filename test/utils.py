@@ -128,7 +128,7 @@ def parse_args_all_schemes(feature_str):
 
 def _check_scheme_cpu(option, opt_str, scheme, parser):  # noqa: ARG001
     if scheme == "cuda":
-        exit(0)
+        _exit(0)
 
     setattr(parser.values, option.dest, scheme)
 

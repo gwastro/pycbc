@@ -196,7 +196,7 @@ while line:
         groupmsg = [newgroup.group("msg")]
         # continue reading until we get a blank line or an option
         line = fp.readline()
-        while not (line == "" or line == "\n" or regx_optmsg.match(line)):
+        while not (line in {"", "\n"} or regx_optmsg.match(line)):
             groupmsg.append(regx_helpmsg.match(line).group("msg"))
             line = fp.readline()
         # compile the group message
@@ -217,7 +217,7 @@ while line:
             helpmsg.append(m.group("msg"))
         # continue reading to get the help message
         line = fp.readline()
-        while not (line == "" or line == "\n" or regx_optmsg.match(line)):
+        while not (line in {"", "\n"} or regx_optmsg.match(line)):
             helpmsg.append(regx_helpmsg.match(line).group("msg"))
             line = fp.readline()
         # compile the help message

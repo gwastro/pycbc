@@ -182,7 +182,7 @@ def squared_norm(self):
 
 @context_dependent_memoize
 def get_weighted_inner_kernel(dtype_x, dtype_y, dtype_w, dtype_out):
-    if (dtype_x == np.complex64) or (dtype_x == np.complex128):
+    if dtype_x in (np.complex64, np.complex128):
         inner_map = "conj(x[i])*y[i]/w[i]"
     else:
         inner_map = "x[i]*y[i]/w[i]"
@@ -199,7 +199,7 @@ def get_weighted_inner_kernel(dtype_x, dtype_y, dtype_w, dtype_out):
 
 @context_dependent_memoize
 def get_inner_kernel(dtype_x, dtype_y, dtype_out):
-    if (dtype_x == np.complex64) or (dtype_x == np.complex128):
+    if dtype_x in (np.complex64, np.complex128):
         inner_map = "conj(x[i])*y[i]"
     else:
         inner_map = "x[i]*y[i]"

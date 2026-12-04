@@ -114,7 +114,7 @@ def read_hdf5_triggers(inputfiles):
 
     position = defaultdict(int)
 
-    out_dict = dict.fromkeys(datasets.keys(), {})
+    out_dict = {}
 
     # create datasets
     for dset, (shape, dtype) in datasets.items():

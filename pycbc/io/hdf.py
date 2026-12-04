@@ -1786,7 +1786,7 @@ def recursively_save_dict_contents_to_group(h5file, path, dic):
         elif isinstance(item, dict):
             recursively_save_dict_contents_to_group(h5file, path + key + "/", item)
         else:
-            raise ValueError(f"Cannot save {type(item)} type")
+            raise TypeError(f"Cannot save {type(item)} type")
 
 
 def load_hdf5_to_dict(h5file, path):
@@ -1811,7 +1811,7 @@ def load_hdf5_to_dict(h5file, path):
         elif isinstance(item, h5py.Group):
             dic[key] = load_hdf5_to_dict(h5file, path + key + "/")
         else:
-            raise ValueError(f"Cannot load {type(item)} type")
+            raise TypeError(f"Cannot load {type(item)} type")
     return dic
 
 

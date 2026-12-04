@@ -951,15 +951,15 @@ class Array:
 
     @property
     def precision(self):
-        if self.dtype == float32 or self.dtype == complex64:
+        if self.dtype in (float32, complex64):
             return "single"
         return "double"
 
     @property
     def kind(self):
-        if self.dtype == float32 or self.dtype == float64:
+        if self.dtype in (float32, float64):
             return "real"
-        if self.dtype == complex64 or self.dtype == complex128:
+        if self.dtype in (complex64, complex128):
             return "complex"
         return "unknown"
 

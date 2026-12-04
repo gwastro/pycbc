@@ -961,11 +961,10 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
                 spin2z=nparams["spin2z"],
             )
             rwrap = tau_from_final_mass_spin(m_final, spin_final) * 10
-            if rwrap < 5:
-                # Long enough for very massive BBHs in XG detectors,
-                # up to (3000, 3000) solar mass, while still not a
-                # computational burden for 2G cases.
-                rwrap = 5
+            # At least 5: long enough for very massive BBHs in XG detectors,
+            # up to (3000, 3000) solar mass, while still not a
+            # computational burden for 2G cases.
+            rwrap = max(rwrap, 5)
 
     if nparams["approximant"] not in _filter_time_lengths:
         raise ValueError(

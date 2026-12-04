@@ -90,7 +90,7 @@ def weighted_inner(self, other, weight):
 # abs_arg_max_complex and inner_real are not implemented for CuPy yet, so
 # complex abs_arg_max and real inner products fail on this scheme
 def abs_arg_max(self):
-    if self.dtype == cp.float32 or self.dtype == cp.float64:
+    if self.dtype in (cp.float32, cp.float64):
         return cp.argmax(abs(self.data))
     return abs_arg_max_complex(self._data)  # noqa: F821
 

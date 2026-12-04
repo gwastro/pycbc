@@ -62,7 +62,7 @@ def process_plots(fname, subdir):
                 if args.allow_failure:
                     pass
                 else:
-                    raise e
+                    raise
     fmade = glob.glob(outdir + "/*.png")
     for fn in fmade:
         shutil.copy(fn, args.output_dir + "/plots/" + os.path.basename(fn))

@@ -341,9 +341,9 @@ def detectors_with_valid_data(
                 det, gps_start_times[det] - pad, gps_end_times[det] + pad, **kwargs
             )
             dets_with_data[det] = (start + pad, end - pad)
-        except NoValidDataError as e:
+        except NoValidDataError:
             if err_on_missing_detectors:
-                raise e
+                raise
             logger.warning(
                 "WARNING: Detector %s will not be used in "
                 "the analysis, as it does not have "

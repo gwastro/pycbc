@@ -7,6 +7,7 @@ coincs with the highest stat value.
 
 import argparse
 import logging
+import sys
 
 import igwn_segments as segments
 import numpy as np
@@ -491,7 +492,7 @@ del fg_ifar_exc, fg_ifar
 if args.max_hierarchical_removal == 0:
     f.close()
     logger.info("Not performing hierarchical removal. Done!")
-    exit()
+    sys.exit()
 
 logger.info("Performing hierarchical removal")
 

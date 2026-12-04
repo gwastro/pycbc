@@ -866,10 +866,10 @@ class FieldArray(numpy.recarray):
         # first try to get the attribute
         try:
             return numpy.ndarray.__getattribute__(self, attr)
-        except AttributeError as e:
+        except AttributeError:
             # don't try getitem, which might get back here
             if no_fallback:
-                raise (e)
+                raise
 
             # might be a field, try to retrive it using getitem
             if attr in self.fields:
@@ -1016,7 +1016,7 @@ class FieldArray(numpy.recarray):
             numpy.recarray.sort(self, axis=axis, kind=kind, order=order)
         except ValueError as err:
             if isinstance(order, list):
-                raise ValueError("Cannot process more than one order field") from err
+                raise ValueError("Cannot process more than one order field") from err  # noqa: TRY004
             self[:] = self[numpy.argsort(self[order])]
 
     def addattr(self, attrname, value=None, persistent=True):
@@ -1606,7 +1606,7 @@ def _isstring(dtype):
     Given a numpy dtype, determines whether it is a string. Returns True
     if the dtype is string or unicode.
     """
-    return dtype.type == numpy.str_ or dtype.type == numpy.bytes_
+    return dtype.type in (numpy.str_, numpy.bytes_)
 
 
 def aliases_from_fields(fields):

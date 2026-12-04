@@ -152,6 +152,14 @@ ignore = [
     # or registries shared on purpose; marking each with typing.ClassVar would
     # add annotations to a codebase that otherwise has almost none.
     "RUF012",
+    # Not planned to be enabled for now: sum(lists, []) to flatten a list of
+    # lists (RUF017). Its cost grows with the square of the total length, but
+    # it is only used on short lists (file names and options given several
+    # times on the command line), where list(itertools.chain.from_iterable())
+    # is harder to read for no real gain. Once Python 3.15 is the oldest
+    # supported version, unpacking in comprehensions ([*x for x in lists],
+    # PEP 798) would be a clear replacement.
+    "RUF017",
     # Not planned to be enabled: subprocess calls with non-literal arguments
     # (S603) or programs found on PATH (S607). Running external tools named in
     # the user's configuration (lalapps_inspinj, ligo-skymap-from-samples,

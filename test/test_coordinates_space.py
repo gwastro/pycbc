@@ -201,9 +201,10 @@ class TestParams(unittest.TestCase):
         def is_module_installed(module_name):
             try:
                 importlib.import_module(module_name)
-                return True
             except ImportError:
                 return False
+            else:
+                return True
 
         def strain_generator(
             det="D1",  # noqa: ARG001

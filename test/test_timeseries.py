@@ -66,7 +66,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
         }
 
         # Number of decimal places to compare for single precision
-        if self.dtype == numpy.float32 or self.dtype == numpy.complex64:
+        if self.dtype in (numpy.float32, numpy.complex64):
             self.places = 5
             self.tol = 1e-5
         # Number of decimal places to compare for double precision
@@ -76,11 +76,11 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
 
         # We will also need to check whether dtype and odtype are real or complex,
         # so that we can test non-zero imaginary parts.
-        if self.dtype == numpy.float32 or self.dtype == numpy.float64:
+        if self.dtype in (numpy.float32, numpy.float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype == numpy.float32 or self.odtype == numpy.float64:
+        if self.odtype in (numpy.float32, numpy.float64):
             self.okind = "real"
         else:
             self.okind = "complex"
