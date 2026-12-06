@@ -185,6 +185,16 @@ def main():
             mgr.ifo = ifo
             event_mgr[ifo] = mgr
 
+        # The strain is not read again: keep only its injections, which the
+        # event managers' consolidation uses, and release the time series
+        strain_injections = {
+            ifo: argparse.Namespace(injections=gwstrain[ifo].injections)
+            if hasattr(gwstrain[ifo], "injections")
+            else None
+            for ifo in instruments
+        }
+        del gwstrain
+
         logger.info("Initializing Ratio Filter Bank...")
         bank = RatioFilterBank(
             args.bank_file,
@@ -256,7 +266,9 @@ def main():
                     args.finalize_events_template_rate
                     and (t_idx + 1) % args.finalize_events_template_rate == 0
                 ):
-                    mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
+                    mgr.consolidate_events(
+                        ifo_opts[ifo], gwstrain=strain_injections[ifo]
+                    )
 
     run_time = time.time() - tstart
     if os.path.exists(args.output):
@@ -269,7 +281,7 @@ def main():
             cores_per_ifo, len(segments[ifo]), len(bank), run_time, tsetup
         )
         logger.info("Consolidating and writing events for %s...", ifo)
-        mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
+        mgr.consolidate_events(ifo_opts[ifo], gwstrain=strain_injections[ifo])
         mgr.finalize_events()
         mgr.write_events(args.output, mode="w" if i == 0 else "a")
         logger.info(

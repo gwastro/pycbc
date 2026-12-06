@@ -62,7 +62,10 @@ class MatchedFilterRatioControl:
         The hierarchical ratio/FIR template bank.
     segments : dict of list of FrequencySeries
         Mapping from detector name to list of frequency-domain data segments
-        (each with ``.psd`` and ``.analyze`` attached).
+        (each with ``.psd`` and ``.analyze`` attached). Each segment is
+        overwhitened (divided by its PSD) in place, once, and ``.overwhitened``
+        refers to the segment itself; further controls built on the same
+        segments use them as they are.
     snr_threshold : float
         SNR threshold for primary trigger generation.
     high_frequency_cutoff : float, optional
@@ -179,14 +182,18 @@ class MatchedFilterRatioControl:
             "binsize": self.cluster_window_samples or None,
         }
         self._decimated_psds = {}
+
+        # Overwhiten each segment in place (data / PSD): the search and the
+        # signal-consistency tests read only overwhitened data, so no second
+        # copy of every segment is held for the whole job. A segment an
+        # earlier control already overwhitened is used as it is.
         self.overwhitened = {}
         for ifo in self.seg_ifos:
-            ow_segs = []
             for st in segments[ifo]:
-                ow = st / st.psd
-                st.overwhitened = ow
-                ow_segs.append(ow)
-            self.overwhitened[ifo] = ow_segs
+                if getattr(st, "overwhitened", None) is not st:
+                    st /= st.psd
+                    st.overwhitened = st
+            self.overwhitened[ifo] = list(segments[ifo])
 
     @staticmethod
     def insert_option_group(parser):
@@ -516,6 +523,14 @@ class MatchedFilterRatioControl:
             }
             for ifo in self.instruments
         }
+
+        # Release this top template's search and per-batch state: nothing reads
+        # them after the run, and the next top builds its own
+        self.search = None
+        self._triggers = None
+        self._batch = None
+        self._fine_correlations = {}
+        self._ref_blocks = {}
         return collapsed, self._followup
 
     def fine_correlation(self, j, reach=0):
