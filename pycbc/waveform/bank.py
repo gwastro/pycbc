@@ -1467,7 +1467,7 @@ class RatioFilterBank(FilterBank):
         """
         return self.sigma_sigma_rescale[indices]
 
-    def get_firs(self, coarse_index, level=1, return_shifts=False):
+    def get_firs(self, coarse_index, level=1, return_shifts=False, read_taps=True):
         """
         Retrieve the FIR tap information for the batch of child templates
         associated with a specific parent reference at the given FIR level.
@@ -1480,11 +1480,15 @@ class RatioFilterBank(FilterBank):
             The 1-indexed FIR hierarchy level (default: 1).
         return_shifts : bool, optional
             If True, also return the 1D array of sample shifts for each filter.
+        read_taps : bool, optional
+            If False, the taps are not read from the file and ``None`` is
+            returned in their place (default: True).
 
         Returns
         -------
-        taps : np.ndarray
-            2D array of FIR taps (shape: [N_children_in_group, N_taps]).
+        taps : np.ndarray or None
+            2D array of FIR taps (shape: [N_children_in_group, N_taps]), or
+            None when ``read_taps`` is False.
         actual_tap_counts : np.ndarray
             1D array containing the valid number of taps for each filter
             (since 'taps' might be zero-padded).
@@ -1505,24 +1509,24 @@ class RatioFilterBank(FilterBank):
             raise ValueError(msg)
 
         c_group = lvl_group[group_key]
-        taps = c_group["taps"][:]
         actual_tap_counts = c_group["actual_tap_count"][:]
         fine_indices = c_group["fine_bank_index"][:]
 
         # Sorted by tap count so the engine's batches group similarly-sized
         # filters together (see _execute_blocked_kernel's tap_groups).
         sort_idx = np.argsort(actual_tap_counts, kind="stable")
+        taps = c_group["taps"][:][sort_idx] if read_taps else None
         if return_shifts:
             shifts = c_group["sample_shift"][:].astype(np.int64)
             if level == 1:
                 shifts += self.parent_shift_map.get(int(coarse_index), 0)
             return (
-                taps[sort_idx],
+                taps,
                 actual_tap_counts[sort_idx],
                 fine_indices[sort_idx],
                 shifts[sort_idx],
             )
-        return taps[sort_idx], actual_tap_counts[sort_idx], fine_indices[sort_idx]
+        return taps, actual_tap_counts[sort_idx], fine_indices[sort_idx]
 
     def build_children(self, top_index):
         """
@@ -1555,14 +1559,29 @@ class RatioFilterBank(FilterBank):
                 coarse_index = int(parent_index)
                 if coarse_keep is not None and coarse_index not in coarse_keep:
                     return []
-                taps, counts, fine_indices, shifts = self.get_firs(
-                    coarse_index, level=1, return_shifts=True
+                _, counts, fine_indices, shifts = self.get_firs(
+                    coarse_index, level=1, return_shifts=True, read_taps=False
                 )
                 if len(fine_indices) == 0:
                     return []
                 self._groups[coarse_index] = (fine_indices, shifts, ancestors)
+
+                # The leaf's taps are read from the file when the search
+                # builds its bank, so they are held only while it is in use
+                def read_leaf_taps(index=coarse_index):
+                    return self.get_firs(index, level=1)[0]
+
+                complex_taps = (
+                    self.level_groups[1][str(coarse_index)]["taps"].dtype.kind == "c"
+                )
                 return [
-                    _mf_search.Leaf(taps, counts, lags=shifts, node_id=coarse_index)
+                    _mf_search.Leaf(
+                        read_leaf_taps,
+                        counts,
+                        lags=shifts,
+                        node_id=coarse_index,
+                        complex_taps=complex_taps,
+                    )
                 ]
 
             taps_u, counts_u, child_indices = self.get_firs(parent_index, level=level)

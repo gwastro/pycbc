@@ -96,6 +96,12 @@ class MatchedFilterRatioControl:
     cores : int, optional
         Number of CPU cores to use for multiprocessing over top-level templates
         (default: 1).
+    memory_budget : int, optional
+        Bytes the leaf filter banks of one top-level template may hold at a
+        time. When given, the search builds leaf banks a block of middle
+        filters at a time and releases each block after it has run over every
+        segment (CPU only). Default None: no budget, every leaf bank of a
+        top-level template is kept while it runs.
     """
 
     def __init__(
@@ -112,6 +118,7 @@ class MatchedFilterRatioControl:
         followup_keep_loudest=None,
         false_dismissal=1e-3,
         cores=1,
+        memory_budget=None,
     ):
         self.bank = bank
         self.segments = segments
@@ -146,6 +153,7 @@ class MatchedFilterRatioControl:
             else 0.0
         )
         self.cores = max(1, int(cores or 1))
+        self.memory_budget = memory_budget
         self.veto_callback = None
         self.detector_time = sum(
             (st.analyze.stop - st.analyze.start) / self.sample_rate
@@ -251,6 +259,15 @@ class MatchedFilterRatioControl:
             help="Optional number of CPU cores to use for multiprocessing "
             "over top templates (default: 1).",
         )
+        group.add_argument(
+            "--memory-budget",
+            type=float,
+            help="Optional memory, in GiB, the leaf filter banks of one top "
+            "template may hold at a time; leaf banks are then built a block "
+            "of middle filters at a time and released after use (CPU only). "
+            "Default: no budget, every leaf bank of a top template is kept "
+            "while it runs.",
+        )
         return group
 
     @classmethod
@@ -269,6 +286,11 @@ class MatchedFilterRatioControl:
             followup_keep_loudest=args.followup_keep_loudest,
             false_dismissal=args.ratio_filter_false_dismissal,
             cores=args.cores,
+            memory_budget=(
+                None
+                if args.memory_budget is None
+                else int(args.memory_budget * 2**30)
+            ),
         )
 
     def run(self, veto_callback=None, top_indices=None, start_time=None):
@@ -458,6 +480,7 @@ class MatchedFilterRatioControl:
             [self.root],
             threshold=self.threshold,
             leaf_options=self.leaf_options,
+            memory_budget=self.memory_budget,
         )
 
         self._fine_correlations = {}
