@@ -19,6 +19,7 @@ This modules contains functions reading, generating, and segmenting strain data
 
 import copy
 import functools
+import gc
 import logging
 
 import numpy
@@ -377,6 +378,8 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
     if opt.sample_rate:
         logger.info("Resampling data")
         strain = resample_to_delta_t(strain, 1.0 / opt.sample_rate, method="ldas")
+        # Collect high-sample-rate TimeSeries reference cycles immediately after decimation
+        gc.collect()
 
     if injector is not None:
         logger.info("Applying injections")
@@ -513,6 +516,8 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
         strain.injections = injections
     strain.gating_info = gating_info
 
+    # Free cyclic pre-conditioning TimeSeries temporaries before loading another detector
+    gc.collect()
     return strain
 
 

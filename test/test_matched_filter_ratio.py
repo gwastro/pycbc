@@ -453,6 +453,115 @@ class TestMatchedFilterRatio(unittest.TestCase):
             self.assertIn((coarse_index, 0, 2048), bank._fine_templates)
             bank.close_filehandler()
 
+    @unittest.skipUnless(HAS_MATCHEDFILTER, "matchedfilter is not installed")
+    def test_lazy_leaf_loading_and_memory_budget(self):
+        """Lazy leaf tap loading and memory_budget preserve outputs without mutating segments."""
+        sample_rate = 2048.0
+        seg_len = 64.0
+        n_samples = round(sample_rate * seg_len)
+        t_inj = 32.0
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bank_path = os.path.join(tmpdir, "bank_budget.hdf")
+            htilde, delta_f, flen, f_low = _make_synthetic_fir_bank(
+                bank_path, num_levels=2, sample_rate=sample_rate, seg_len=seg_len
+            )
+            bank = RatioFilterBank(
+                bank_path,
+                filter_length=flen,
+                delta_f=delta_f,
+                dtype=np.complex64,
+                low_frequency_cutoff=f_low,
+            )
+
+            # get_firs(..., read_taps=False) returns metadata without reading taps,
+            # and build_children equips Leaf nodes with lazy tap loaders
+            coarse_index = int(bank.top_indices[0])
+            taps_full, counts_full, fine_full, shifts_full = bank.get_firs(
+                coarse_index, level=1, return_shifts=True, read_taps=True
+            )
+            taps_skip, counts_skip, fine_skip, shifts_skip = bank.get_firs(
+                coarse_index, level=1, return_shifts=True, read_taps=False
+            )
+            self.assertIsNone(taps_skip)
+            np.testing.assert_array_equal(counts_skip, counts_full)
+            np.testing.assert_array_equal(fine_skip, fine_full)
+            np.testing.assert_array_equal(shifts_skip, shifts_full)
+            children, _ = bank.build_children(coarse_index)
+            leaf = children[0].children[0]
+            self.assertTrue(callable(leaf.taps))
+            np.testing.assert_array_equal(leaf.taps(), taps_full)
+
+            psd = (
+                pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, f_low)
+                * (pycbc.DYN_RANGE_FAC**2)
+            ).astype(np.float32)
+            sig_unit = htilde / float(
+                sigma(htilde, psd=psd, low_frequency_cutoff=f_low)
+            )
+            freqs = np.arange(flen) * delta_f
+            phase = np.exp(-2j * np.pi * freqs * t_inj).astype(np.complex64)
+            rng = np.random.default_rng(19)
+            segments = {}
+            orig_segments = {}
+            for ifo in ("H1", "L1"):
+                noise_fd = TimeSeries(
+                    rng.standard_normal(n_samples).astype(np.float32),
+                    delta_t=1.0 / sample_rate,
+                ).to_frequencyseries()
+                w_fd = noise_fd.numpy() / np.sqrt(n_samples * sample_rate / 2.0)
+                stilde = FrequencySeries(
+                    (
+                        w_fd * np.sqrt(np.maximum(psd.numpy(), 0.0))
+                        + 14.0 * sig_unit.numpy() * phase
+                    ).astype(np.complex64),
+                    delta_f=delta_f,
+                    epoch=1000.0,
+                )
+                stilde[0] = 0.0
+                stilde[len(stilde) - 1] = 0.0
+                stilde.psd = psd
+                stilde.analyze = slice(4096, n_samples - 4096)
+                stilde.cumulative_index = 4096
+                segments[ifo] = [stilde]
+                orig_segments[ifo] = stilde.numpy().copy()
+
+            veto_chain = SignalConsistencyChain(
+                SingleDetPowerChisq(num_bins=16),
+                steps=["power"],
+                window=int(sample_rate),
+            )
+            unbudgeted = MatchedFilterRatioControl(
+                bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+                memory_budget=None,
+            )
+            want, want_fup = unbudgeted.run(veto_callback=veto_chain.values)
+
+            budgeted = MatchedFilterRatioControl(
+                bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+                memory_budget=1,
+            )
+            got, got_fup = budgeted.run(veto_callback=veto_chain.values)
+
+            self.assertEqual(got_fup, want_fup)
+            for ifo in ("H1", "L1"):
+                np.testing.assert_array_equal(segments[ifo][0].numpy(), orig_segments[ifo])
+                self.assertIsNone(getattr(segments[ifo][0], "overwhitened", None))
+                self.assertEqual(sorted(got[ifo]), sorted(want[ifo]))
+                for col in want[ifo]:
+                    np.testing.assert_array_equal(got[ifo][col], want[ifo][col])
+            self.assertEqual(bank._fine_templates, {})
+            self.assertEqual(bank._parent_specs, {})
+            bank.close_filehandler()
+
 
 if __name__ == "__main__":
     unittest.main()

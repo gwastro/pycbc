@@ -62,10 +62,7 @@ class MatchedFilterRatioControl:
         The hierarchical ratio/FIR template bank.
     segments : dict of list of FrequencySeries
         Mapping from detector name to list of frequency-domain data segments
-        (each with ``.psd`` and ``.analyze`` attached). Each segment is
-        overwhitened (divided by its PSD) in place, once, and ``.overwhitened``
-        refers to the segment itself; further controls built on the same
-        segments use them as they are.
+        (each with ``.psd`` and ``.analyze`` attached).
     snr_threshold : float
         SNR threshold for primary trigger generation.
     high_frequency_cutoff : float, optional
@@ -174,7 +171,7 @@ class MatchedFilterRatioControl:
                 f"multiple of data sample rate ({self.sample_rate} Hz)."
             )
 
-        # Configure leaf TimeDomainFilterBank options and pre-overwhiten segments
+        # Configure leaf TimeDomainFilterBank options
         self.leaf_options = {
             "tap_sample_rate": int(bank.sample_rate),
             "data_sample_rate": int(self.sample_rate),
@@ -182,18 +179,6 @@ class MatchedFilterRatioControl:
             "binsize": self.cluster_window_samples or None,
         }
         self._decimated_psds = {}
-
-        # Overwhiten each segment in place (data / PSD): the search and the
-        # signal-consistency tests read only overwhitened data, so no second
-        # copy of every segment is held for the whole job. A segment an
-        # earlier control already overwhitened is used as it is.
-        self.overwhitened = {}
-        for ifo in self.seg_ifos:
-            for st in segments[ifo]:
-                if getattr(st, "overwhitened", None) is not st:
-                    st /= st.psd
-                    st.overwhitened = st
-            self.overwhitened[ifo] = list(segments[ifo])
 
     @staticmethod
     def insert_option_group(parser):
@@ -421,13 +406,14 @@ class MatchedFilterRatioControl:
 
             _collect(_serial_results())
 
-        collapsed = {
-            ifo: {
+        collapsed = {}
+        for ifo in self.instruments:
+            ifo_trigs = triggers.pop(ifo)
+            collapsed[ifo] = {
                 col: np.concatenate(arrs) if arrs else np.empty(0)
-                for col, arrs in triggers[ifo].items()
+                for col in list(ifo_trigs)
+                for arrs in (ifo_trigs.pop(col),)
             }
-            for ifo in self.instruments
-        }
         return collapsed, has_followup
 
     def run_top(self, top_idx, veto_callback=None):
@@ -497,7 +483,7 @@ class MatchedFilterRatioControl:
         # Normalize each segment's root C2R IFFT output to unit-variance SNR
         inputs = {
             ifo: _mf_search.BlockInput(
-                self.overwhitened[ifo],
+                segs,
                 [(st.analyze.start, st.analyze.stop) for st in segs],
                 lambda _root, chunk, segs=segs: (
                     2.0
@@ -509,6 +495,7 @@ class MatchedFilterRatioControl:
                     )
                 ),
                 tags=list(segs),
+                psds=[st.psd for st in segs],
             )
             for ifo in self.seg_ifos
             for segs in (self.segments[ifo],)
@@ -516,13 +503,14 @@ class MatchedFilterRatioControl:
         self.search.run(inputs, on_peaks=self._on_peaks)
 
         # Concatenate per-batch trigger lists into flat arrays per detector
-        collapsed = {
-            ifo: {
+        collapsed = {}
+        for ifo in self.instruments:
+            ifo_trigs = self._triggers.pop(ifo)
+            collapsed[ifo] = {
                 col: np.concatenate(arrs) if arrs else np.empty(0)
-                for col, arrs in self._triggers[ifo].items()
+                for col in list(ifo_trigs)
+                for arrs in (ifo_trigs.pop(col),)
             }
-            for ifo in self.instruments
-        }
 
         # Release this top template's search and per-batch state: nothing reads
         # them after the run, and the next top builds its own
@@ -531,6 +519,8 @@ class MatchedFilterRatioControl:
         self._batch = None
         self._fine_correlations = {}
         self._ref_blocks = {}
+        self.bank._fine_templates.clear()
+        self.bank._parent_specs.clear()
         return collapsed, self._followup
 
     def fine_correlation(self, j, reach=0):

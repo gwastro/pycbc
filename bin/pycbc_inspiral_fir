@@ -185,16 +185,6 @@ def main():
             mgr.ifo = ifo
             event_mgr[ifo] = mgr
 
-        # The strain is not read again: keep only its injections, which the
-        # event managers' consolidation uses, and release the time series
-        strain_injections = {
-            ifo: argparse.Namespace(injections=gwstrain[ifo].injections)
-            if hasattr(gwstrain[ifo], "injections")
-            else None
-            for ifo in instruments
-        }
-        del gwstrain
-
         logger.info("Initializing Ratio Filter Bank...")
         bank = RatioFilterBank(
             args.bank_file,
@@ -225,7 +215,7 @@ def main():
             mgr.non_threshold_time = (
                 engine.followup_window if has_followup[ifo] else 0.0
             )
-            data = triggers[ifo]
+            data = triggers.pop(ifo, None)
             if not data or len(data.get("template_id", ())) == 0:
                 continue
 
@@ -239,7 +229,9 @@ def main():
                 )
 
             order = np.argsort(data["template_id"], kind="stable")
-            data = {col: arr[order] for col, arr in data.items()}
+            for col in list(data):
+                data[col] = data[col][order]
+            del order
 
             unique_gids, starts = np.unique(data["template_id"], return_index=True)
             ends = np.append(starts[1:], len(data["template_id"]))
@@ -266,9 +258,8 @@ def main():
                     args.finalize_events_template_rate
                     and (t_idx + 1) % args.finalize_events_template_rate == 0
                 ):
-                    mgr.consolidate_events(
-                        ifo_opts[ifo], gwstrain=strain_injections[ifo]
-                    )
+                    mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
+            del data
 
     run_time = time.time() - tstart
     if os.path.exists(args.output):
@@ -281,7 +272,7 @@ def main():
             cores_per_ifo, len(segments[ifo]), len(bank), run_time, tsetup
         )
         logger.info("Consolidating and writing events for %s...", ifo)
-        mgr.consolidate_events(ifo_opts[ifo], gwstrain=strain_injections[ifo])
+        mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
         mgr.finalize_events()
         mgr.write_events(args.output, mode="w" if i == 0 else "a")
         logger.info(

@@ -258,16 +258,15 @@ class SingleDetBankVeto:
     def evaluate_batch(self, batch, j):
         """Evaluate bank chisq for trigger j in a SignalConsistencyChain batch."""
         stilde = batch.stilde
-        overwhitened = getattr(stilde, "overwhitened", None)
         template = batch.template(j)
         chi, dof = self.values(
             template,
             stilde.psd,
-            overwhitened if overwhitened is not None else stilde,
+            stilde,
             numpy.array([batch.snr[j]], dtype=stilde.dtype),
             1,
             numpy.array([batch.time_index[j]]),
-            overwhitened=overwhitened is not None,
+            overwhitened=False,
         )
         if chi is None:
             return None
