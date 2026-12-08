@@ -311,7 +311,7 @@ assert len(args.log_param) == len(args.fit_param) == len(args.smoothing_width)
 
 if len(veto_fit) > 0:
     assert len(args.template_fit_file) == len(veto_fit), \
-        "If provided, vetoed-triggers-fit-file must have one file per "
+        "If provided, vetoed-triggers-fit-file must have one file per " \
         "template-fit-file"
 
 init_logging(args.verbose)
@@ -796,6 +796,7 @@ if len(veto_fit) > 0:
     outfile["dq_state_1"]["count_above_thresh"] = smoothed_vals_veto[:, 0]
     outfile["dq_state_1"]["fit_coeff"] = smoothed_vals_veto[:, 1]
     outfile["dq_state_1"]["count_in_template"] = smoothed_vals_veto[:, 2]
+    outfile["dq_state_1"]["replacement_flag"] = iidx
     if median_sigma_veto is not None:
         outfile["dq_state_1"]["median_sigma"] = median_sigma_veto
 
