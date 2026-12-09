@@ -30,4 +30,4 @@ awkde @ git+https://github.com/mennthor/awkde.git@5b601fe4d92229d5deb8737fd121dc
 scikit-learn
 
 # Needed for hierarchical FIR/ratio matched filtering
-matchedfilter @ git+https://github.com/ahnitz/matchedfilter.git@4902cdaca8b305938d826771c466a51757481ed4
+matchedfilter @ git+https://github.com/ahnitz/matchedfilter.git@754b15b799c34f181f3560e9e7ba3dd7658acdbb
