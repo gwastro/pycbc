@@ -8,6 +8,7 @@ import argparse
 import logging
 import os
 import time
+import types
 
 import h5py
 import numpy as np
@@ -16,6 +17,8 @@ import pycbc
 import pycbc.events
 import pycbc.fft
 import pycbc.inject
+import pycbc.io
+import pycbc.io.record
 import pycbc.psd
 import pycbc.scheme
 import pycbc.strain
@@ -185,6 +188,52 @@ def main():
             mgr.ifo = ifo
             event_mgr[ifo] = mgr
 
+        # Retain only injection tables needed for event consolidation so the
+        # time-domain strain buffers can be freed before loading the bank.
+        strain_injections = {
+            ifo: (
+                types.SimpleNamespace(injections=gwstrain[ifo].injections)
+                if hasattr(gwstrain[ifo], "injections")
+                else None
+            )
+            for ifo in instruments
+        }
+        del gwstrain
+
+        # Load only the bank columns needed by filtering, vetoes, and output
+        # when precomputed template hashes already exist in the HDF5 file.
+        bank_parameters = None
+        with h5py.File(args.bank_file, "r") as bank_file:
+            file_datasets = [
+                k for k in bank_file if isinstance(bank_file.get(k), h5py.Dataset)
+            ]
+            if "template_hash" in file_datasets:
+                needed = {"template_hash", "template_duration", "f_lower"}
+                if (
+                    any(
+                        rej is not None and rej.enabled
+                        for rej in inj_filter_rejector.values()
+                    )
+                    or args.keep_loudest_log_chirp_window
+                    or getattr(args, "bank_veto_bank_file", None)
+                ):
+                    needed.update(("mass1", "mass2"))
+                if args.sgchisq_locations:
+                    probe = pycbc.io.WaveformArray(
+                        1, dtype=[(k, float) for k in file_datasets]
+                    )
+                    regions = [
+                        descr.split(":", 1)[0] for descr in args.sgchisq_locations
+                    ]
+                    try:
+                        needed.update(
+                            pycbc.io.record.get_needed_fieldnames(probe, regions)
+                        )
+                    except Exception:
+                        needed = None
+                if needed is not None:
+                    bank_parameters = [k for k in file_datasets if k in needed]
+
         logger.info("Initializing Ratio Filter Bank...")
         bank = RatioFilterBank(
             args.bank_file,
@@ -192,6 +241,7 @@ def main():
             delta_f=delta_f,
             dtype=np.complex64,
             low_frequency_cutoff=flow,
+            parameters=bank_parameters,
         )
         for rej in inj_filter_rejector.values():
             if rej is not None and rej.enabled:
@@ -205,61 +255,70 @@ def main():
         cluster_window = (
             int(args.cluster_window * sample_rate) if args.cluster_window else 0
         )
+        template_counts = dict.fromkeys(instruments, 0)
 
-        triggers, has_followup = engine.run(
-            veto_callback=veto_chain.values, start_time=tstart
+        def ingest_top(top_triggers, _top_followup):
+            for ifo in instruments:
+                mgr = event_mgr[ifo]
+                data = top_triggers.pop(ifo, None)
+                if not data or len(data.get("template_id", ())) == 0:
+                    continue
+
+                opt_ifo = ifo_opts[ifo]
+                if ifo in psd_variations:
+                    data["psd_var_val"] = pycbc.psd.find_trigger_value(
+                        psd_variations[ifo],
+                        data["time_index"],
+                        opt_ifo.gps_start_time,
+                        sample_rate,
+                    )
+
+                order = np.argsort(data["template_id"], kind="stable")
+                for col in list(data):
+                    data[col] = data[col][order]
+                del order
+
+                unique_gids, starts = np.unique(data["template_id"], return_index=True)
+                ends = np.append(starts[1:], len(data["template_id"]))
+                is_followup = data["is_followup"]
+
+                for gid, s, e in zip(unique_gids, starts, ends, strict=False):
+                    mgr.new_template(tmplt=bank.table[int(gid)])
+
+                    # Add and cluster primary triggers first, then append follow-up triggers
+                    prim = s + np.flatnonzero(~is_followup[s:e])
+                    if len(prim):
+                        mgr.add_template_events(names, [data[n][prim] for n in names])
+                        if cluster_window > 0:
+                            mgr.cluster_template_events(
+                                "time_index", "snr", cluster_window
+                            )
+
+                    fup = s + np.flatnonzero(is_followup[s:e])
+                    if len(fup):
+                        mgr.add_template_events(names, [data[n][fup] for n in names])
+
+                    mgr.finalize_template_events()
+                    template_counts[ifo] += 1
+                    if (
+                        args.finalize_events_template_rate
+                        and template_counts[ifo] % args.finalize_events_template_rate
+                        == 0
+                    ):
+                        mgr.consolidate_events(
+                            opt_ifo, gwstrain=strain_injections[ifo]
+                        )
+                del data
+
+        _, has_followup = engine.run(
+            veto_callback=veto_chain.values,
+            start_time=tstart,
+            on_top=ingest_top,
         )
-
         for ifo in instruments:
-            mgr = event_mgr[ifo]
-            mgr.non_threshold_time = (
+            event_mgr[ifo].non_threshold_time = (
                 engine.followup_window if has_followup[ifo] else 0.0
             )
-            data = triggers.pop(ifo, None)
-            if not data or len(data.get("template_id", ())) == 0:
-                continue
-
-            opt_ifo = ifo_opts[ifo]
-            if ifo in psd_variations:
-                data["psd_var_val"] = pycbc.psd.find_trigger_value(
-                    psd_variations[ifo],
-                    data["time_index"],
-                    opt_ifo.gps_start_time,
-                    sample_rate,
-                )
-
-            order = np.argsort(data["template_id"], kind="stable")
-            for col in list(data):
-                data[col] = data[col][order]
-            del order
-
-            unique_gids, starts = np.unique(data["template_id"], return_index=True)
-            ends = np.append(starts[1:], len(data["template_id"]))
-            is_followup = data["is_followup"]
-
-            for t_idx, (gid, s, e) in enumerate(
-                zip(unique_gids, starts, ends, strict=False)
-            ):
-                mgr.new_template(tmplt=bank.table[int(gid)])
-
-                # Add and cluster primary triggers first, then append follow-up triggers
-                prim = s + np.flatnonzero(~is_followup[s:e])
-                if len(prim):
-                    mgr.add_template_events(names, [data[n][prim] for n in names])
-                    if cluster_window > 0:
-                        mgr.cluster_template_events("time_index", "snr", cluster_window)
-
-                fup = s + np.flatnonzero(is_followup[s:e])
-                if len(fup):
-                    mgr.add_template_events(names, [data[n][fup] for n in names])
-
-                mgr.finalize_template_events()
-                if (
-                    args.finalize_events_template_rate
-                    and (t_idx + 1) % args.finalize_events_template_rate == 0
-                ):
-                    mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
-            del data
 
     run_time = time.time() - tstart
     if os.path.exists(args.output):
@@ -272,7 +331,7 @@ def main():
             cores_per_ifo, len(segments[ifo]), len(bank), run_time, tsetup
         )
         logger.info("Consolidating and writing events for %s...", ifo)
-        mgr.consolidate_events(ifo_opts[ifo], gwstrain=gwstrain[ifo])
+        mgr.consolidate_events(ifo_opts[ifo], gwstrain=strain_injections[ifo])
         mgr.finalize_events()
         mgr.write_events(args.output, mode="w" if i == 0 else "a")
         logger.info(

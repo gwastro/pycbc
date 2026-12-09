@@ -32,7 +32,7 @@ from pycbc.vetoes.chain import SignalConsistencyChain
 from pycbc.vetoes.chisq import SingleDetPowerChisq
 from pycbc.vetoes.sgchisq import SingleDetSGChisq
 from pycbc.waveform import compress, get_fd_waveform
-from pycbc.waveform.bank import RatioFilterBank
+from pycbc.waveform.bank import RatioFilterBank, TemplateBank
 
 try:
     import matchedfilter  # noqa: F401
@@ -560,6 +560,208 @@ class TestMatchedFilterRatio(unittest.TestCase):
                     np.testing.assert_array_equal(got[ifo][col], want[ifo][col])
             self.assertEqual(bank._fine_templates, {})
             self.assertEqual(bank._parent_specs, {})
+            bank.close_filehandler()
+
+    @unittest.skipUnless(HAS_MATCHEDFILTER, "matchedfilter is not installed")
+    def test_template_bank_parameters_subset_and_search(self):
+        """Loading a parameter subset preserves dtypes/values and works in filtering."""
+        sample_rate = 2048.0
+        seg_len = 64.0
+        n_samples = round(sample_rate * seg_len)
+        t_inj = 32.0
+        subset = ["template_hash", "f_lower", "mass1", "mass2"]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bank_path = os.path.join(tmpdir, "bank_subset.hdf")
+            htilde, delta_f, flen, f_low = _make_synthetic_fir_bank(
+                bank_path, num_levels=2, sample_rate=sample_rate, seg_len=seg_len
+            )
+            full_tbank = TemplateBank(bank_path)
+            sub_tbank = TemplateBank(bank_path, parameters=subset)
+            self.assertEqual(set(sub_tbank.parameters), set(subset))
+            for key in subset:
+                self.assertEqual(sub_tbank.table[key].dtype, full_tbank.table[key].dtype)
+                np.testing.assert_array_equal(sub_tbank.table[key], full_tbank.table[key])
+            full_tbank.file.close()
+            sub_tbank.file.close()
+
+            full_bank = RatioFilterBank(
+                bank_path,
+                filter_length=flen,
+                delta_f=delta_f,
+                dtype=np.complex64,
+                low_frequency_cutoff=f_low,
+            )
+            sub_bank = RatioFilterBank(
+                bank_path,
+                filter_length=flen,
+                delta_f=delta_f,
+                dtype=np.complex64,
+                low_frequency_cutoff=f_low,
+                parameters=subset,
+            )
+            self.assertEqual(
+                set(sub_bank.parameters), set(subset) | {"template_duration"}
+            )
+
+            psd = (
+                pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, f_low)
+                * (pycbc.DYN_RANGE_FAC**2)
+            ).astype(np.float32)
+            sig_unit = htilde / float(
+                sigma(htilde, psd=psd, low_frequency_cutoff=f_low)
+            )
+            freqs = np.arange(flen) * delta_f
+            phase = np.exp(-2j * np.pi * freqs * t_inj).astype(np.complex64)
+            rng = np.random.default_rng(11)
+            noise_fd = TimeSeries(
+                rng.standard_normal(n_samples).astype(np.float32),
+                delta_t=1.0 / sample_rate,
+            ).to_frequencyseries()
+            w_fd = noise_fd.numpy() / np.sqrt(n_samples * sample_rate / 2.0)
+            stilde = FrequencySeries(
+                (
+                    w_fd * np.sqrt(np.maximum(psd.numpy(), 0.0))
+                    + 15.0 * sig_unit.numpy() * phase
+                ).astype(np.complex64),
+                delta_f=delta_f,
+                epoch=1000.0,
+            )
+            stilde[0] = 0.0
+            stilde[len(stilde) - 1] = 0.0
+            stilde.psd = psd
+            stilde.analyze = slice(4096, n_samples - 4096)
+            stilde.cumulative_index = 4096
+            segments = {"H1": [stilde]}
+
+            chain_full = SignalConsistencyChain(
+                SingleDetPowerChisq(num_bins=16),
+                SingleDetSGChisq(full_bank, "16", None, ["mtotal>1:20-15,20-30"]),
+                steps=["power", "sg"],
+                window=int(sample_rate),
+            )
+            chain_sub = SignalConsistencyChain(
+                SingleDetPowerChisq(num_bins=16),
+                SingleDetSGChisq(sub_bank, "16", None, ["mtotal>1:20-15,20-30"]),
+                steps=["power", "sg"],
+                window=int(sample_rate),
+            )
+
+            want, want_fup = MatchedFilterRatioControl(
+                full_bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+            ).run(veto_callback=chain_full.values)
+            got, got_fup = MatchedFilterRatioControl(
+                sub_bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+            ).run(veto_callback=chain_sub.values)
+
+            self.assertEqual(got_fup, want_fup)
+            self.assertEqual(sorted(got["H1"]), sorted(want["H1"]))
+            for col in want["H1"]:
+                np.testing.assert_array_equal(got["H1"][col], want["H1"][col])
+            full_bank.close_filehandler()
+            sub_bank.close_filehandler()
+
+    @unittest.skipUnless(HAS_MATCHEDFILTER, "matchedfilter is not installed")
+    def test_on_top_streaming_matches_batched(self):
+        """run(..., on_top=...) streams per-top triggers with exact parity."""
+        sample_rate = 2048.0
+        seg_len = 64.0
+        n_samples = round(sample_rate * seg_len)
+        t_inj = 32.0
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bank_path = os.path.join(tmpdir, "bank_stream.hdf")
+            htilde, delta_f, flen, f_low = _make_synthetic_fir_bank(
+                bank_path, num_levels=2, sample_rate=sample_rate, seg_len=seg_len
+            )
+            bank = RatioFilterBank(
+                bank_path,
+                filter_length=flen,
+                delta_f=delta_f,
+                dtype=np.complex64,
+                low_frequency_cutoff=f_low,
+            )
+            psd = (
+                pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, f_low)
+                * (pycbc.DYN_RANGE_FAC**2)
+            ).astype(np.float32)
+            sig_unit = htilde / float(
+                sigma(htilde, psd=psd, low_frequency_cutoff=f_low)
+            )
+            freqs = np.arange(flen) * delta_f
+            phase = np.exp(-2j * np.pi * freqs * t_inj).astype(np.complex64)
+            rng = np.random.default_rng(23)
+            segments = {}
+            for ifo, snr_inj in (("H1", 15.0), ("L1", 4.5)):
+                noise_fd = TimeSeries(
+                    rng.standard_normal(n_samples).astype(np.float32),
+                    delta_t=1.0 / sample_rate,
+                ).to_frequencyseries()
+                w_fd = noise_fd.numpy() / np.sqrt(n_samples * sample_rate / 2.0)
+                stilde = FrequencySeries(
+                    (
+                        w_fd * np.sqrt(np.maximum(psd.numpy(), 0.0))
+                        + snr_inj * sig_unit.numpy() * phase
+                    ).astype(np.complex64),
+                    delta_f=delta_f,
+                    epoch=1000.0,
+                )
+                stilde[0] = 0.0
+                stilde[len(stilde) - 1] = 0.0
+                stilde.psd = psd
+                stilde.analyze = slice(4096, n_samples - 4096)
+                stilde.cumulative_index = 4096
+                segments[ifo] = [stilde]
+
+            veto_chain = SignalConsistencyChain(
+                SingleDetPowerChisq(num_bins=16),
+                steps=["power"],
+                window=int(sample_rate),
+            )
+            control = MatchedFilterRatioControl(
+                bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+                followup_bin_width=0.1,
+                followup_num_bins=20,
+                followup_keep_loudest=5,
+            )
+            want, want_fup = control.run(veto_callback=veto_chain.values)
+
+            streamed_calls = []
+
+            def collect_top(worker_trigs, worker_followup):
+                streamed_calls.append((worker_trigs, worker_followup))
+
+            got_ret, got_fup = control.run(
+                veto_callback=veto_chain.values, on_top=collect_top
+            )
+
+            self.assertEqual(len(streamed_calls), len(bank.top_indices))
+            self.assertEqual(got_fup, want_fup)
+            for ifo in ("H1", "L1"):
+                self.assertEqual(got_ret[ifo], {})
+                col_lists = {}
+                for worker_trigs, _ in streamed_calls:
+                    for col, arr in worker_trigs[ifo].items():
+                        if len(arr) > 0:
+                            col_lists.setdefault(col, []).append(arr)
+                streamed_ifo = {
+                    col: np.concatenate(arrs) for col, arrs in col_lists.items()
+                }
+                self.assertEqual(sorted(streamed_ifo), sorted(want[ifo]))
+                for col in want[ifo]:
+                    np.testing.assert_array_equal(streamed_ifo[col], want[ifo][col])
             bank.close_filehandler()
 
 

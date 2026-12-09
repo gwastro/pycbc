@@ -285,7 +285,7 @@ class MatchedFilterRatioControl:
             ),
         )
 
-    def run(self, veto_callback=None, top_indices=None, start_time=None):
+    def run(self, veto_callback=None, top_indices=None, start_time=None, on_top=None):
         """
         Run the hierarchical FIR search across ``top_indices`` and return
         ``(triggers, has_followup)``.
@@ -301,11 +301,18 @@ class MatchedFilterRatioControl:
             Program start ``time.time()`` timestamp used to report cumulative
             throughput from the start of the program (defaults to the start of
             ``run()``).
+        on_top : callable, optional
+            Optional callback ``on_top(worker_trigs, worker_followup)`` invoked
+            in the parent process after each top-level template completes. When
+            provided, per-top triggers are passed directly to ``on_top``
+            instead of being accumulated and concatenated in the returned
+            ``triggers`` mapping.
 
         Returns
         -------
         triggers : dict of dict of np.ndarray
-            Per-detector trigger column arrays.
+            Per-detector trigger column arrays (empty per detector when
+            ``on_top`` is provided).
         has_followup : dict of int
             Per-detector count of follow-up batches evaluated.
         """
@@ -357,10 +364,14 @@ class MatchedFilterRatioControl:
                     program_elapsed,
                 )
                 for ifo in self.instruments:
-                    for col, arr in worker_trigs[ifo].items():
-                        if len(arr) > 0:
-                            triggers[ifo][col].append(arr)
                     has_followup[ifo] += worker_followup[ifo]
+                if on_top is not None:
+                    on_top(worker_trigs, worker_followup)
+                else:
+                    for ifo in self.instruments:
+                        for col, arr in worker_trigs[ifo].items():
+                            if len(arr) > 0:
+                                triggers[ifo][col].append(arr)
 
         if n_workers > 1:
             global _WORKER_CONTROL

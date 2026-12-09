@@ -396,14 +396,9 @@ class TemplateBank:
                 parameters = fileparams
             common_fields = list(pycbc.io.WaveformArray(1, names=parameters).fieldnames)
             add_fields = list(set(parameters) & (set(fileparams) - set(common_fields)))
-            # load
-            dtype = []
-            data = {}
-            for key in common_fields + add_fields:
-                data[key] = root[key][:]
-                dtype.append((key, data[key].dtype))
+            load_fields = common_fields + add_fields
 
-            if not fileparams and len(data) == 0:  # noqa: SIM102
+            if not fileparams and len(load_fields) == 0:  # noqa: SIM102
                 # It's possible fileparams is empty if the group is empty,
                 # but we should catch it if we expected data.
                 # If we are just initializing an empty bank writer, this might occur,
@@ -411,11 +406,14 @@ class TemplateBank:
                 if len(root.keys()) > 0:
                     raise ValueError(f"No valid parameters found in {filename}")
 
-            if len(data) > 0:
+            # Allocate self.table once and stream columns directly from HDF5 to
+            # avoid holding all datasets twice during bank initialization.
+            if len(load_fields) > 0:
+                dtype = [(key, root[key].dtype) for key in load_fields]
                 num = root[fileparams[0]].size
                 self.table = pycbc.io.WaveformArray(num, dtype=dtype)
-                for key in data:
-                    self.table[key] = data[key]
+                for key in load_fields:
+                    self.table[key] = root[key][:]
             else:
                 # Fallback for empty banks or structure-only reads
                 self.table = pycbc.io.WaveformArray(0, dtype=[])
@@ -1689,7 +1687,12 @@ class RatioFilterBank(FilterBank):
                 dtype=self.dtype,
             )
             tmplt.params = self.table[int(fine_indices[filter_index])]
-            tmplt.f_lower = top_template.f_lower
+            # Round f_lower up to the coarse FFT grid so kmin stays in the valid PSD band
+            tmplt.f_lower = (
+                int(np.ceil(top_template.f_lower / delta_f - 1e-12)) * delta_f
+                if top_template.f_lower
+                else top_template.f_lower
+            )
             self._fine_templates[key] = tmplt
         return self._fine_templates[key]
 
