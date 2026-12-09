@@ -5,6 +5,7 @@ using the Ratio Matched Filter method.
 """
 
 import argparse
+import ast
 import logging
 import os
 import time
@@ -207,7 +208,15 @@ def main():
             file_datasets = [
                 k for k in bank_file if isinstance(bank_file.get(k), h5py.Dataset)
             ]
-            if "template_hash" in file_datasets:
+            if "parameters" in bank_file.attrs:
+                raw_params = [
+                    p.decode() if isinstance(p, bytes) else p
+                    for p in bank_file.attrs["parameters"]
+                ]
+                fileparams = [p for p in raw_params if p in file_datasets]
+            else:
+                fileparams = file_datasets
+            if "template_hash" in fileparams:
                 needed = {"template_hash", "template_duration", "f_lower"}
                 if (
                     any(
@@ -218,10 +227,12 @@ def main():
                     or getattr(args, "bank_veto_bank_file", None)
                 ):
                     needed.update(("mass1", "mass2"))
-                if args.sgchisq_locations:
+                probe = None
+                if args.sgchisq_locations or args.chisq_bins:
                     probe = pycbc.io.WaveformArray(
-                        1, dtype=[(k, float) for k in file_datasets]
+                        1, dtype=[(k, float) for k in fileparams]
                     )
+                if args.sgchisq_locations:
                     regions = [
                         descr.split(":", 1)[0] for descr in args.sgchisq_locations
                     ]
@@ -231,8 +242,37 @@ def main():
                         )
                     except Exception:
                         needed = None
+                if needed is not None and args.chisq_bins:
+                    try:
+                        float(args.chisq_bins)
+                    except (TypeError, ValueError):
+                        try:
+                            tree = ast.parse(str(args.chisq_bins), mode="eval")
+                            param_attrs = [
+                                node
+                                for node in ast.walk(tree)
+                                if isinstance(node, ast.Attribute)
+                                and isinstance(node.value, ast.Name)
+                                and node.value.id == "params"
+                            ]
+                            attr_param_nodes = {node.value for node in param_attrs}
+                            if any(
+                                isinstance(node, ast.Name)
+                                and node.id == "params"
+                                and node not in attr_param_nodes
+                                for node in ast.walk(tree)
+                            ):
+                                needed = None
+                            elif param_attrs:
+                                needed.update(
+                                    pycbc.io.record.get_needed_fieldnames(
+                                        probe, [node.attr for node in param_attrs]
+                                    )
+                                )
+                        except Exception:
+                            needed = None
                 if needed is not None:
-                    bank_parameters = [k for k in file_datasets if k in needed]
+                    bank_parameters = [k for k in fileparams if k in needed]
 
         logger.info("Initializing Ratio Filter Bank...")
         bank = RatioFilterBank(

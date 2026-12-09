@@ -635,13 +635,13 @@ class TestMatchedFilterRatio(unittest.TestCase):
             segments = {"H1": [stilde]}
 
             chain_full = SignalConsistencyChain(
-                SingleDetPowerChisq(num_bins=16),
+                SingleDetPowerChisq(num_bins="13 + params.mass1 + params.mass2"),
                 SingleDetSGChisq(full_bank, "16", None, ["mtotal>1:20-15,20-30"]),
                 steps=["power", "sg"],
                 window=int(sample_rate),
             )
             chain_sub = SignalConsistencyChain(
-                SingleDetPowerChisq(num_bins=16),
+                SingleDetPowerChisq(num_bins="13 + params.mass1 + params.mass2"),
                 SingleDetSGChisq(sub_bank, "16", None, ["mtotal>1:20-15,20-30"]),
                 steps=["power", "sg"],
                 window=int(sample_rate),
@@ -762,6 +762,40 @@ class TestMatchedFilterRatio(unittest.TestCase):
                 self.assertEqual(sorted(streamed_ifo), sorted(want[ifo]))
                 for col in want[ifo]:
                     np.testing.assert_array_equal(streamed_ifo[col], want[ifo][col])
+
+            # Verify on_top streaming with cores > 1 matches batched output
+            par_calls = []
+
+            def collect_parallel(worker_trigs, worker_followup):
+                par_calls.append((worker_trigs, worker_followup))
+
+            par_ret, par_fup = MatchedFilterRatioControl(
+                bank,
+                segments,
+                snr_threshold=6.0,
+                high_frequency_cutoff=sample_rate * 0.45,
+                cluster_window=1.0,
+                followup_bin_width=0.1,
+                followup_num_bins=20,
+                followup_keep_loudest=5,
+                cores=2,
+            ).run(veto_callback=veto_chain.values, on_top=collect_parallel)
+
+            self.assertEqual(len(par_calls), len(bank.top_indices))
+            self.assertEqual(par_fup, want_fup)
+            for ifo in ("H1", "L1"):
+                self.assertEqual(par_ret[ifo], {})
+                col_lists = {}
+                for worker_trigs, _ in par_calls:
+                    for col, arr in worker_trigs[ifo].items():
+                        if len(arr) > 0:
+                            col_lists.setdefault(col, []).append(arr)
+                par_ifo = {
+                    col: np.concatenate(arrs) for col, arrs in col_lists.items()
+                }
+                self.assertEqual(sorted(par_ifo), sorted(want[ifo]))
+                for col in want[ifo]:
+                    np.testing.assert_array_equal(par_ifo[col], want[ifo][col])
             bank.close_filehandler()
 
 
