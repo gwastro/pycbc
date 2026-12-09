@@ -35,6 +35,7 @@ import shutil
 import stat
 import subprocess
 import urllib.parse
+from requests import Session
 from shutil import which
 
 from pycbc.types.config import InterpolatingConfigParser
@@ -87,11 +88,6 @@ def hash_compare(filename_1, filename_2, chunk_size=None, max_chunks=None):
 
 def resolve_url_http(url, u, filename):
     """Helper function used by `resolve_url()` to handle HTTP and HTTPS URLs."""
-    # Would like to move ciecplib import to top using import_optional, but
-    # it needs to be available when documentation runs in the CI, and I
-    # can't get it to install in the GitHub CI
-    import ciecplib
-
     headers = None
 
     if u.netloc == "git.ligo.org":
@@ -121,7 +117,7 @@ def resolve_url_http(url, u, filename):
         # FIXME This code will break once GitLab changes their mind about the
         # URL format. As a different approach, we could rely on the gitlab
         # Python module to (arguably) make this more robust. For now I prefer
-        # to avoid adding one more dependency, and stick with ciecplib.
+        # to avoid adding one more dependency, and stick with requests.
         url = f"https://git.ligo.org/api/v4/projects/{project}/repository/files/{file_path}/raw?ref={ref}&lfs=true"
         # Get the user's Personal Access Token and pass it as a header
         xdg_config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser(
@@ -130,7 +126,7 @@ def resolve_url_http(url, u, filename):
         with open(f"{xdg_config_home}/pycbc/git-ligo-org.pat", "rb") as pat_fh:
             headers = {"PRIVATE-TOKEN": pat_fh.read().decode("ascii").strip()}
 
-    with ciecplib.Session() as s:
+    with Session() as s:
         r = s.get(url, allow_redirects=True, headers=headers)
         r.raise_for_status()
 

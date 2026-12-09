@@ -154,8 +154,7 @@ def _build_condorio_site(name, cp):
 def add_condorpool_copy_site(sitecat, cp):
     """Add condorpool_copy site to site catalog"""
     site = _build_condorio_site("condorpool_copy", cp)
-    site.add_profiles(Namespace.PEGASUS, key='auxillary.local',
-                      value="true")
+    site.add_profiles(Namespace.PEGASUS, key="auxillary.local", value="true")
     sitecat.add_sites(site)
 
 
@@ -264,8 +263,9 @@ def add_osg_site(sitecat, cp):
         "(IS_GLIDEIN =?= True) && "
         "(HAS_CVMFS_singularity_opensciencegrid_org =?= True)",
     )
-    cvmfs_loc = '"/cvmfs/singularity.opensciencegrid.org/pycbc/pycbc-el8:v'
-    cvmfs_loc += sing_version + '"'
+    cvmfs_loc = (
+        f'"/cvmfs/singularity.opensciencegrid.org/pycbc/pycbc-el10:v{sing_version}"'
+    )
     site.add_profiles(Namespace.CONDOR, key="My.SingularityImage", value=cvmfs_loc)
     # On OSG failure rate is high
     site.add_profiles(Namespace.DAGMAN, key="retry", value="4")

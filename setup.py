@@ -191,7 +191,6 @@ extras_require = {
         "scikit-cuda",
     ],
     "igwn": [
-        "ciecplib>=0.7.0",
     ],
 }
 
