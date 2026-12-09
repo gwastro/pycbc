@@ -312,9 +312,7 @@ else:
             veto_file, ifo=args.ifo, segment_name=veto_segment_name
         )
         logger.info(
-            "%i trigs to be kept after vetoing outside %s", (
-                retain.size, veto_file
-            )
+            "%i trigs to be kept after vetoing outside %s", retain.size, veto_file
         )
 # Include gating vetoes
 if args.gating_veto_windows:
