@@ -1220,22 +1220,22 @@ class DistMarg:
             self.tstart[name] = self.peak_lock_start[name] + shift
             self.tend[name] = self.tstart[name] + self.num_samples[name] / rate
 
-    def draw_polarization(self, A, B, alpha, beta, gamma, floor=0.1):
+    def draw_polarization(self, a, b, alpha, beta, gamma):
         """Draw each vector sample's polarization from its likelihood.
 
         A polarization psi rotates every detector's response by 2 psi, so
         with u = (cos 2 psi, sin 2 psi), for any waveform
 
-            Re <s|h> = u . w        w = (Re A, Re B)
+            Re <s|h> = u . w        w = (Re a, Re b)
             <h|h> = u^T M u         M = [[alpha, gamma], [gamma, beta]]
 
-        where A, B, alpha, beta and gamma are the sums over detectors at zero
+        where a, b, alpha, beta and gamma are the sums over detectors at zero
         polarization. That is the likelihood of a two dimensional amplitude
         z with mean M^-1 w and covariance M^-1, so 2 psi is drawn as the
         angle of such a z. The density of that angle is known in closed form
         (the projected normal), so the weights are corrected by prior over
-        proposal exactly. A fraction ``floor`` of the draws come from the
-        prior instead, which bounds every weight by ``1 / floor``.
+        proposal exactly. A tenth of the draws come from the prior instead,
+        which bounds every weight by 10.
 
         Returns <s|h> and <h|h> at the polarizations drawn.
         """
@@ -1243,10 +1243,11 @@ class DistMarg:
         lo, hi = prior.bounds["polarization"]
         copies = round((hi - lo) / numpy.pi)
         n, rng = self.vsamples, self._choice_rng
-        A, B, alpha, beta, gamma = (
-            numpy.broadcast_to(x, n) for x in (A, B, alpha, beta, gamma)
+        floor = 0.1
+        a, b, alpha, beta, gamma = (
+            numpy.broadcast_to(x, n) for x in (a, b, alpha, beta, gamma)
         )
-        wx, wy = A.real, B.real
+        wx, wy = a.real, b.real
         det = alpha * beta - gamma * gamma
         mx, my = (beta * wx - gamma * wy) / det, (alpha * wy - gamma * wx) / det
 
@@ -1288,7 +1289,7 @@ class DistMarg:
         self.marginalize_vector_params["polarization"] = psi
         self._current_params["polarization"] = psi
         self.marginalize_vector_weights += logp - logq
-        return c * A + s * B, hh
+        return c * a + s * b, hh
 
     def draw_ifos(
         self,

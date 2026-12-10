@@ -413,10 +413,13 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         dec = params["dec"]
         ref_tc = params["tc"]
         # a polarization drawn below rotates the response at zero
-        # polarization, collected for it in A, B, alpha, beta and gamma
-        conditional = self.marginalize_polarization_conditional
+        # polarization, collected for it in a, b, alpha, beta and gamma;
+        # one given as a number, as reconstruct does, is used as it is
+        conditional = self.marginalize_polarization_conditional and not (
+            numpy.isscalar(params["polarization"])
+        )
         polarization = 0.0 if conditional else params["polarization"]
-        A = B = alpha = beta = gamma = 0.0
+        a = b = alpha = beta = gamma = 0.0
         for det in wfs:
             if det not in self.dets:
                 self.dets[det] = Detector(det)
@@ -437,8 +440,8 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             hh = fp * fp * hphp[det] + fc * fc * hchc[det] + 2.0 * fp * fc * hphc[det]
 
             if conditional:
-                A += cplx_hd
-                B += fc * hpd - fp * hcd
+                a += cplx_hd
+                b += fc * hpd - fp * hcd
                 alpha += hh
                 beta += fc * fc * hphp[det] + fp * fp * hchc[det]
                 beta -= 2.0 * fp * fc * hphc[det]
@@ -449,7 +452,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 hh_total += hh
 
         if conditional:
-            sh_total, hh_total = self.draw_polarization(A, B, alpha, beta, gamma)
+            sh_total, hh_total = self.draw_polarization(a, b, alpha, beta, gamma)
         loglr = self.marginalize_loglr(sh_total, hh_total)
         return (sh_total, hh_total) if self.return_sh_hh else loglr
 

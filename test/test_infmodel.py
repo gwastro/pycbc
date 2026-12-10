@@ -1051,6 +1051,16 @@ class TestConditionalPolarization(unittest.TestCase):
         few_prior = self._loglrs(self._model(False), 5)
         self.assertLess(conditional.std(), few_prior.std())
 
+    def test_given_polarization_is_used(self):
+        """A polarization given as a number, as in reconstruct, is not drawn."""
+        point = {"tc": self.tc, "polarization": self.inj["polarization"]}
+        loglrs = []
+        for conditional in (True, False):
+            model = self._model(conditional)
+            model.update(**point)
+            loglrs.append(model.loglr)
+        self.assertEqual(loglrs[0], loglrs[1])
+
 
 suite = unittest.TestSuite()
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestModels))
