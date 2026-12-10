@@ -185,6 +185,8 @@ class DynestySampler(BaseSampler):
                 dynesty.nestedsamplers._SAMPLING["rwalk"] = sample_rwalk_mod
                 extra_kwds["sample"] = "rwalk"
 
+        # seeded from the global state, which --seed sets
+        rstate = numpy.random.default_rng(numpy.random.randint(0, 2**32, size=4))
         if self.nlive < 0:
             # Interpret a negative input value for the number of live points
             # (which is clearly an invalid input in all senses)
@@ -196,6 +198,7 @@ class DynestySampler(BaseSampler):
                 pool=self.pool,
                 reflective=reflective,
                 periodic=periodic,
+                rstate=rstate,
                 **extra_kwds,
             )
             self.run_with_checkpoint = False
@@ -215,6 +218,7 @@ class DynestySampler(BaseSampler):
                 reflective=reflective,
                 periodic=periodic,
                 pool=self.pool,
+                rstate=rstate,
                 **extra_kwds,
             )
         if not NEW_SAMPLER_API:
