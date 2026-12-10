@@ -139,7 +139,8 @@ class DynestySampler(BaseSampler):
         if self.checkpoint_time_interval:
             self.run_with_checkpoint = True
             if self.maxcall is None:
-                self.maxcall = 5000 * self.pool.size
+                queue_size = self.extra_kwds.get("queue_size") or self.pool.size
+                self.maxcall = 5000 * queue_size
             logger.info(
                 "Checkpointing enabled, will verify every %s calls"
                 " and try to checkpoint every %s seconds",
@@ -345,6 +346,9 @@ class DynestySampler(BaseSampler):
         * ``bootstrap = INT``:
             The number of bootstrap iterations to determine the enlargement
             factor.
+        * ``queue_size = INT``:
+            The number of points proposed at a time, by default the number of
+            processes. Set it to make the run independent of that.
         * ``maxcall = INT``:
             The maximum number of calls before checking if we should checkpoint
         * ``checkpoint_time_interval``:
@@ -413,6 +417,7 @@ class DynestySampler(BaseSampler):
             "walks": int,
             "slices": int,
             "facc": float,
+            "queue_size": int,
         }
 
         # optional arguments that must be set internally

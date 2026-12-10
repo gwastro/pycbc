@@ -43,12 +43,12 @@ dlogz = 1.0
 """
 
 
-def run_pycbc_inference(seed):
+def run_pycbc_inference(seed, config=CONFIG, nprocesses=1):
     """The samples of a run of the analytic test_normal model."""
     with tempfile.TemporaryDirectory() as tmpdir:
         config_file = os.path.join(tmpdir, "config.ini")
         with open(config_file, "w", encoding="utf-8") as fp:
-            fp.write(CONFIG)
+            fp.write(config)
         output = os.path.join(tmpdir, "samples.hdf")
         subprocess.run(
             [
@@ -60,6 +60,8 @@ def run_pycbc_inference(seed):
                 output,
                 "--seed",
                 str(seed),
+                "--nprocesses",
+                str(nprocesses),
             ],
             check=True,
         )
@@ -80,6 +82,13 @@ class TestDynestySeed(unittest.TestCase):
     def test_different_seed_different_samples(self):
         first, second = run_pycbc_inference(10), run_pycbc_inference(11)
         self.assertFalse(np.array_equal(first["x"], second["x"]))
+
+    def test_queue_size_makes_runs_independent_of_processes(self):
+        config = CONFIG + "queue_size = 3\n"
+        self.assert_same_samples(
+            run_pycbc_inference(10, config),
+            run_pycbc_inference(10, config, nprocesses=2),
+        )
 
 
 suite = unittest.TestSuite()
