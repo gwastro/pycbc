@@ -536,7 +536,7 @@ for th in args.stat_threshold:
 
 # don't make any more plots if only making the single rainbow hist
 if args.output_file:
-    exit()
+    sys.exit()
 
 # make plots of alpha, trig count and KS significance
 for th in args.stat_threshold:

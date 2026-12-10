@@ -277,7 +277,7 @@ for ifo in ifos:
         float(coinc_times[ifo] - snr_series_dict[ifo].start_time)
         * snr_series_dict[ifo].sample_rate
     )
-    onsource_idx = int(round(onsource_idx))
+    onsource_idx = round(onsource_idx)
     onsource_slice = slice(
         onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
     )

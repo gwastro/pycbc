@@ -26,6 +26,7 @@ These are the unittests for the pycbc.waveform module
 """
 
 import argparse
+import itertools
 import types
 import unittest
 
@@ -218,7 +219,7 @@ def bin_snrs(corr, bins, index):
     """
     n = len(corr)
     shifted = corr.numpy() * numpy.exp(2j * numpy.pi * numpy.arange(n) * index / n)
-    return numpy.array([shifted[a:b].sum() for a, b in zip(bins[:-1], bins[1:])])
+    return numpy.array([shifted[a:b].sum() for a, b in itertools.pairwise(bins)])
 
 
 def bin_power_fractions(template, psd, bins):
@@ -226,7 +227,7 @@ def bin_power_fractions(template, psd, bins):
     band = slice(bins[0], bins[-1])
     power = numpy.zeros(len(psd))
     power[band] = abs(template.numpy()[band]) ** 2 / psd.numpy()[band]
-    frac = numpy.array([power[a:b].sum() for a, b in zip(bins[:-1], bins[1:])])
+    frac = numpy.array([power[a:b].sum() for a, b in itertools.pairwise(bins)])
     return frac / frac.sum()
 
 

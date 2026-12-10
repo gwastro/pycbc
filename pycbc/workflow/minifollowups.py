@@ -71,7 +71,7 @@ def add_wellfile_opt(node, workflow, option_name, out_dir, extra_tags=None):
 
     valid_seg = workflow.analysis_time
     start = int(valid_seg[0])
-    duration = int(math.ceil(valid_seg[1])) - start
+    duration = math.ceil(valid_seg[1]) - start
     ifo_string = ''.join(exe.ifo_list).upper() if exe.ifo_list else 'ALL'
     bits = [ifo_string, exe.name.upper()] + [tag.upper() for tag in tags]
     filename = f"well_{'_'.join(bits)}_{start}_{duration}.html"

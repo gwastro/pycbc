@@ -232,9 +232,9 @@ class SamplingTransforms:
         # Check if a sampling_params section is provided
         try:
             sampling_params, replace_parameters = read_sampling_params_from_config(cp)
-        except NoSectionError as e:
+        except NoSectionError:
             logger.warning("No sampling_params section read from config file")
-            raise e
+            raise
         # get sampling transformations
         sampling_transforms = transforms.read_transforms_from_config(
             cp, "sampling_transforms"

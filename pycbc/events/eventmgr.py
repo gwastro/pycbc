@@ -258,9 +258,9 @@ class EventManager:
         fp = h5py.File(filename, "r")
         try:
             mgr = load_state(fp)
-        except Exception as e:
+        except Exception:
             fp.close()
-            raise e
+            raise
         fp.close()
         next_template = mgr.tnum_finished + 1
         logger.info("Restoring with checkpoint at template %s", next_template)

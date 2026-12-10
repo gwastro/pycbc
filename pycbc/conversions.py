@@ -1477,8 +1477,8 @@ def get_lm_f0tau(mass, spin, l, m, n=0, which="both"):  # noqa: E741
     mass, spin, l, m, n, input_is_array = ensurearray(mass, spin, l, m, n)  # noqa: E741
     # we'll ravel the arrays so we can evaluate each parameter combination
     # one at a a time
-    getf0 = which == "both" or which == "f0"
-    gettau = which == "both" or which == "tau"
+    getf0 = which in {"both", "f0"}
+    gettau = which in {"both", "tau"}
     out = []
     if getf0:
         f0s = pykerr.qnmfreq(mass, spin, l, m, n)

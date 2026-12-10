@@ -70,9 +70,9 @@ def determine_epoch(epoch, initial_array):
     try:
         # Okay we have gone through the special cases now, just try it and see
         return float64(epoch)
-    except TypeError as e:
+    except TypeError:
         # Give something helpful before failing.
         logger.warning(
             "epoch cannot be determined: type: %s, value: %s", type(epoch), epoch
         )
-        raise e
+        raise

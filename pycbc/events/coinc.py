@@ -309,7 +309,7 @@ def time_multi_coincidence(times, slide_step=0, slop=0.003, pivot="H1", fixed="L
     ctimes = {fixed: fixed_time, pivot: pivot_time}
     ids = {fixed: fix_id, pivot: pivot_id}
 
-    dep_ifos = [ifo for ifo in times if ifo != fixed and ifo != pivot]
+    dep_ifos = [ifo for ifo in times if ifo not in (fixed, pivot)]
     for ifo1 in dep_ifos:
         # FIXME - make this loop into a function?
 

@@ -22,6 +22,7 @@ same sums from their definition. The kernels sum the same terms in a
 different order, so agreement is to about 1e-13 rather than exact.
 """
 
+import itertools
 import os
 import unittest
 
@@ -81,7 +82,7 @@ def make_case(seed):
     # bins as the model lays them down for this band
     index = setup_bins(fine, FLOW, FHIGH)
     edges = fine[index]
-    bins = list(zip(index[:-1], index[1:], strict=True))
+    bins = list(itertools.pairwise(index))
 
     def waveform(points, mass1, distance=100.0):
         return get_fd_waveform_sequence(

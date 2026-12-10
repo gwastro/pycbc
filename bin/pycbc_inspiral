@@ -467,7 +467,7 @@ with ctx:
         except Exception as e:
             if opt.require_valid_checkpoint:
                 logger.info("Failed to load checkpoint file")
-                raise (e)
+                raise
 
             logger.info("Failed to load checkpoint file, starting anew")
             logger.info(e)

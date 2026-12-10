@@ -169,8 +169,7 @@ def setup_datafind_workflow(
 
     using_backup_server = False
     if (  # noqa: SIM102
-        datafind_method == "AT_RUNTIME_MULTIPLE_FRAMES"
-        or datafind_method == "AT_RUNTIME_SINGLE_FRAMES"
+        datafind_method in {"AT_RUNTIME_MULTIPLE_FRAMES", "AT_RUNTIME_SINGLE_FRAMES"}
     ):
         if cp.has_option_tags(
             "workflow-datafind", "datafind-backup-datafind-server", tags

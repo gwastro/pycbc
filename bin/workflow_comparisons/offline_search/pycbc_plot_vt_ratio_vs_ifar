@@ -82,7 +82,7 @@ keys = f1["data"].keys()
 assert keys == f2["data"].keys(), "keys do not match for the two files"
 
 nkeys = len(keys)
-nrows = int(ceil(nkeys / 2.0))
+nrows = ceil(nkeys / 2.0)
 fig, axs = plt.subplots(nrows, 2, sharex=True, sharey=True)
 
 stitle = fig.suptitle(args.plot_title)

@@ -347,7 +347,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
 
             # Use a higher sample rate if requested
             if self.sample_rate is not None:
-                tlen = int(round(self.sample_rate * self.whitened_data[det].duration))
+                tlen = round(self.sample_rate * self.whitened_data[det].duration)
                 flen = tlen // 2 + 1
             else:
                 flen = len(self._whitened_data[det])

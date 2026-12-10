@@ -161,7 +161,7 @@ def estimate_vt(injections, mchirp_sampler, model_pdf, **kwargs):
     gps_min, gps_max = 1e15, 0
     keys = injections.keys()
     for key in keys:
-        if key == "z_range" or key == "inj_astro_vol":
+        if key in {"z_range", "inj_astro_vol"}:
             continue
 
         data = injections[key]
@@ -184,7 +184,7 @@ def estimate_vt(injections, mchirp_sampler, model_pdf, **kwargs):
 
         # Sum probability of injections from j-th set for all the strategies
         for key2 in keys:
-            if key2 == "z_range" or key2 == "inj_astro_vol":
+            if key2 in {"z_range", "inj_astro_vol"}:
                 continue
 
             dt_j = injections[key2]

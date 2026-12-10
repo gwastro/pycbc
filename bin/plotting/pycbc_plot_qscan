@@ -40,9 +40,10 @@ import pycbc.strain
 def t_window(s):
     try:
         start, end = map(float, s.split(","))
-        return [start, end]
     except ValueError as err:
         raise argparse.ArgumentTypeError("Input must be start,end start,end") from err
+    else:
+        return [start, end]
 
 
 parser = argparse.ArgumentParser(description=__doc__)

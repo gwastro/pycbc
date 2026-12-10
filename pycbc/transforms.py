@@ -1483,14 +1483,14 @@ class LambdaFromTOVFile(BaseTransform):
             else:
                 try:
                     d = maps["distance"]
-                except KeyError as e:
+                except KeyError:
                     logger.warning(
                         "Either provide distance samples in the "
                         "list of samples to be transformed, or "
                         "provide a fixed distance value as input "
                         "when initializing LambdaFromTOVFile."
                     )
-                    raise e
+                    raise
             shift = 1.0 / (1.0 + cosmology.redshift(abs(d)))
         else:
             shift = 1.0

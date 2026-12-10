@@ -62,7 +62,7 @@ class Constraint:
         if isinstance(params, dict):
             params = record.FieldArray.from_kwargs(**params)
         elif not isinstance(params, record.FieldArray):
-            raise ValueError("params must be dict or FieldArray instance")
+            raise TypeError("params must be dict or FieldArray instance")
 
         try:
             out = self._constraint(params)

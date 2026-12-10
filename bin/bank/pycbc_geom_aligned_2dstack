@@ -395,10 +395,7 @@ for entry in temp_bank:
         depths_info.append([xi1_des, xi2_des, vec3_depth, vec4_depth, vec5_depth])
     # Figure out how many templates we need to stack in 3rd direction
     vec3_depth_val = opts.stack_distance
-    if opts.threed_lattice:
-        num_v3_temps = 1
-    else:
-        num_v3_temps = int(round(vec3_depth // vec3_depth_val)) + 1
+    num_v3_temps = 1 if opts.threed_lattice else round(vec3_depth // vec3_depth_val) + 1
     for ite in range(num_v3_temps):
         if not opts.threed_lattice:
             xi3_des = vec3_min + (vec3_depth) * (2 * ite + 1) / (2.0 * (num_v3_temps))
@@ -443,7 +440,7 @@ for entry in temp_bank:
             )
             curr_vec4_depth = curr_vec4_max - curr_vec4_min
             # Then loop over necessary templates in 4th direction
-            num_v4_temps = int(round(curr_vec4_depth // vec3_depth_val)) + 1
+            num_v4_temps = round(curr_vec4_depth // vec3_depth_val) + 1
             for ite4 in range(num_v4_temps):
                 xi4_des = curr_vec4_min + (curr_vec4_depth) * (2 * ite4 + 1) / (
                     2.0 * (num_v4_temps)

@@ -153,7 +153,7 @@ def resolve_url(
     u = urllib.parse.urlparse(url)
 
     # determine whether the file exists locally
-    islocal = u.scheme == "" or u.scheme == "file"
+    islocal = u.scheme in {"", "file"}
 
     if not islocal or copy_to_cwd:
         # create the name of the destination file

@@ -1606,7 +1606,7 @@ def match(
         max_id = max_id + id_shift
 
     if return_phase:
-        rounded_max_id = int(round(max_id))
+        rounded_max_id = round(max_id)
         phi = numpy.angle(snr[rounded_max_id])
         return maxsnr * snr_norm / sqrt(v2_norm), max_id, phi
     return maxsnr * snr_norm / sqrt(v2_norm), max_id
@@ -2329,7 +2329,7 @@ def compute_followup_snr_series(
 
     # Onsource slice for Bayestar followup
     onsource_idx = float(trig_time - snr.start_time) * snr.sample_rate
-    onsource_idx = int(round(onsource_idx))
+    onsource_idx = round(onsource_idx)
     onsource_slice = slice(
         onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
     )

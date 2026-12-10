@@ -197,8 +197,8 @@ class TimeSeries(Array):
             start_idx = int(start_idx)
             end_idx = int(end_idx)
         elif mode == "nearest":
-            start_idx = int(round(start_idx))
-            end_idx = int(round(end_idx))
+            start_idx = round(start_idx)
+            end_idx = round(end_idx)
         else:
             raise ValueError(f"Invalid mode: {mode}")
 
@@ -576,7 +576,7 @@ class TimeSeries(Array):
         """
         from pycbc.psd import welch
 
-        seg_len = int(round(segment_duration * self.sample_rate))
+        seg_len = round(segment_duration * self.sample_rate)
         seg_stride = int(seg_len / 2)
         return welch(self, seg_len=seg_len, seg_stride=seg_stride, **kwds)
 
@@ -830,7 +830,7 @@ class TimeSeries(Array):
         from pycbc.psd import interpolate, inverse_spectrum_truncation
 
         p = self.psd(segment_duration)
-        samples = int(round(p.sample_rate * segment_duration))
+        samples = round(p.sample_rate * segment_duration)
         p = interpolate(p, delta_f)
         return inverse_spectrum_truncation(
             p, samples, low_frequency_cutoff=flow, trunc_method="hann"
@@ -883,7 +883,7 @@ class TimeSeries(Array):
         # Estimate the noise spectrum
         psd = self.psd(segment_duration, **kwds)
         psd = interpolate(psd, self.delta_f)
-        max_filter_len = int(round(max_filter_duration * self.sample_rate))
+        max_filter_len = round(max_filter_duration * self.sample_rate)
 
         # Interpolate and smooth to the desired corruption length
         psd = inverse_spectrum_truncation(
@@ -1250,7 +1250,7 @@ class TimeSeries(Array):
         # get indices of other with respect to self
         # this is already an integer to floating point precission
         left = float(other.start_time - ts.start_time) * ts.sample_rate
-        left = int(round(left))
+        left = round(left)
         right = left + len(other)
 
         oleft = 0

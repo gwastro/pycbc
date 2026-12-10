@@ -160,15 +160,15 @@ class Arbitrary(bounded.BoundedDist):
         arr = numpy.zeros(size, dtype=dtype)
         draws = self._kde.resample(size)
         draws = {param: draws[ii, :] for ii, param in enumerate(self.params)}
-        for param, _ in dtype:
+        for pname, _ in dtype:
             try:
                 # transform back to param space
-                tparam = self._tparams[param]
-                tdraws = {tparam: draws[param]}
-                draws[param] = self._transforms[tparam].inverse_transform(tdraws)[param]
+                tparam = self._tparams[pname]
+                tdraws = {tparam: draws[pname]}
+                draws[pname] = self._transforms[tparam].inverse_transform(tdraws)[pname]
             except KeyError:
                 pass
-            arr[param] = draws[param]
+            arr[pname] = draws[pname]
         return arr
 
     @staticmethod
