@@ -29,7 +29,7 @@ gravitational-wave detectors from public sources and/or dqsegdb.
 import json
 import logging
 
-import numpy
+import numpy as np
 from igwn_segments import segment, segmentlist
 
 from pycbc.frame.gwosc import get_run
@@ -77,12 +77,12 @@ def parse_veto_definer(veto_def_filename, ifos):
 
     ifo = veto_table.getColumnByName("ifo")
     name = veto_table.getColumnByName("name")
-    version = numpy.array(veto_table.getColumnByName("version"))
-    category = numpy.array(veto_table.getColumnByName("category"))
-    start = numpy.array(veto_table.getColumnByName("start_time"))
-    end = numpy.array(veto_table.getColumnByName("end_time"))
-    start_pad = numpy.array(veto_table.getColumnByName("start_pad"))
-    end_pad = numpy.array(veto_table.getColumnByName("end_pad"))
+    version = np.array(veto_table.getColumnByName("version"))
+    category = np.array(veto_table.getColumnByName("category"))
+    start = np.array(veto_table.getColumnByName("start_time"))
+    end = np.array(veto_table.getColumnByName("end_time"))
+    start_pad = np.array(veto_table.getColumnByName("start_pad"))
+    end_pad = np.array(veto_table.getColumnByName("end_pad"))
 
     for i in range(len(veto_table)):
         if ifo[i] not in data:

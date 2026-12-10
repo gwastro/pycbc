@@ -19,7 +19,7 @@ import logging
 from argparse import ArgumentParser
 from time import sleep
 
-import numpy
+import numpy as np
 
 try:
     from mpi4py import MPI
@@ -370,7 +370,7 @@ def check_for_nans(strain_dict):
 
     """
     for det, ts in strain_dict.items():
-        if numpy.isnan(ts.numpy()).any():
+        if np.isnan(ts.numpy()).any():
             raise ValueError(f"NaN found in strain from {det}")
 
 
@@ -414,7 +414,7 @@ def data_opts_from_config(cp, section, filter_flow):
         gps_start[det] += opts.trigger_time
         gps_end[det] += opts.trigger_time
         if opts.psd_inverse_length[det] is not None:
-            pad = int(numpy.ceil(opts.psd_inverse_length[det] / 2))
+            pad = int(np.ceil(opts.psd_inverse_length[det] / 2))
             logger.info(
                 "Padding %s analysis start and end times by %d "
                 "(= psd-inverse-length/2) seconds to "

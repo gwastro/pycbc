@@ -23,7 +23,7 @@
 #
 # GPU kernel notation (N is the correlation length passed to the kernels,
 # BS a block size).
-import numpy
+import numpy as np
 import pycuda.driver
 import pycuda.gpuarray
 from mako.template import Template
@@ -221,33 +221,35 @@ __global__ void power_chisq_at_points_${NP}_pow2(
 _pchisq_cache = {}
 
 
-def get_pchisq_fn(np, fuse_correlate=False):
-    if np not in _pchisq_cache:
+def get_pchisq_fn(npoints, fuse_correlate=False):
+    if npoints not in _pchisq_cache:
         nt = 256
-        mod = SourceModule(chisqkernel.render(NT=nt, NP=np, fuse=fuse_correlate))
-        fn = mod.get_function(f"power_chisq_at_points_{np}")
+        mod = SourceModule(chisqkernel.render(NT=nt, NP=npoints, fuse=fuse_correlate))
+        fn = mod.get_function(f"power_chisq_at_points_{npoints}")
         if fuse_correlate:
-            fn.prepare("PPPI" + "f" * np + "PPPI")
+            fn.prepare("PPPI" + "f" * npoints + "PPPI")
         else:
-            fn.prepare("PPI" + "f" * np + "PPPI")
-        _pchisq_cache[np] = (fn, nt)
-    return _pchisq_cache[np]
+            fn.prepare("PPI" + "f" * npoints + "PPPI")
+        _pchisq_cache[npoints] = (fn, nt)
+    return _pchisq_cache[npoints]
 
 
 _pchisq_cache_pow2 = {}
 
 
-def get_pchisq_fn_pow2(np, fuse_correlate=False):
-    if np not in _pchisq_cache_pow2:
+def get_pchisq_fn_pow2(npoints, fuse_correlate=False):
+    if npoints not in _pchisq_cache_pow2:
         nt = 256
-        mod = SourceModule(chisqkernel_pow2.render(NT=nt, NP=np, fuse=fuse_correlate))
-        fn = mod.get_function(f"power_chisq_at_points_{np}_pow2")
+        mod = SourceModule(
+            chisqkernel_pow2.render(NT=nt, NP=npoints, fuse=fuse_correlate)
+        )
+        fn = mod.get_function(f"power_chisq_at_points_{npoints}_pow2")
         if fuse_correlate:
-            fn.prepare("PPPI" + "I" * np + "PPPI")
+            fn.prepare("PPPI" + "I" * npoints + "PPPI")
         else:
-            fn.prepare("PPI" + "I" * np + "PPPI")
-        _pchisq_cache_pow2[np] = (fn, nt)
-    return _pchisq_cache_pow2[np]
+            fn.prepare("PPI" + "I" * npoints + "PPPI")
+        _pchisq_cache_pow2[npoints] = (fn, nt)
+    return _pchisq_cache_pow2[npoints]
 
 
 def get_cached_bin_layout(bins):
@@ -260,13 +262,13 @@ def get_cached_bin_layout(bins):
             kmin.append(s)
             kmax.append(e)
         else:
-            k = list(numpy.arange(s, e, BS / 2))
+            k = list(np.arange(s, e, BS / 2))
             kmin += k
             kmax += [*k[1:], e]
             bv += [i] * len(k)
-    bv = pycuda.gpuarray.to_gpu_async(numpy.array(bv, dtype=numpy.uint32))
-    kmin = pycuda.gpuarray.to_gpu_async(numpy.array(kmin, dtype=numpy.uint32))
-    kmax = pycuda.gpuarray.to_gpu_async(numpy.array(kmax, dtype=numpy.uint32))
+    bv = pycuda.gpuarray.to_gpu_async(np.array(bv, dtype=np.uint32))
+    kmin = pycuda.gpuarray.to_gpu_async(np.array(kmin, dtype=np.uint32))
+    kmax = pycuda.gpuarray.to_gpu_async(np.array(kmax, dtype=np.uint32))
     return kmin, kmax, bv
 
 
@@ -274,7 +276,7 @@ def shift_sum_points(num, N, arg_tuple):
     fuse = False
 
     fn, nt = get_pchisq_fn(num, fuse_correlate=fuse)
-    corr, outp, phase, np, nb, N, kmin, kmax, bv, nbins = arg_tuple
+    corr, outp, phase, npoints, nb, N, kmin, kmax, bv, nbins = arg_tuple
     args = [(nb, 1), (nt, 1, 1)]
     if fuse:
         args += [corr.htilde.data.gpudata, corr.stilde.data.gpudata]
@@ -292,8 +294,8 @@ def shift_sum_points(num, N, arg_tuple):
     fn.prepared_call(*args)
     outp = outp[num * nbins :]
     phase = phase[num:]
-    np -= num
-    return outp, phase, np
+    npoints -= num
+    return outp, phase, npoints
 
 
 def shift_sum_points_pow2(num, arg_tuple):
@@ -301,7 +303,7 @@ def shift_sum_points_pow2(num, arg_tuple):
 
     fn, nt = get_pchisq_fn_pow2(num, fuse_correlate=fuse)
 
-    corr, outp, points, np, nb, N, kmin, kmax, bv, nbins = arg_tuple
+    corr, outp, points, npoints, nb, N, kmin, kmax, bv, nbins = arg_tuple
     args = [(nb, 1), (nt, 1, 1)]
     if fuse:
         args += [corr.htilde.data.gpudata, corr.stilde.data.gpudata]
@@ -319,8 +321,8 @@ def shift_sum_points_pow2(num, arg_tuple):
     fn.prepared_call(*args)
     outp = outp[num * nbins :]
     points = points[num:]
-    np -= num
-    return outp, points, np
+    npoints -= num
+    return outp, points, npoints
 
 
 _pow2_cache = {}
@@ -335,39 +337,39 @@ def get_cached_pow2(N):
 def shift_sum(corr, points, bins, weights=None):
     kmin, kmax, bv = get_cached_bin_layout(bins)
     nb = len(kmin)
-    N = numpy.uint32(len(corr))
+    N = np.uint32(len(corr))
     is_pow2 = get_cached_pow2(N)
-    nbins = numpy.uint32(len(bins) - 1)
-    outc = pycuda.gpuarray.zeros((len(points), nbins), dtype=numpy.complex64)
+    nbins = np.uint32(len(bins) - 1)
+    outc = pycuda.gpuarray.zeros((len(points), nbins), dtype=np.complex64)
     outp = outc.reshape(nbins * len(points))
-    np = len(points)
+    npoints = len(points)
 
     if is_pow2:
         lpoints = points.tolist()
-        while np > 0:
-            cargs = (corr, outp, lpoints, np, nb, N, kmin, kmax, bv, nbins)
+        while npoints > 0:
+            cargs = (corr, outp, lpoints, npoints, nb, N, kmin, kmax, bv, nbins)
 
-            if np >= 4:
-                outp, lpoints, np = shift_sum_points_pow2(4, cargs)
-            elif np >= 3:
-                outp, lpoints, np = shift_sum_points_pow2(3, cargs)
-            elif np >= 2:
-                outp, lpoints, np = shift_sum_points_pow2(2, cargs)
-            elif np == 1:
-                outp, lpoints, np = shift_sum_points_pow2(1, cargs)
+            if npoints >= 4:
+                outp, lpoints, npoints = shift_sum_points_pow2(4, cargs)
+            elif npoints >= 3:
+                outp, lpoints, npoints = shift_sum_points_pow2(3, cargs)
+            elif npoints >= 2:
+                outp, lpoints, npoints = shift_sum_points_pow2(2, cargs)
+            elif npoints == 1:
+                outp, lpoints, npoints = shift_sum_points_pow2(1, cargs)
     else:
-        phase = [numpy.float32(p * 2.0 * numpy.pi / N) for p in points]
-        while np > 0:
-            cargs = (corr, outp, phase, np, nb, N, kmin, kmax, bv, nbins)
+        phase = [np.float32(p * 2.0 * np.pi / N) for p in points]
+        while npoints > 0:
+            cargs = (corr, outp, phase, npoints, nb, N, kmin, kmax, bv, nbins)
 
-            if np >= 4:
-                outp, phase, np = shift_sum_points(4, cargs)  # pylint:disable=no-value-for-parameter
-            elif np >= 3:
-                outp, phase, np = shift_sum_points(3, cargs)  # pylint:disable=no-value-for-parameter
-            elif np >= 2:
-                outp, phase, np = shift_sum_points(2, cargs)  # pylint:disable=no-value-for-parameter
-            elif np == 1:
-                outp, phase, np = shift_sum_points(1, cargs)  # pylint:disable=no-value-for-parameter
+            if npoints >= 4:
+                outp, phase, npoints = shift_sum_points(4, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints >= 3:
+                outp, phase, npoints = shift_sum_points(3, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints >= 2:
+                outp, phase, npoints = shift_sum_points(2, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints == 1:
+                outp, phase, npoints = shift_sum_points(1, cargs)  # pylint:disable=no-value-for-parameter
 
     o = outc.get()
     power = (o.conj() * o).real

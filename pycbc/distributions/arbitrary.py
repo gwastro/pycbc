@@ -19,7 +19,7 @@ a file.
 
 import logging
 
-import numpy
+import numpy as np
 import scipy.stats
 
 import pycbc.transforms
@@ -68,7 +68,7 @@ class Arbitrary(bounded.BoundedDist):
         self._transforms = {}
         self._tparams = {}
         for param, bnds in self.bounds.items():
-            if numpy.isfinite(bnds[1] - bnds[0]):
+            if np.isfinite(bnds[1] - bnds[0]):
                 tparam = "logit" + param
                 samples = kwargs[param]
                 t = pycbc.transforms.Logit(param, tparam, domain=bnds)
@@ -80,7 +80,7 @@ class Arbitrary(bounded.BoundedDist):
                     samples = samples[outside]
                 # transform the sample points
                 kwargs[param] = t.transform({param: samples})[tparam]
-            elif not (~numpy.isfinite(bnds[0]) and ~numpy.isfinite(bnds[1])):
+            elif not (~np.isfinite(bnds[0]) and ~np.isfinite(bnds[1])):
                 raise ValueError("if specifying bounds, both bounds must be finite")
         # build the kde
         self._kde = self.get_kde_from_arrays(*[kwargs[p] for p in self.params])
@@ -126,7 +126,7 @@ class Arbitrary(bounded.BoundedDist):
         arguments must contain all of parameters in self's params.
         Unrecognized arguments are ignored.
         """
-        return numpy.log(self._pdf(**kwargs))
+        return np.log(self._pdf(**kwargs))
 
     def set_bandwidth(self, set_bw="scott"):
         self._kde.set_bandwidth(set_bw)
@@ -157,7 +157,7 @@ class Arbitrary(bounded.BoundedDist):
         else:
             dtype = [(p, float) for p in self.params]
         size = int(size)
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         draws = self._kde.resample(size)
         draws = {param: draws[ii, :] for ii, param in enumerate(self.params)}
         for pname, _ in dtype:
@@ -181,7 +181,7 @@ class Arbitrary(bounded.BoundedDist):
             The resulting KDE will have dimension given by the number of
             parameters.
         """
-        return scipy.stats.gaussian_kde(numpy.vstack(arrays))
+        return scipy.stats.gaussian_kde(np.vstack(arrays))
 
     @classmethod
     def from_config(cls, cp, section, variable_args):

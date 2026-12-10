@@ -15,7 +15,7 @@
 # 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 """Functions for computing the Geweke convergence statistic."""
 
-import numpy
+import numpy as np
 
 
 def geweke(x, seg_length, seg_stride, end_idx, ref_start, ref_end=None, seg_start=0):
@@ -58,7 +58,7 @@ def geweke(x, seg_length, seg_stride, end_idx, ref_start, ref_end=None, seg_star
     ends = []
 
     # get the beginning of all segments
-    starts = numpy.arange(seg_start, end_idx, seg_stride)
+    starts = np.arange(seg_start, end_idx, seg_stride)
 
     # get second segment of data at the end to compare
     x_end = x[ref_start:ref_end]
@@ -73,10 +73,10 @@ def geweke(x, seg_length, seg_stride, end_idx, ref_start, ref_end=None, seg_star
 
         # compute statistic
         stats.append(
-            (x_start.mean() - x_end.mean()) / numpy.sqrt(x_start.var() + x_end.var())
+            (x_start.mean() - x_end.mean()) / np.sqrt(x_start.var() + x_end.var())
         )
 
         # store end of first segment
         ends.append(x_start_end)
 
-    return numpy.array(starts), numpy.array(ends), numpy.array(stats)
+    return np.array(starts), np.array(ends), np.array(stats)

@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.filter
 import pycbc.noise
@@ -14,17 +14,17 @@ psd = pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, flow)
 delta_t = 1.0 / 4096
 tsamples = int(1 / delta_t)
 ts = pycbc.noise.noise_from_psd(tsamples, delta_t, psd, seed=127)
-pp.plot(ts.sample_times, ts, label="Original")
+plt.plot(ts.sample_times, ts, label="Original")
 
 # Suppress the low frequencies below 30 Hz
 ts = pycbc.filter.highpass(ts, 30.0)
-pp.plot(ts.sample_times, ts, label="Highpassed")
+plt.plot(ts.sample_times, ts, label="Highpassed")
 
 # Suppress the high frequencies
 ts = pycbc.filter.lowpass_fir(ts, 1000.0, 8)
-pp.plot(ts.sample_times, ts, label="Highpassed + Lowpassed")
+plt.plot(ts.sample_times, ts, label="Highpassed + Lowpassed")
 
-pp.legend()
-pp.ylabel("Strain")
-pp.xlabel("Time (s)")
-pp.show()
+plt.legend()
+plt.ylabel("Strain")
+plt.xlabel("Time (s)")
+plt.show()

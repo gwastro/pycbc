@@ -20,7 +20,7 @@ import copy
 import sys
 
 import matplotlib as mpl
-import numpy
+import numpy as np
 
 mpl.use("Agg")
 from matplotlib import pyplot as plt
@@ -177,16 +177,16 @@ if opts.open_box:
         idx_start = len(supp_fore_ifar) - h_inc_back_num
 
         h_rm_ifar = hrm_sorted[idx_start:]
-        h_rm_cumnum = numpy.arange(len(h_rm_ifar), 0, -1)
+        h_rm_cumnum = np.arange(len(h_rm_ifar), 0, -1)
 
     else:
         fore_ifar = fp["foreground/ifar"][:]
 
     fore_ifar.sort()
-    fore_cumnum = numpy.arange(len(fore_ifar), 0, -1)
+    fore_cumnum = np.arange(len(fore_ifar), 0, -1)
 
 # get expected foreground IFAR values and cumulative number for each IFAR value
-expected_ifar = numpy.logspace(-8, 2, num=100, endpoint=True, base=10.0)
+expected_ifar = np.logspace(-8, 2, num=100, endpoint=True, base=10.0)
 expected_cumnum = conv.sec_to_year(fp.attrs["foreground_time"] / expected_ifar)
 
 # get background timeslide IDs and IFAR values
@@ -237,14 +237,12 @@ max_tsid = -min_tsid
 if interval == 0:
     # If this is a single-detector statmap file, there isn't a timeslide
     # background
-    tsids = numpy.array([0])
+    tsids = np.array([0])
 else:
-    min_tsid = numpy.rint(min_tsid) // opts.decimation_factor
-    max_tsid = numpy.rint(max_tsid) // opts.decimation_factor
+    min_tsid = np.rint(min_tsid) // opts.decimation_factor
+    max_tsid = np.rint(max_tsid) // opts.decimation_factor
 
-    tsids = (
-        numpy.arange(min_tsid, max_tsid, 1).astype(numpy.int64) * opts.decimation_factor
-    )
+    tsids = np.arange(min_tsid, max_tsid, 1).astype(np.int64) * opts.decimation_factor
 
 allbkg_dur = 0
 allbkg_ifars = []
@@ -256,7 +254,7 @@ for tsid in tsids:
         continue
 
     # find all triggers in this time slide
-    ts_indx = numpy.where(back_tsid == tsid)
+    ts_indx = np.where(back_tsid == tsid)
 
     # calculate the amount of coincident time in this time slide
     offset = tsid * fp.attrs["timeslide_interval"]
@@ -281,7 +279,7 @@ for tsid in tsids:
     ts_ifar.sort()
 
     # get the cumulative number of triggers in this time slide
-    ts_cumnum = numpy.arange(len(ts_ifar), 0, -1)
+    ts_cumnum = np.arange(len(ts_ifar), 0, -1)
 
     # plot the time slide triggers
     if len(ts_ifar) > 1:
@@ -291,10 +289,10 @@ for tsid in tsids:
     else:
         empty_slide_count += 1
 
-allbkg_ifars = numpy.array(allbkg_ifars)
+allbkg_ifars = np.array(allbkg_ifars)
 allbkg_ifars = allbkg_ifars * (fp.attrs["foreground_time"] / allbkg_dur)
 allbkg_ifars.sort()
-allbkg_cumnum = numpy.arange(len(allbkg_ifars), 0, -1)
+allbkg_cumnum = np.arange(len(allbkg_ifars), 0, -1)
 plt.loglog(
     allbkg_ifars,
     allbkg_cumnum,
@@ -314,9 +312,9 @@ plt.loglog(
 )
 
 # plot the counting error
-error_plus = expected_cumnum + numpy.sqrt(expected_cumnum)
-error_minus = expected_cumnum - numpy.sqrt(expected_cumnum)
-error_minus = numpy.where(error_minus <= 0, 1e-5, error_minus)
+error_plus = expected_cumnum + np.sqrt(expected_cumnum)
+error_minus = expected_cumnum - np.sqrt(expected_cumnum)
+error_minus = np.where(error_minus <= 0, 1e-5, error_minus)
 plt.fill_between(
     expected_ifar,
     error_minus,
@@ -327,9 +325,9 @@ plt.fill_between(
 )
 
 # plot the counting error
-error_plus = expected_cumnum + 2 * numpy.sqrt(expected_cumnum)
-error_minus = expected_cumnum - 2 * numpy.sqrt(expected_cumnum)
-error_minus = numpy.where(error_minus <= 0, 1e-5, error_minus)
+error_plus = expected_cumnum + 2 * np.sqrt(expected_cumnum)
+error_minus = expected_cumnum - 2 * np.sqrt(expected_cumnum)
+error_minus = np.where(error_minus <= 0, 1e-5, error_minus)
 plt.fill_between(
     expected_ifar,
     error_minus,

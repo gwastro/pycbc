@@ -24,7 +24,7 @@
 import functools
 
 import lal
-import numpy
+import numpy as np
 import scipy.signal
 
 from pycbc.fft import fft, ifft
@@ -38,8 +38,8 @@ from pycbc.types import (
 )
 
 _resample_func = {
-    numpy.dtype("float32"): lal.ResampleREAL4TimeSeries,
-    numpy.dtype("float64"): lal.ResampleREAL8TimeSeries,
+    np.dtype("float32"): lal.ResampleREAL4TimeSeries,
+    np.dtype("float64"): lal.ResampleREAL8TimeSeries,
 }
 
 
@@ -264,12 +264,12 @@ def resample_to_delta_t(timeseries, delta_t, method="butterworth"):
 
 
 _highpass_func = {
-    numpy.dtype("float32"): lal.HighPassREAL4TimeSeries,
-    numpy.dtype("float64"): lal.HighPassREAL8TimeSeries,
+    np.dtype("float32"): lal.HighPassREAL4TimeSeries,
+    np.dtype("float64"): lal.HighPassREAL8TimeSeries,
 }
 _lowpass_func = {
-    numpy.dtype("float32"): lal.LowPassREAL4TimeSeries,
-    numpy.dtype("float64"): lal.LowPassREAL8TimeSeries,
+    np.dtype("float32"): lal.LowPassREAL4TimeSeries,
+    np.dtype("float64"): lal.LowPassREAL8TimeSeries,
 }
 
 

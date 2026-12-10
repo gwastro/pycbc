@@ -16,7 +16,7 @@
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.tmpltbank.lambda_mapping import generate_mapping
 
@@ -129,7 +129,7 @@ def determine_eigen_directions(
         unmax_metric[item] = unmax_metric_curr
 
         # And the eigenvalues
-        evals[item], evecs[item] = numpy.linalg.eig(gs)
+        evals[item], evecs[item] = np.linalg.eig(gs)
 
         # Numerical error can lead to small negative eigenvalues.
         for i in range(len(evals[item])):
@@ -228,7 +228,7 @@ def get_moments(metric_params, vary_fmax=False, vary_density=None):
     # placement we just do this anyway.
 
     psd_amp = metric_params.psd.data
-    psd_f = numpy.arange(len(psd_amp), dtype=float) * metric_params.delta_f
+    psd_f = np.arange(len(psd_amp), dtype=float) * metric_params.delta_f
     new_f, new_amp = interpolate_psd(psd_f, psd_amp, metric_params.delta_f)
 
     # Need I7 first as this is the normalization factor
@@ -270,7 +270,7 @@ def get_moments(metric_params, vary_fmax=False, vary_density=None):
     for i in range(-1, 18):
 
         def funct(x, f0, i=i):
-            return (numpy.log((x * f0) ** (1.0 / 3.0))) * x ** ((-i + 7) / 3.0)
+            return (np.log((x * f0) ** (1.0 / 3.0))) * x ** ((-i + 7) / 3.0)
 
         moments[f"log{i}"] = calculate_moment(
             new_f,
@@ -288,7 +288,7 @@ def get_moments(metric_params, vary_fmax=False, vary_density=None):
     for i in range(-1, 18):
 
         def funct(x, f0, i=i):
-            return (numpy.log((x * f0) ** (1.0 / 3.0))) ** 2 * x ** ((-i + 7) / 3.0)
+            return (np.log((x * f0) ** (1.0 / 3.0))) ** 2 * x ** ((-i + 7) / 3.0)
 
         moments[f"loglog{i}"] = calculate_moment(
             new_f,
@@ -306,7 +306,7 @@ def get_moments(metric_params, vary_fmax=False, vary_density=None):
     for i in range(-1, 18):
 
         def funct(x, f0, i=i):
-            return (numpy.log((x * f0) ** (1.0 / 3.0))) ** 3 * x ** ((-i + 7) / 3.0)
+            return (np.log((x * f0) ** (1.0 / 3.0))) ** 3 * x ** ((-i + 7) / 3.0)
 
         moments[f"logloglog{i}"] = calculate_moment(
             new_f,
@@ -324,7 +324,7 @@ def get_moments(metric_params, vary_fmax=False, vary_density=None):
     for i in range(-1, 18):
 
         def funct(x, f0, i=i):
-            return (numpy.log((x * f0) ** (1.0 / 3.0))) ** 4 * x ** ((-i + 7) / 3.0)
+            return (np.log((x * f0) ** (1.0 / 3.0))) ** 4 * x ** ((-i + 7) / 3.0)
 
         moments[f"loglogloglog{i}"] = calculate_moment(
             new_f,
@@ -385,7 +385,7 @@ def interpolate_psd(psd_f, psd_amp, delta_f):
             f_diff = fcurr - f_low
             new_psd_amp.append(amp_low + f_diff * gradient)
             fcurr = fcurr + delta_f
-    return numpy.asarray(new_psd_f), numpy.asarray(new_psd_amp)
+    return np.asarray(new_psd_f), np.asarray(new_psd_amp)
 
 
 def calculate_moment(
@@ -446,7 +446,7 @@ def calculate_moment(
     psd_x = psd_f / f0
     deltax = psd_x[1] - psd_x[0]
 
-    mask = numpy.logical_and(psd_f > fmin, psd_f < fmax)
+    mask = np.logical_and(psd_f > fmin, psd_f < fmax)
     psdf_red = psd_f[mask]
     comps_red = (
         psd_x[mask] ** (-7.0 / 3.0) * funct(psd_x[mask], f0) * deltax / psd_amp[mask]
@@ -456,7 +456,7 @@ def calculate_moment(
     if norm:
         moment[fmax] = moment[fmax] / norm[fmax]
     if vary_fmax:
-        for t_fmax in numpy.arange(fmin + vary_density, fmax, vary_density):
+        for t_fmax in np.arange(fmin + vary_density, fmax, vary_density):
             moment[t_fmax] = comps_red[psdf_red < t_fmax].sum()
             if norm:
                 moment[t_fmax] = moment[t_fmax] / norm[t_fmax]
@@ -498,8 +498,8 @@ def calculate_metric(Js, log_js, loglog_js, logloglog_js, loglogloglog_js, mappi
     # How many dimensions in the parameter space?
     max_len = len(mapping.keys())
 
-    metric = numpy.zeros(shape=(max_len, max_len), dtype=float)
-    unmax_metric = numpy.zeros(shape=(max_len + 1, max_len + 1), dtype=float)
+    metric = np.zeros(shape=(max_len, max_len), dtype=float)
+    unmax_metric = np.zeros(shape=(max_len + 1, max_len + 1), dtype=float)
 
     for i in range(16):
         for j in range(16):

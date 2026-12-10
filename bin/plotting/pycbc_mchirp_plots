@@ -11,11 +11,11 @@ plane as a function of central mchirp value.
 
 import argparse
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("Agg")
-from matplotlib import pyplot
+from matplotlib import pyplot as plt
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc.mchirp_area import calc_areas
@@ -53,13 +53,13 @@ mass_bdary = {"ns_max": ns_max, "gap_max": gap_max}
 z = {"central": central_z, "delta": delta_z}
 n = 1000
 
-x_mc = numpy.zeros(n, float)
-y_abbh = numpy.zeros(n, float)
-y_abhg = numpy.zeros(n, float)
-y_agg = numpy.zeros(n, float)
-y_ansbh = numpy.zeros(n, float)
-y_agns = numpy.zeros(n, float)
-y_abns = numpy.zeros(n, float)
+x_mc = np.zeros(n, float)
+y_abbh = np.zeros(n, float)
+y_abhg = np.zeros(n, float)
+y_agg = np.zeros(n, float)
+y_ansbh = np.zeros(n, float)
+y_agns = np.zeros(n, float)
+y_abns = np.zeros(n, float)
 
 for i in range(n):
     central_mc = 0.8 + i * (10.0 - 0.8) / (n - 1)
@@ -74,17 +74,17 @@ for i in range(n):
     y_agns[i] = areas["gns"]
     y_abns[i] = areas["bns"]
 
-pyplot.plot(x_mc, y_abbh, label="Binary Black Hole")
-pyplot.plot(x_mc, y_abhg, label="Black Hole + Mass Gap Object")
-pyplot.plot(x_mc, y_agg, label="Binary Mass Gap Object")
-pyplot.plot(x_mc, y_ansbh, label="Neutron Star + Black Hole")
-pyplot.plot(x_mc, y_agns, label="Neutron Star + Mass Gap Object")
-pyplot.plot(x_mc, y_abns, label="Binary Neutron Star")
+plt.plot(x_mc, y_abbh, label="Binary Black Hole")
+plt.plot(x_mc, y_abhg, label="Black Hole + Mass Gap Object")
+plt.plot(x_mc, y_agg, label="Binary Mass Gap Object")
+plt.plot(x_mc, y_ansbh, label="Neutron Star + Black Hole")
+plt.plot(x_mc, y_agns, label="Neutron Star + Mass Gap Object")
+plt.plot(x_mc, y_abns, label="Binary Neutron Star")
 
-pyplot.legend()
-pyplot.xlabel("Central MChirp (Solar Masses)")
-pyplot.ylabel("Area (Solar Masses Squared)")
-pyplot.yscale("log")
-pyplot.title("Area vs MChirp (1% uncertainty)")
+plt.legend()
+plt.xlabel("Central MChirp (Solar Masses)")
+plt.ylabel("Area (Solar Masses Squared)")
+plt.yscale("log")
+plt.title("Area vs MChirp (1% uncertainty)")
 
-pyplot.savefig("mchirp_plot.png")
+plt.savefig("mchirp_plot.png")

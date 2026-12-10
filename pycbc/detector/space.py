@@ -14,7 +14,7 @@ observatories.
 import logging
 from abc import ABC, abstractmethod
 
-import numpy
+import numpy as np
 from astropy import constants
 from numpy import cos, sin
 
@@ -153,7 +153,7 @@ def check_signal_times(
             orbit_end_time,
         )
         # cut off data succeeding orbit end time
-        end_idx = numpy.argwhere(hp.sample_times.numpy() <= orbit_end_time)[-1][0]
+        end_idx = np.argwhere(hp.sample_times.numpy() <= orbit_end_time)[-1][0]
         hp = hp[:end_idx]
         hc = hc[:end_idx]
 
@@ -164,7 +164,7 @@ def check_signal_times(
             orbit_start_time,
         )
         # cut off data preceding orbit start time
-        start_idx = numpy.argwhere(hp.sample_times.numpy() >= orbit_start_time)[0][0]
+        start_idx = np.argwhere(hp.sample_times.numpy() >= orbit_start_time)[0][0]
         hp = hp[start_idx:]
         hc = hc[start_idx:]
 
@@ -640,9 +640,9 @@ class _LDCDetector(AbsSpaceDet):
                 "LISA_Z": TimeSeries(chanz, delta_t=self.dt, epoch=self.start_time),
             }
         elif tdi_chan == "AET":
-            chana = (chanz - chanx) / numpy.sqrt(2)
-            chane = (chanx - 2 * chany + chanz) / numpy.sqrt(6)
-            chant = (chanx + chany + chanz) / numpy.sqrt(3)
+            chana = (chanz - chanx) / np.sqrt(2)
+            chane = (chanx - 2 * chany + chanz) / np.sqrt(6)
+            chant = (chanx + chany + chanz) / np.sqrt(3)
             tdi_dict = {
                 "LISA_A": TimeSeries(chana, delta_t=self.dt, epoch=self.start_time),
                 "LISA_E": TimeSeries(chane, delta_t=self.dt, epoch=self.start_time),

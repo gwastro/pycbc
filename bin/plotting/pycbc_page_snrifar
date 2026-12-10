@@ -9,10 +9,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 from matplotlib import pyplot as plt
 from scipy.special import erfc, erfinv
 
@@ -28,11 +28,11 @@ def sigma_from_p(p):
 
 
 def p_from_sigma(sig):
-    return erfc((sig) / numpy.sqrt(2)) / 2.0
+    return erfc((sig) / np.sqrt(2)) / 2.0
 
 
 def p_from_far(far, livetime):
-    return 1 - numpy.exp(-far * livetime)
+    return 1 - np.exp(-far * livetime)
 
 
 def _far_from_p(p, livetime, max_far):
@@ -41,14 +41,14 @@ def _far_from_p(p, livetime, max_far):
     elif p == 1:
         return max_far
     else:
-        lmbda = -numpy.log(1 - p)
+        lmbda = -np.log(1 - p)
     far = lmbda / livetime
     if far > max_far:
         return max_far
     return far
 
 
-far_from_p = numpy.vectorize(_far_from_p)
+far_from_p = np.vectorize(_far_from_p)
 
 parser = argparse.ArgumentParser()
 # General required options
@@ -178,7 +178,7 @@ foreground_livetime = conv.sec_to_year(f.attrs["foreground_time"])
 if args.cumulative:
     cstat_fore = f["foreground/stat"][:]
     cstat_fore.sort()
-    cstat_rate = numpy.arange(len(cstat_fore), 0, -1) / foreground_livetime
+    cstat_rate = np.arange(len(cstat_fore), 0, -1) / foreground_livetime
 else:
     cstat_fore = f["foreground/stat"][:]
     ssort = cstat_fore.argsort()
@@ -197,7 +197,7 @@ else:
         stat_h_inc = []
 
     for i in range(len(ifar_h_inc)):
-        orig_idx = numpy.where(cstat_fore == stat_h_inc[i])[0][0]
+        orig_idx = np.where(cstat_fore == stat_h_inc[i])[0][0]
         if orig_idx is not None:
             cstat_rate[orig_idx] = 1.0 / ifar_h_inc[i] * args.trials_factor
 
@@ -306,18 +306,18 @@ if not args.closed_box:
         # Remove hierarchically removed foreground triggers from the list
         # of foreground triggers
         if h_inc_back_num > 0:
-            cstat_fore_h_rm = numpy.array([], dtype=float)
-            cstat_rate_h_rm = numpy.array([], dtype=float)
+            cstat_fore_h_rm = np.array([], dtype=float)
+            cstat_rate_h_rm = np.array([], dtype=float)
 
             # Since there is only one background bin we can just remove
             # hierarchically removed triggers from highest ranking statistic
             # to lower ranking statistic.
             for _ in range(h_inc_back_num):
                 rm_idx = cstat_fore.argmax()
-                cstat_fore_h_rm = numpy.append(cstat_fore_h_rm, cstat_fore[rm_idx])
-                cstat_rate_h_rm = numpy.append(cstat_rate_h_rm, cstat_rate[rm_idx])
-                cstat_fore = numpy.delete(cstat_fore, rm_idx)
-                cstat_rate = numpy.delete(cstat_rate, rm_idx)
+                cstat_fore_h_rm = np.append(cstat_fore_h_rm, cstat_fore[rm_idx])
+                cstat_rate_h_rm = np.append(cstat_rate_h_rm, cstat_rate[rm_idx])
+                cstat_fore = np.delete(cstat_fore, rm_idx)
+                cstat_rate = np.delete(cstat_rate, rm_idx)
 
             plt.scatter(
                 cstat_fore_h_rm,
@@ -345,7 +345,7 @@ if not args.closed_box:
 
         if args.not_cumulative:
             # add arrows to any points > the loudest background
-            louder_pts = numpy.where(cstat_fore > cstat_back.max())[0]
+            louder_pts = np.where(cstat_fore > cstat_back.max())[0]
             for ii in louder_pts:
                 r = cstat_fore[ii]
                 arr_start = cstat_rate[ii]
@@ -365,7 +365,7 @@ if not args.closed_box:
                 )
 
             if h_inc_back_num > 0:
-                louder_pts = numpy.where(cstat_fore_h_rm > cstat_back.max())[0]
+                louder_pts = np.where(cstat_fore_h_rm > cstat_back.max())[0]
                 for ii in louder_pts:
                     r = cstat_fore_h_rm[ii]
                     arr_start = cstat_rate_h_rm[ii]
@@ -392,7 +392,7 @@ if not args.closed_box:
 
 if not args.cumulative:
     # add second y-axis for probabilities, sigmas
-    sigmas = numpy.arange(6) + 1
+    sigmas = np.arange(6) + 1
     ax1 = plt.gca()
     if hasattr(ax1, "set_facecolor"):
         ax1.set_facecolor("none")
@@ -453,10 +453,10 @@ else:
     pymax = p_from_far(ymax, foreground_livetime)
     # Figure out the range of values we need to plot: this will be the
     # floor/ceil of the min/max values.
-    tick_min = numpy.ceil(numpy.log10(pymin))
-    tick_max = numpy.floor(numpy.log10(pymax))
+    tick_min = np.ceil(np.log10(pymin))
+    tick_max = np.floor(np.log10(pymax))
     # Tick ranges
-    pticks = numpy.arange(tick_min, tick_max + 1)
+    pticks = np.arange(tick_min, tick_max + 1)
     # Convert back to FAR
     fticks = far_from_p(10**pticks, foreground_livetime, far_back.max())
     ax2.yaxis.set_major_locator(plt.NullLocator())

@@ -29,7 +29,7 @@ import os
 import sys
 
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 from matplotlib import rc
 
 import pycbc.version
@@ -61,9 +61,9 @@ def calculate_contours(opts, new_snrs=None):
         new_snrs.append(new_snr_thresh)
 
     # Get SNR values for contours
-    snr_low_vals = numpy.arange(4, 30, 0.1)
-    snr_high_vals = numpy.arange(30, 500, 1)
-    snr_vals = numpy.asarray(list(snr_low_vals) + list(snr_high_vals))
+    snr_low_vals = np.arange(4, 30, 0.1)
+    snr_high_vals = np.arange(30, 500, 1)
+    snr_vals = np.asarray(list(snr_low_vals) + list(snr_high_vals))
 
     # Determine contour consistenly with null_snr in coherent.py
     null_cont = []
@@ -75,7 +75,7 @@ def calculate_contours(opts, new_snrs=None):
             null_cont.append(null_thresh + (snr - null_grad_snr) * null_grad_val)
         else:
             null_cont.append(null_thresh)
-    null_cont = numpy.asarray(null_cont)
+    null_cont = np.asarray(null_cont)
 
     return null_cont, snr_vals
 
@@ -197,7 +197,7 @@ found_trigs_slides = ppu.extract_trig_properties(
 )
 found_trigs = {}
 for key in [x_key, y_key]:
-    found_trigs[key] = numpy.concatenate(
+    found_trigs[key] = np.concatenate(
         [found_trigs_slides[key][slide_id][:] for slide_id in slide_dict]
     )
 
@@ -225,7 +225,7 @@ else:
     null_stat_conts = [null_cont]
     if zoom_in:
         null_thresh = opts.null_snr_threshold
-        null_stat_conts.append(numpy.asarray(null_cont) - 1)
+        null_stat_conts.append(np.asarray(null_cont) - 1)
     shade_cont_value = 0
 
 # Overwhitened null stat (null SNR), null stat or coincident SNR vs

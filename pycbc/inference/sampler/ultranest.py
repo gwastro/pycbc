@@ -29,7 +29,7 @@ packages for parameter estimation.
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 from pycbc.inference.io.ultranest import UltranestFile
 from pycbc.io.hdf import dump_state
@@ -196,7 +196,7 @@ class UltranestSampler(BaseSampler):
             weights = self.result["weighted_samples"]["weights"]
             logl = self.result["weighted_samples"]["logl"]
 
-        wsamples = numpy.column_stack((wsamples, logl))
+        wsamples = np.column_stack((wsamples, logl))
         params = [*list(self.model.variable_params), "loglikelihood"]
         samples = resample_equal(wsamples, weights / weights.sum())
         return {p: samples[:, i] for i, p in enumerate(params)}

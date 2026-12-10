@@ -19,7 +19,7 @@ are uniform.
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.distributions import uniform
 
@@ -45,15 +45,15 @@ class UniformLog10(uniform.Uniform):
 
     def __init__(self, **params):
         super().__init__(**params)
-        self._norm = numpy.prod(
-            [numpy.log10(bnd[1]) - numpy.log10(bnd[0]) for bnd in self._bounds.values()]
+        self._norm = np.prod(
+            [np.log10(bnd[1]) - np.log10(bnd[0]) for bnd in self._bounds.values()]
         )
-        self._lognorm = numpy.log(self._norm)
+        self._lognorm = np.log(self._norm)
 
     def _cdfinv_param(self, param, value):
         """Return the cdfinv for a single given parameter"""
-        lower_bound = numpy.log10(self._bounds[param][0])
-        upper_bound = numpy.log10(self._bounds[param][1])
+        lower_bound = np.log10(self._bounds[param][0])
+        upper_bound = np.log10(self._bounds[param][1])
         return 10.0 ** ((upper_bound - lower_bound) * value + lower_bound)
 
     def _pdf(self, **kwargs):
@@ -62,10 +62,10 @@ class UniformLog10(uniform.Uniform):
         contain all of parameters in self's params. Unrecognized arguments are
         ignored.
         """
-        vals = numpy.array(
-            [numpy.log(10) * self._norm * kwargs[param] for param in self._params]
+        vals = np.array(
+            [np.log(10) * self._norm * kwargs[param] for param in self._params]
         )
-        return 1.0 / numpy.prod(vals, axis=0)
+        return 1.0 / np.prod(vals, axis=0)
 
     def _logpdf(self, **kwargs):
         """
@@ -73,7 +73,7 @@ class UniformLog10(uniform.Uniform):
         arguments must contain all of parameters in self's params. Unrecognized
         arguments are ignored.
         """
-        return numpy.log(self._pdf(**kwargs))
+        return np.log(self._pdf(**kwargs))
 
 
 __all__ = ["UniformLog10"]

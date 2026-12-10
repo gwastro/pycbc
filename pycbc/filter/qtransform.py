@@ -29,7 +29,7 @@ This module retrives a timeseries and then calculates
 the q-transform of that time series
 """
 
-import numpy
+import numpy as np
 from numpy import ceil, exp, log
 
 from pycbc.fft import ifft
@@ -84,8 +84,8 @@ def qplane(qplane_tile_dict, fseries, return_complex=False):
     plane = qplanes[max_key]
     frequencies = qplane_tile_dict[max_key]
     times = plane[0].sample_times.numpy()
-    plane = numpy.array([v.numpy() for v in plane])
-    return max_key, times, frequencies, numpy.array(plane)
+    plane = np.array([v.numpy() for v in plane])
+    return max_key, times, frequencies, np.array(plane)
 
 
 def qtiling(fseries, qrange, frange, mismatch=0.2):
@@ -113,7 +113,7 @@ def qtiling(fseries, qrange, frange, mismatch=0.2):
     qs = list(_iter_qs(qrange, deltam_f(mismatch)))
     for q in qs:
         qtilefreq = _iter_frequencies(q, frange, mismatch, fseries.duration)
-        qplane_tile_dict[q] = numpy.array(list(qtilefreq))
+        qplane_tile_dict[q] = np.array(list(qtilefreq))
 
     return qplane_tile_dict
 
@@ -221,9 +221,9 @@ def qseries(fseries, Q, f0, return_complex=False):  # noqa: N803
     """
     # normalize and generate bi-square window
     qprime = Q / 11 ** (1 / 2.0)
-    norm = numpy.sqrt(315.0 * qprime / (128.0 * f0))
+    norm = np.sqrt(315.0 * qprime / (128.0 * f0))
     window_size = 2 * int(f0 / qprime * fseries.duration) + 1
-    xfrequencies = numpy.linspace(-1.0, 1.0, window_size)
+    xfrequencies = np.linspace(-1.0, 1.0, window_size)
 
     start = int((f0 - (f0 / qprime)) * fseries.duration)
     end = int(start + window_size)
@@ -236,7 +236,7 @@ def qseries(fseries, Q, f0, return_complex=False):  # noqa: N803
     w_end = w_start + (f_end - f_start)
 
     tlen = (f_len - 1) * 2
-    windowed = zeros(tlen, dtype=numpy.complex128)
+    windowed = zeros(tlen, dtype=np.complex128)
     if f_end > f_start:
         weights = (1 - xfrequencies[w_start:w_end] ** 2) ** 2 * norm
         windowed[f_start:f_end] = fseries[f_start:f_end] * weights
@@ -246,11 +246,11 @@ def qseries(fseries, Q, f0, return_complex=False):  # noqa: N803
     windowed = FrequencySeries(
         windowed, delta_f=fseries.delta_f, epoch=fseries.start_time
     )
-    ctseries = TimeSeries(zeros(tlen, dtype=numpy.complex128), delta_t=fseries.delta_t)
+    ctseries = TimeSeries(zeros(tlen, dtype=np.complex128), delta_t=fseries.delta_t)
     ifft(windowed, ctseries)
 
     if return_complex:
         return ctseries
     energy = ctseries.squared_norm()
-    medianenergy = numpy.median(energy.numpy())
+    medianenergy = np.median(energy.numpy())
     return energy / float(medianenergy)

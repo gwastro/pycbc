@@ -28,7 +28,7 @@ These are the unittests for the pycbc.filter.matchedfilter module
 import unittest
 from math import sqrt
 
-import numpy
+import numpy as np
 from utils import parse_args_all_schemes, simple_exit
 
 from pycbc.filter import make_frequency_series, match, matched_filter, optimized_match
@@ -50,19 +50,19 @@ class TestMatchedFilter(unittest.TestCase):
         self.context = _context
         self.scheme = _scheme
         # Use sine wave as test signal
-        data = numpy.sin(numpy.arange(0, 100, 100 / (4096.0 * 64)))
+        data = np.sin(np.arange(0, 100, 100 / (4096.0 * 64)))
         self.filt = TimeSeries(data, dtype=float32, delta_t=1.0 / 4096)
         self.filt2 = self.filt * 1
         self.filt2[0 : int(len(self.filt2) / 2)].fill(0)
         self.filt_offset = TimeSeries(
-            numpy.roll(data, 4096 * 32), dtype=float32, delta_t=1.0 / 4096
+            np.roll(data, 4096 * 32), dtype=float32, delta_t=1.0 / 4096
         )
 
         self.filtD = TimeSeries(data, dtype=float64, delta_t=1.0 / 4096)
         self.filt2D = self.filtD * 1
         self.filt2D[0 : int(len(self.filt2D) / 2)].fill(0)
         self.filt_offsetD = TimeSeries(
-            numpy.roll(data, 4096 * 32), dtype=float64, delta_t=1.0 / 4096
+            np.roll(data, 4096 * 32), dtype=float64, delta_t=1.0 / 4096
         )
 
         self.filt_short = TimeSeries([0, 1, 2, 3, 4], dtype=float32, delta_t=1.0 / 4096)
@@ -73,13 +73,13 @@ class TestMatchedFilter(unittest.TestCase):
         # the number is 2pi*delta_t*(5+1/2), which is where the standard
         # SNR interpolation does the worst
         # the .3j phase is added to test the phase retrieval
-        phase = numpy.exp(
+        phase = np.exp(
             -0.008436894333371026j * frequency_series.sample_frequencies - 0.3j
         )
         self.filt_offset_subsample = frequency_series * phase
 
         self.psd = FrequencySeries(
-            2 * numpy.ones_like(frequency_series), delta_f=frequency_series.delta_f
+            2 * np.ones_like(frequency_series), delta_f=frequency_series.delta_f
         )
 
     def test_correlate(self):

@@ -26,7 +26,7 @@
 
 from abc import ABCMeta, abstractmethod
 
-import numpy
+import numpy as np
 
 from .base import BaseModel
 
@@ -144,7 +144,7 @@ class BaseDataModel(BaseModel, metaclass=ABCMeta):
         called.
         """
         logp = self.logprior
-        if logp == -numpy.inf:
+        if logp == -np.inf:
             return logp
         return logp + self.loglr
 

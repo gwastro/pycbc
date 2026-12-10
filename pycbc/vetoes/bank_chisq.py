@@ -24,7 +24,7 @@
 import logging
 from math import sqrt
 
-import numpy
+import numpy as np
 
 from pycbc.filter import matched_filter_core, overlap_cplx, sigmasq
 from pycbc.types import Array, TimeSeries, real_same_precision_as, zeros
@@ -329,7 +329,7 @@ class SingleDetBankVeto:
         chisq = bank_chisq_from_filters(
             snrv, norm, bank_veto_snrs, bank_veto_norms, overlaps, indices
         )
-        dof = numpy.repeat(self.dof, len(chisq))
+        dof = np.repeat(self.dof, len(chisq))
         return chisq, dof
 
 

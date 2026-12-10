@@ -25,7 +25,7 @@ import logging
 import os.path
 import sys
 
-import matplotlib
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -39,7 +39,7 @@ from pycbc.results import pygrb_postprocessing_utils as ppu
 logger = logging.getLogger(__name__)
 
 plt.switch_backend("Agg")
-matplotlib.rc("image")
+mpl.rc("image")
 
 __author__ = "Francesco Pannarale <francesco.pannarale@ligo.org>"
 __version__ = pycbc.version.git_verbose_msg
@@ -569,9 +569,9 @@ if found_louder[x_qty].size:
     )
 if found_quieter[x_qty].size:
     if opts.linear_colormap:
-        fq_norm = matplotlib.colors.Normalize(vmin=0, vmax=1)
+        fq_norm = mpl.colors.Normalize(vmin=0, vmax=1)
     else:
-        fq_norm = matplotlib.colors.LogNorm(vmin=min(found_quieter["fap"][FM]), vmax=1)
+        fq_norm = mpl.colors.LogNorm(vmin=min(found_quieter["fap"][FM]), vmax=1)
     p = ax.scatter(
         found_quieter[x_qty][FM],
         found_quieter[y_qty][FM],

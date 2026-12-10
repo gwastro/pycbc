@@ -17,7 +17,7 @@
 
 import logging
 
-import numpy
+import numpy as np
 import scipy.interpolate
 
 from pycbc.types import FrequencySeries
@@ -60,9 +60,7 @@ def from_numpy_arrays(freq_data, noise_data, length, delta_f, low_freq_cutoff):
     flow = kmin * delta_f
 
     data_start = (
-        0
-        if freq_data[0] == low_freq_cutoff
-        else numpy.searchsorted(freq_data, flow) - 1
+        0 if freq_data[0] == low_freq_cutoff else np.searchsorted(freq_data, flow) - 1
     )
     data_start = max(0, data_start)
     # If the cutoff is exactly in the file, start there
@@ -83,16 +81,16 @@ def from_numpy_arrays(freq_data, noise_data, length, delta_f, low_freq_cutoff):
         )
         length = int(freq_data[-1] / delta_f + 1)
 
-    flog = numpy.log(freq_data)
-    slog = numpy.log(noise_data)
+    flog = np.log(freq_data)
+    slog = np.log(noise_data)
 
     psd_interp = scipy.interpolate.interp1d(
         flog, slog, fill_value=(slog[0], slog[-1]), bounds_error=False
     )
-    psd = numpy.zeros(length, dtype=numpy.float64)
+    psd = np.zeros(length, dtype=np.float64)
 
-    vals = numpy.log(numpy.arange(kmin, length) * delta_f)
-    psd[kmin:] = numpy.exp(psd_interp(vals))
+    vals = np.log(np.arange(kmin, length) * delta_f)
+    psd[kmin:] = np.exp(psd_interp(vals))
 
     return FrequencySeries(psd, delta_f=delta_f)
 
@@ -132,8 +130,8 @@ def from_txt(filename, length, delta_f, low_freq_cutoff, is_asd_file=True):
         or amplitude densities.
 
     """
-    file_data = numpy.loadtxt(filename)
-    if (file_data < 0).any() or numpy.logical_not(numpy.isfinite(file_data)).any():
+    file_data = np.loadtxt(filename)
+    if (file_data < 0).any() or np.logical_not(np.isfinite(file_data)).any():
         raise ValueError("Invalid data in " + filename)
 
     freq_data = file_data[:, 0]
@@ -204,6 +202,6 @@ def from_xml(
             "applying offset to frequency axis.",
             f0,
         )
-    freq_data = f0 + numpy.arange(len(noise_data)) * psd_freq_series.deltaF
+    freq_data = f0 + np.arange(len(noise_data)) * psd_freq_series.deltaF
 
     return from_numpy_arrays(freq_data, noise_data, length, delta_f, low_freq_cutoff)

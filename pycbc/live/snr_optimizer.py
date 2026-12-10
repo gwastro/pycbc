@@ -32,7 +32,7 @@ import logging
 import time
 import types
 
-import numpy
+import numpy as np
 from scipy.optimize import differential_evolution, shgo
 
 import pycbc.conversions as cv
@@ -129,11 +129,11 @@ def compute_network_snr_core(
 
     # enforce broadly accepted search space boundaries
     if mass1 < MIN_CPT_MASS or mass2 < MIN_CPT_MASS or mtotal > MAX_MTOTAL:
-        return -numpy.inf, {}
+        return -np.inf, {}
 
     try:
         htilde = waveform.get_waveform_filter(
-            zeros(flen, dtype=numpy.complex64),
+            zeros(flen, dtype=np.complex64),
             approximant=approximant,
             mass1=mass1,
             mass2=mass2,
@@ -150,7 +150,7 @@ def compute_network_snr_core(
             raise
         # Assume a failure in the waveform approximant
         # due to the choice of parameters and carry on
-        return -numpy.inf, {}
+        return -np.inf, {}
 
     if not hasattr(htilde, "params"):
         htilde.params = {"mass1": mass1, "mass2": mass2, "spin1z": v[2], "spin2z": v[3]}
@@ -191,22 +191,22 @@ def compute_minus_network_snr(v, *argv):
 
 def compute_minus_network_snr_pso(v, *argv, **kwargs):
     argv = kwargs["args"]
-    nsnr_array = numpy.array([compute_network_snr_core(v_i, *argv)[0] for v_i in v])
+    nsnr_array = np.array([compute_network_snr_core(v_i, *argv)[0] for v_i in v])
     return -nsnr_array
 
 
 def optimize_di(bounds, cli_args, extra_args, initial_point):
     # Convert from dict to array with parameters in a given order
-    bounds = numpy.array(
+    bounds = np.array(
         [bounds["mchirp"], bounds["eta"], bounds["spin1z"], bounds["spin2z"]]
     )
     # Initialize the population with random values within specified bounds
-    population = numpy.random.uniform(
+    population = np.random.uniform(
         bounds[:, 0], bounds[:, 1], size=(int(cli_args.snr_opt_di_popsize), len(bounds))
     )
     if cli_args.snr_opt_include_candidate:
         # add the initial point to the population
-        population = numpy.concatenate((population[:-1], initial_point))
+        population = np.concatenate((population[:-1], initial_point))
     logger.debug("Initial population: %s", population)
 
     results = differential_evolution(
@@ -243,7 +243,7 @@ def optimize_pso(bounds, cli_args, extra_args, initial_point):
         "c2": cli_args.snr_opt_pso_c2,
         "w": cli_args.snr_opt_pso_w,
     }
-    min_bounds = numpy.array(
+    min_bounds = np.array(
         [
             bounds["mchirp"][0],
             bounds["eta"][0],
@@ -251,7 +251,7 @@ def optimize_pso(bounds, cli_args, extra_args, initial_point):
             bounds["spin2z"][0],
         ]
     )
-    max_bounds = numpy.array(
+    max_bounds = np.array(
         [
             bounds["mchirp"][1],
             bounds["eta"][1],
@@ -261,13 +261,13 @@ def optimize_pso(bounds, cli_args, extra_args, initial_point):
     )
 
     # Initialize the population with random values within specified bounds
-    population = numpy.random.uniform(
+    population = np.random.uniform(
         min_bounds, max_bounds, size=(int(cli_args.snr_opt_pso_particles), len(bounds))
     )
 
     if cli_args.snr_opt_include_candidate:
         # add the initial point to the population
-        population = numpy.concatenate((population[:-1], initial_point))
+        population = np.concatenate((population[:-1], initial_point))
     logger.debug("Initial population: %s", population)
 
     optimizer = ps.single.GlobalBestPSO(

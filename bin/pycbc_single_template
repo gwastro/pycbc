@@ -24,7 +24,7 @@ import logging
 import sys
 from types import SimpleNamespace
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.waveform.utils
@@ -52,13 +52,13 @@ def select_segments(fname, anal_name, data_name, ifo, time, pad_data):
     data_segs = events.select_segments_by_definer(fname, data_name, ifo)
 
     # Anal segs should be disjoint, so first find the seg containing time
-    s = numpy.array([t[0] for t in anal_segs])
-    e = numpy.array([t[1] for t in anal_segs])
+    s = np.array([t[0] for t in anal_segs])
+    e = np.array([t[1] for t in anal_segs])
     # ensure sorted
     sorting = s.argsort()
     s = s[sorting]
     e = e[sorting]
-    idx = numpy.searchsorted(s, time) - 1
+    idx = np.searchsorted(s, time) - 1
     anal_time = (s[idx], e[idx])
 
     # Now need to find the corresponding data_seg. This could be complicated
@@ -66,8 +66,8 @@ def select_segments(fname, anal_name, data_name, ifo, time, pad_data):
     # *two* data blocks (think analysis chunk slightly longer than minimum).
     # We need to choose the *right* block to reproduce what the search did.
 
-    s2 = numpy.array([t[0] for t in data_segs])
-    e2 = numpy.array([t[1] for t in data_segs])
+    s2 = np.array([t[0] for t in data_segs])
+    e2 = np.array([t[1] for t in data_segs])
     lgc = (s2 < time) & (e2 > time)
     s2 = s2[lgc]
     e2 = e2[lgc]
@@ -245,7 +245,7 @@ parser.add_argument(
     " the approximant. Default is -1 which indicates to use"
     " approximant defined default.",
     default=-1,
-    choices=numpy.arange(-1, 9, 1),
+    choices=np.arange(-1, 9, 1),
 )
 parser.add_argument(
     "--taper-template",
@@ -365,7 +365,7 @@ with ctx:
             raise ValueError(err_msg)
         logger.info("Making template directly from injection.")
         inj_set = gwstrain.injections
-        end_times = numpy.array(inj_set.end_times())
+        end_times = np.array(inj_set.end_times())
         inj_idx = abs(end_times - opt.trigger_time).argmin()
         inj = inj_set.table[inj_idx]
         # Use injection values for things like choosing number of chisq bins
@@ -395,7 +395,7 @@ with ctx:
         # apply a time shift so that the merger is at time zero,
         # the usual convention for templates
         detector = Detector(opt.channel_name[:2])
-        if isinstance(inj, numpy.record):
+        if isinstance(inj, np.record):
             ra, dec, time = inj.ra, inj.dec, inj.tc
         else:
             ra, dec, time = inj.longitude, inj.latitude, inj.time_geocent
@@ -457,9 +457,7 @@ with ctx:
     chisq_bins_float = vetoes.SingleDetPowerChisq.parse_option(
         parse_row, opt.chisq_bins
     )
-    if numpy.isnan(chisq_bins_float) or (
-        int(chisq_bins_float) < opt.minimum_chisq_bins
-    ):
+    if np.isnan(chisq_bins_float) or (int(chisq_bins_float) < opt.minimum_chisq_bins):
         if opt.minimum_chisq_bins:
             chisq_bins = opt.minimum_chisq_bins
             logger.warning(
@@ -545,12 +543,12 @@ with ctx:
 
     for i in range(len(raw_bins)):
         key = f"chisq_bins/{i}"
-        f[key] = numpy.concatenate(raw_bins[i])[sidx:eidx]
+        f[key] = np.concatenate(raw_bins[i])[sidx:eidx]
         f[key].attrs["start_time"] = start_time
         f[key].attrs["delta_t"] = snr.delta_t
 
     f["chisq_boundaries"] = (
-        numpy.array(
+        np.array(
             vetoes.power_chisq_bins_and_weights(
                 template, chisq_bins, stilde.psd, low_frequency_cutoff=flow
             )[0]
@@ -558,11 +556,11 @@ with ctx:
         * template.delta_f
     )
 
-    f["snr"] = numpy.concatenate([snr.numpy() for snr in snrs])[sidx:eidx]
+    f["snr"] = np.concatenate([snr.numpy() for snr in snrs])[sidx:eidx]
     f["snr"].attrs["start_time"] = start_time
     f["snr"].attrs["delta_t"] = snr.delta_t
 
-    f["chisq"] = numpy.concatenate([chisq.numpy() for chisq in chisqs])[sidx:eidx]
+    f["chisq"] = np.concatenate([chisq.numpy() for chisq in chisqs])[sidx:eidx]
     f["chisq"].attrs["start_time"] = start_time
     f["chisq"].attrs["delta_t"] = snr.delta_t
     if opt.trigger_time is not None:

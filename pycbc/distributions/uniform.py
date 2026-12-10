@@ -18,7 +18,7 @@ This modules provides classes for evaluating uniform distributions.
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.distributions import bounded
 
@@ -89,11 +89,11 @@ class Uniform(bounded.BoundedDist):
         super().__init__(**params)
         # compute the norm and save
         # temporarily suppress numpy divide by 0 warning
-        with numpy.errstate(divide="ignore"):
+        with np.errstate(divide="ignore"):
             self._lognorm = -sum(
-                [numpy.log(abs(bnd[1] - bnd[0])) for bnd in self._bounds.values()]
+                [np.log(abs(bnd[1] - bnd[0])) for bnd in self._bounds.values()]
             )
-            self._norm = numpy.exp(self._lognorm)
+            self._norm = np.exp(self._lognorm)
 
     @property
     def norm(self):
@@ -189,7 +189,7 @@ class Trapezoid(bounded.BoundedDist):
 
             # normalizations
             self._norm[p] = 2 / (d + c - b - a)
-            self._lognorm[p] = numpy.log(self._norm[p])
+            self._lognorm[p] = np.log(self._norm[p])
 
     def _condlists(self, **kwargs):
         """Set lists determining where param values are in distribution."""
@@ -212,7 +212,7 @@ class Trapezoid(bounded.BoundedDist):
         outlists = {}
         for p, bnds in self._bounds.items():
             values = kwargs[p]
-            a, d = (numpy.float64(bnds[0]), numpy.float64(bnds[1]))
+            a, d = (np.float64(bnds[0]), np.float64(bnds[1]))
             b = self._semimins[p]
             c = self._semimaxs[p]
             condlists = self._condlists(**kwargs)
@@ -222,9 +222,9 @@ class Trapezoid(bounded.BoundedDist):
             lowout = 1.0 if b == a else (values - a) / (b - a)
             highout = 1.0 if c == d else (d - values) / (d - c)
             outlists[p] = [lowout, 1.0, highout]
-        return numpy.prod(
+        return np.prod(
             [
-                numpy.select(condlists[p], outlists[p]) * self._norm[p]
+                np.select(condlists[p], outlists[p]) * self._norm[p]
                 for p in self._params
             ],
             axis=0,
@@ -235,13 +235,13 @@ class Trapezoid(bounded.BoundedDist):
         arguments must contain all of parameters in self's params. Unrecognized
         arguments are ignored.
         """
-        with numpy.errstate(divide="ignore", invalid="ignore"):
-            return numpy.log(self._pdf(**kwargs))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.log(self._pdf(**kwargs))
 
     def cdf(self, param, value):
         """Return the cdf at given values."""
         bnds = self._bounds[param]
-        a, d = (numpy.float64(bnds[0]), numpy.float64(bnds[1]))
+        a, d = (np.float64(bnds[0]), np.float64(bnds[1]))
         b = self._semimins[param]
         c = self._semimaxs[param]
         pref = d + c - a - b
@@ -260,12 +260,12 @@ class Trapezoid(bounded.BoundedDist):
         )
         outlist = [lowout, (2 * value - a - b) / pref, highout]
 
-        return numpy.select(condlists[param], outlist)
+        return np.select(condlists[param], outlist)
 
     def _cdfinv_param(self, param, value):
         """Return the inverse cdf to map the unit interval to parameter bounds."""
         bnds = self._bounds[param]
-        a, d = (numpy.float64(bnds[0]), numpy.float64(bnds[1]))
+        a, d = (np.float64(bnds[0]), np.float64(bnds[1]))
         b = self._semimins[param]
         c = self._semimaxs[param]
         pref = d + c - a - b
@@ -276,19 +276,19 @@ class Trapezoid(bounded.BoundedDist):
 
         # conditions based on position
         # numpy complains when b = a or c = d
-        with numpy.errstate(divide="ignore", invalid="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore"):
             cdf_condlist = [
                 (value < b_cdf),
                 (value >= b_cdf) & (value < c_cdf),
                 (value >= c_cdf),
             ]
             outlist = [
-                a + numpy.sqrt(value * pref * (b - a)),
+                a + np.sqrt(value * pref * (b - a)),
                 (value * pref + b + a) / 2,
-                d - numpy.sqrt((value - 1) * pref * (c - d)),
+                d - np.sqrt((value - 1) * pref * (c - d)),
             ]
 
-        return numpy.select(cdf_condlist, outlist)
+        return np.select(cdf_condlist, outlist)
 
     @classmethod
     def from_config(cls, cp, section, variable_args):

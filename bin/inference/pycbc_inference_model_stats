@@ -27,7 +27,7 @@ import logging
 import os
 import shutil
 
-import numpy
+import numpy as np
 import tqdm
 
 import pycbc
@@ -118,7 +118,7 @@ else:
 
 # the seed has to be set before the model is created; marginalized models
 # draw their marginalization points at construction
-numpy.random.seed(opts.seed)
+np.random.seed(opts.seed)
 logger.info("Using seed %i", opts.seed)
 
 # now load the model
@@ -136,7 +136,7 @@ def callmodel(arg):
     # derive a unique seed for each sample from the global one, so that the
     # result does not depend on which process picks up which sample
     seed = opts.seed + iteration
-    numpy.random.seed(seed)
+    np.random.seed(seed)
     # calculate the logposterior to get all stats populated
     model.update(**{p: paramvals[p] for p in model.variable_params})
     _ = model.logposterior
@@ -186,13 +186,13 @@ logger.info("Writing stats to output")
 out = loadfile(opts.output_file, "a")
 idx = range(len(stats))
 for pi, p in enumerate(model.default_stats):
-    vals = numpy.array([stats[ii][pi] for ii in idx]).reshape(shape)
+    vals = np.array([stats[ii][pi] for ii in idx]).reshape(shape)
     out.write_data(p, vals, path=fp.samples_group, append=False)
 
 if opts.reconstruct_parameters:
     logger.info("Writing reconstructed parameters")
     for p in rec[0]:
-        vals = numpy.array([r[p] for r in rec]).reshape(shape)
+        vals = np.array([r[p] for r in rec]).reshape(shape)
         out.write_data(p, vals, path=fp.samples_group, append=False)
 
 out.close()

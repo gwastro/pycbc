@@ -27,7 +27,7 @@ packages for parameter estimation.
 """
 
 import emcee
-import numpy
+import numpy as np
 
 from pycbc.inference import models
 from pycbc.inference.burn_in import EnsembleMCMCBurnInTests
@@ -104,7 +104,7 @@ class EmceeEnsembleSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         self._sampler = emcee.EnsembleSampler(nwalkers, ndim, model_call, pool=pool)
         # emcee uses it's own internal random number generator; we'll set it
         # to have the same state as the numpy generator
-        rstate = numpy.random.get_state()
+        rstate = np.random.get_state()
         self._sampler.random_state = rstate
         self._checkpoint_interval = checkpoint_interval
         self._checkpoint_signal = checkpoint_signal
@@ -128,7 +128,7 @@ class EmceeEnsembleSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         # emcee (>=3) returns the chain from get_chain() with shape
         # niterations x nwalkers x ndim; swap the first two axes to get the
         # nwalkers x niterations x ndim array expected by raw_samples_to_dict
-        raw_samples = numpy.swapaxes(self._sampler.get_chain(), 0, 1)
+        raw_samples = np.swapaxes(self._sampler.get_chain(), 0, 1)
         return raw_samples_to_dict(self, raw_samples)
 
     @property
@@ -154,7 +154,7 @@ class EmceeEnsembleSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         with self.io(filename, "r") as fp:
             rstate = fp.read_random_state()
         # set the numpy random state
-        numpy.random.set_state(rstate)
+        np.random.set_state(rstate)
         # set emcee's generator to the same state
         self._sampler.random_state = rstate
 

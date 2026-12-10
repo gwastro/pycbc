@@ -31,7 +31,7 @@ __program__ = "pycbc_bank_verification"
 import argparse
 import logging
 
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -101,7 +101,7 @@ if opts.psd_estimation:
 
 # Set random seed if needed
 if opts.random_seed is not None:
-    numpy.random.seed(opts.random_seed)
+    np.random.seed(opts.random_seed)
 
 # If we are going to use h(t) to estimate a PSD we need h(t)
 if opts.psd_estimation:
@@ -114,7 +114,7 @@ else:
 logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
-nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
+nyquist_freq = 2 ** np.ceil(np.log2(opts.f_upper))
 num_samples = round(nyquist_freq / opts.delta_f) + 1
 psd = pycbc.psd.from_cli(
     opts,
@@ -140,8 +140,8 @@ logger.info("Calculating covariance matrix")
 vals = tmpltbank.estimate_mass_range(
     1000000, mass_range_params, metric_params, ref_freq, covary=False
 )
-cov = numpy.cov(vals)
-evals_cv, evecs_cv = numpy.linalg.eig(cov)
+cov = np.cov(vals)
+evals_cv, evecs_cv = np.linalg.eig(cov)
 metric_params.evecs_cv = {}
 metric_params.evecs_cv[ref_freq] = evecs_cv
 

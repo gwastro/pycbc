@@ -22,7 +22,7 @@ import copy
 import logging
 import warnings
 
-import numpy
+import numpy as np
 from scipy.spatial.transform import Rotation
 
 from pycbc import VARARGS_DELIM
@@ -82,19 +82,19 @@ class UniformDiskSky:
         mean_ra = angle_as_radians(params["mean_ra"])
         mean_dec = angle_as_radians(params["mean_dec"])
         radius = angle_as_radians(params["radius"])
-        if mean_ra < 0 or mean_ra > 2 * numpy.pi:
+        if mean_ra < 0 or mean_ra > 2 * np.pi:
             raise ValueError(
                 f"The mean RA must be between 0 and 2π, {mean_ra} rad given"
             )
-        if mean_dec < -numpy.pi / 2 or mean_dec > numpy.pi / 2:
+        if mean_dec < -np.pi / 2 or mean_dec > np.pi / 2:
             raise ValueError(
                 "The mean declination must be between "
                 f"-π/2 and π/2, {mean_dec} rad given"
             )
-        if radius < 0 or radius > 2 * numpy.pi:
+        if radius < 0 or radius > 2 * np.pi:
             raise ValueError("Radius must be non-negative and smaller than 2π")
         # Prepare a rotation that puts the North Pole at the mean position
-        self.rotation = Rotation.from_euler("yz", [numpy.pi / 2 - mean_dec, mean_ra])
+        self.rotation = Rotation.from_euler("yz", [np.pi / 2 - mean_dec, mean_ra])
         self.mean_ra, self.mean_dec, self.radius = mean_ra, mean_dec, radius
 
     @property
@@ -124,18 +124,18 @@ class UniformDiskSky:
 
     def rvs(self, size):
         # Draw samples from a distribution centered on the North pole
-        np_ra = numpy.random.uniform(low=0, high=(2 * numpy.pi), size=size)
+        np_ra = np.random.uniform(low=0, high=(2 * np.pi), size=size)
         np_dec = (
             angular.SinAngle(polar_bounds=(0, self.radius))
             .rvs(size=size)
-            .astype(numpy.float64)
+            .astype(np.float64)
         )
 
         # Convert the samples to intermediate cartesian representation
-        np_cart = numpy.empty(shape=(size, 3))
-        np_cart[:, 0] = numpy.cos(np_ra) * numpy.sin(np_dec)
-        np_cart[:, 1] = numpy.sin(np_ra) * numpy.sin(np_dec)
-        np_cart[:, 2] = numpy.cos(np_dec)
+        np_cart = np.empty(shape=(size, 3))
+        np_cart[:, 0] = np.cos(np_ra) * np.sin(np_dec)
+        np_cart[:, 1] = np.sin(np_ra) * np.sin(np_dec)
+        np_cart[:, 2] = np.cos(np_dec)
 
         # Rotate the samples according to our pre-built rotation
         rot_cart = self.rotation.apply(np_cart)
@@ -144,10 +144,10 @@ class UniformDiskSky:
         # Some unpleasant conditional operations are needed
         # to get the correct angle convention.
         rot_radec = FieldArray(size, dtype=[("ra", "<f8"), ("dec", "<f8")])
-        rot_radec["ra"] = numpy.arctan2(rot_cart[:, 1], rot_cart[:, 0])
+        rot_radec["ra"] = np.arctan2(rot_cart[:, 1], rot_cart[:, 0])
         neg_mask = rot_radec["ra"] < 0
-        rot_radec["ra"][neg_mask] += 2 * numpy.pi
-        rot_radec["dec"] = numpy.arcsin(rot_cart[:, 2])
+        rot_radec["ra"][neg_mask] += 2 * np.pi
+        rot_radec["dec"] = np.arcsin(rot_cart[:, 2])
         return rot_radec
 
     def to_uniform_patch(self, coverage):
@@ -204,16 +204,16 @@ class FisherSky:
         mean_ra = angle_as_radians(params["mean_ra"])
         mean_dec = angle_as_radians(params["mean_dec"])
         sigma = angle_as_radians(params["sigma"])
-        if mean_ra < 0 or mean_ra > 2 * numpy.pi:
+        if mean_ra < 0 or mean_ra > 2 * np.pi:
             raise ValueError(
                 f"The mean RA must be between 0 and 2π, {mean_ra} rad given"
             )
-        if mean_dec < -numpy.pi / 2 or mean_dec > numpy.pi / 2:
+        if mean_dec < -np.pi / 2 or mean_dec > np.pi / 2:
             raise ValueError(
                 "The mean declination must be between "
                 f"-π/2 and π/2, {mean_dec} rad given"
             )
-        if sigma < 0 or sigma > 2 * numpy.pi:
+        if sigma < 0 or sigma > 2 * np.pi:
             raise ValueError(
                 "Sigma must be non-negative and smaller than 2π "
                 "(preferably much smaller)"
@@ -226,7 +226,7 @@ class FisherSky:
             )
         self.rayleigh_scale = 0.66 * sigma
         # Prepare a rotation that puts the North Pole at the mean position
-        self.rotation = Rotation.from_euler("yz", [numpy.pi / 2 - mean_dec, mean_ra])
+        self.rotation = Rotation.from_euler("yz", [np.pi / 2 - mean_dec, mean_ra])
         # storing center position for `to_uniform_patch()`
         self.mean_ra, self.mean_dec = mean_ra, mean_dec
 
@@ -257,14 +257,14 @@ class FisherSky:
 
     def rvs(self, size):
         # Draw samples from a distribution centered on the North pole
-        np_ra = numpy.random.uniform(low=0, high=(2 * numpy.pi), size=size)
-        np_dec = numpy.random.rayleigh(scale=self.rayleigh_scale, size=size)
+        np_ra = np.random.uniform(low=0, high=(2 * np.pi), size=size)
+        np_dec = np.random.rayleigh(scale=self.rayleigh_scale, size=size)
 
         # Convert the samples to intermediate cartesian representation
-        np_cart = numpy.empty(shape=(size, 3))
-        np_cart[:, 0] = numpy.cos(np_ra) * numpy.sin(np_dec)
-        np_cart[:, 1] = numpy.sin(np_ra) * numpy.sin(np_dec)
-        np_cart[:, 2] = numpy.cos(np_dec)
+        np_cart = np.empty(shape=(size, 3))
+        np_cart[:, 0] = np.cos(np_ra) * np.sin(np_dec)
+        np_cart[:, 1] = np.sin(np_ra) * np.sin(np_dec)
+        np_cart[:, 2] = np.cos(np_dec)
 
         # Rotate the samples according to our pre-built rotation
         rot_cart = self.rotation.apply(np_cart)
@@ -273,14 +273,14 @@ class FisherSky:
         # Some unpleasant conditional operations are needed
         # to get the correct angle convention.
         rot_radec = FieldArray(size, dtype=[("ra", "<f8"), ("dec", "<f8")])
-        rot_radec["ra"] = numpy.arctan2(rot_cart[:, 1], rot_cart[:, 0])
+        rot_radec["ra"] = np.arctan2(rot_cart[:, 1], rot_cart[:, 0])
         neg_mask = rot_radec["ra"] < 0
-        rot_radec["ra"][neg_mask] += 2 * numpy.pi
-        rot_radec["dec"] = numpy.arcsin(rot_cart[:, 2])
+        rot_radec["ra"][neg_mask] += 2 * np.pi
+        rot_radec["dec"] = np.arcsin(rot_cart[:, 2])
         return rot_radec
 
     def to_uniform_patch(self, coverage):
-        radius = numpy.sqrt(self.rayleigh_scale**2 * (-2 * numpy.log(1 - coverage)))
+        radius = np.sqrt(self.rayleigh_scale**2 * (-2 * np.log(1 - coverage)))
         return UniformDiskSky(
             mean_ra=self.mean_ra, mean_dec=self.mean_dec, radius=radius
         )
@@ -316,7 +316,7 @@ class HealpixSky:
             # a probability per pixel.  We assume that the angular variation
             # scale of the density function is much larger than the pixel area,
             # so that we can just scale the density by the pixel area.
-            pix_areas = self.healpix_map.pixarea(numpy.arange(self.healpix_map.npix))
+            pix_areas = self.healpix_map.pixarea(np.arange(self.healpix_map.npix))
             self.pix_probs = (self.healpix_map * pix_areas).data
         else:
             # The map stores directly a probability per pixel.
@@ -324,12 +324,12 @@ class HealpixSky:
 
         # Sanity-check the probabilities, and ensure they are normalized
         # correctly (sum to one).
-        assert type(self.pix_probs) is numpy.ndarray
-        sum_pix_probs = self.pix_probs.sum(dtype=numpy.float64)
-        if not numpy.isclose(sum_pix_probs, 1):
+        assert type(self.pix_probs) is np.ndarray
+        sum_pix_probs = self.pix_probs.sum(dtype=np.float64)
+        if not np.isclose(sum_pix_probs, 1):
             warnings.warn(
                 "Sum of probs in HEALPix map is "
-                f"{self.pix_probs.sum(dtype=numpy.float64)}, far "
+                f"{self.pix_probs.sum(dtype=np.float64)}, far "
                 "from 1. Something might be wrong with that map",
                 stacklevel=1,
             )
@@ -353,9 +353,9 @@ class HealpixSky:
 
     def get_max_prob_point(self):
         coords = self.healpix_map.pix2ang(
-            numpy.where(self.pix_probs == self.pix_probs.max())[0], lonlat=True
+            np.where(self.pix_probs == self.pix_probs.max())[0], lonlat=True
         )
-        return (numpy.deg2rad(coords[0][0]), numpy.deg2rad(coords[1][0]))
+        return (np.deg2rad(coords[0][0]), np.deg2rad(coords[1][0]))
 
     def pixel_corners(self, indices):
         """
@@ -363,15 +363,15 @@ class HealpixSky:
         more HEALPix pixels. Dimension 0 is the pixel index, 1 is the Cartesian
         coordinate, 2 is the corner index.
         """
-        return numpy.array([self.healpix_map.boundaries(pi, step=1) for pi in indices])
+        return np.array([self.healpix_map.boundaries(pi, step=1) for pi in indices])
 
     def normalize_azimuth(self, phi):
         """
         Helper function to ensure the azimuthal coordinate stays within
         [0,2π).
         """
-        phi[phi < 0] += 2 * numpy.pi
-        phi[phi >= 2 * numpy.pi] -= 2 * numpy.pi
+        phi[phi < 0] += 2 * np.pi
+        phi[phi >= 2 * np.pi] -= 2 * np.pi
         return phi
 
     def to_uniform_patch(self, coverage):
@@ -380,15 +380,15 @@ class HealpixSky:
         defined as the region that encloses a given probability in the original map.
         """
         uniform_patch = copy.deepcopy(self)
-        non_zero_ind = numpy.flatnonzero(uniform_patch.pix_probs)
-        dtype = numpy.dtype([("index", numpy.ndarray), ("prob", numpy.float64)])
+        non_zero_ind = np.flatnonzero(uniform_patch.pix_probs)
+        dtype = np.dtype([("index", np.ndarray), ("prob", np.float64)])
         prob = uniform_patch.pix_probs[non_zero_ind]
-        ind_prob = numpy.array(list(zip(non_zero_ind, prob, strict=True)), dtype=dtype)
-        ind_prob_sorted = numpy.sort(ind_prob, order="prob")
-        prob = numpy.sort(prob)
+        ind_prob = np.array(list(zip(non_zero_ind, prob, strict=True)), dtype=dtype)
+        ind_prob_sorted = np.sort(ind_prob, order="prob")
+        prob = np.sort(prob)
         ind_prob_rev_sorted = ind_prob_sorted[::-1]
         list_ind = [(ind_prob_rev_sorted[i][0]) for i in range(len(ind_prob_sorted))]
-        cum_sum_prob = numpy.cumsum(prob[::-1])
+        cum_sum_prob = np.cumsum(prob[::-1])
         covered_sky = cum_sum_prob[cum_sum_prob < coverage]
         uniform_patch.pix_probs[list_ind[: len(covered_sky)]] = 1 / len(covered_sky)
         uniform_patch.pix_probs[uniform_patch.pix_probs != 1 / len(covered_sky)] = 0
@@ -397,7 +397,7 @@ class HealpixSky:
     def rvs(self, size):
         # First of all, draw a random sample of pixel indices following the
         # given probabilities. This is the trivial part of the algorithm.
-        pix_indices = numpy.random.choice(
+        pix_indices = np.random.choice(
             self.healpix_map.npix, p=self.pix_probs, size=size
         )
 
@@ -422,16 +422,16 @@ class HealpixSky:
         # Find ranges of azimuthal angle. `arctan2()` produces angles in the
         # range [-π,π] which is not the right convention, so fix that right
         # away.
-        boundaries_phi = numpy.arctan2(boundaries_vec[:, 1, :], boundaries_vec[:, 0, :])
+        boundaries_phi = np.arctan2(boundaries_vec[:, 1, :], boundaries_vec[:, 0, :])
         del boundaries_vec
-        boundaries_phi[boundaries_phi < 0] += 2 * numpy.pi
+        boundaries_phi[boundaries_phi < 0] += 2 * np.pi
         boundaries_phi_min = boundaries_phi.min(axis=1)
         boundaries_phi_max = boundaries_phi.max(axis=1)
         # Pixels that straddle phi = 0 need a special treatment :( Shift them
         # by 90 deg so that they are not straddlers for the time being.
         # We will shift the corresponding samples back after drawing them.
-        straddler_mask = (boundaries_phi_max - boundaries_phi_min) > numpy.pi / 2
-        boundaries_phi[straddler_mask, :] -= numpy.pi / 2
+        straddler_mask = (boundaries_phi_max - boundaries_phi_min) > np.pi / 2
+        boundaries_phi[straddler_mask, :] -= np.pi / 2
         boundaries_phi[straddler_mask, :] = self.normalize_azimuth(
             boundaries_phi[straddler_mask, :]
         )
@@ -443,18 +443,18 @@ class HealpixSky:
         )
         del boundaries_phi
 
-        final_thetas = numpy.array([])
-        final_phis = numpy.array([])
+        final_thetas = np.array([])
+        final_phis = np.array([])
 
         # Here comes the rejection sampling.
         while len(pix_indices) > 0:
-            random_thetas = numpy.arccos(
-                numpy.random.uniform(boundaries_z_min, boundaries_z_max)
+            random_thetas = np.arccos(
+                np.random.uniform(boundaries_z_min, boundaries_z_max)
             )
-            random_phis = numpy.random.uniform(boundaries_phi_min, boundaries_phi_max)
+            random_phis = np.random.uniform(boundaries_phi_min, boundaries_phi_max)
 
             # Now we can undo the shift for the straddlers. Ugly!
-            random_phis[straddler_mask] += numpy.pi / 2
+            random_phis[straddler_mask] += np.pi / 2
             random_phis[straddler_mask] = self.normalize_azimuth(
                 random_phis[straddler_mask]
             )
@@ -462,13 +462,13 @@ class HealpixSky:
             # Find which points fall inside their pixels.
             sampled_indices = self.healpix_map.ang2pix(random_thetas, random_phis)
             acceptance_mask = sampled_indices == pix_indices
-            final_thetas = numpy.concatenate(
+            final_thetas = np.concatenate(
                 (final_thetas, random_thetas[acceptance_mask])
             )
-            final_phis = numpy.concatenate((final_phis, random_phis[acceptance_mask]))
+            final_phis = np.concatenate((final_phis, random_phis[acceptance_mask]))
 
             # Iterate if we are still missing some pixels.
-            rej_mask = numpy.logical_not(acceptance_mask)
+            rej_mask = np.logical_not(acceptance_mask)
             pix_indices = pix_indices[rej_mask]
             boundaries_z_min = boundaries_z_min[rej_mask]
             boundaries_z_max = boundaries_z_max[rej_mask]
@@ -479,7 +479,7 @@ class HealpixSky:
         # Convert back to the radec convention
         radec = FieldArray(size, dtype=[("ra", "<f8"), ("dec", "<f8")])
         radec["ra"] = final_phis
-        radec["dec"] = numpy.pi / 2 - final_thetas
+        radec["dec"] = np.pi / 2 - final_thetas
         return radec
 
 

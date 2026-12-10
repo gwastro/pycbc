@@ -23,7 +23,7 @@ import argparse
 import logging
 import os
 
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc.types import MultiDetOptionAction
@@ -268,7 +268,7 @@ for ifo in opts.ifo_list:
 
     logger.info("Generating strain for the Detector:%s", ifo)
     if opts.fake_strain_seed[ifo] is None:
-        rseed = numpy.random.randint(1e8)
+        rseed = np.random.randint(1e8)
     else:
         rseed = opts.fake_strain_seed[ifo]
 

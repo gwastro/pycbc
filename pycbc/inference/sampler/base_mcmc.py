@@ -29,7 +29,7 @@ import os
 import signal
 from abc import ABCMeta, abstractmethod, abstractproperty
 
-import numpy
+import numpy as np
 
 from pycbc.filter import autocorrelation
 from pycbc.inference.io import loadfile, validate_checkpoint_files
@@ -108,11 +108,11 @@ def blob_data_to_dict(stat_names, blobs):
         Each array will have shape ``nwalkers x niterations``.
 
     """
-    blobs = numpy.asarray(blobs)
+    blobs = np.asarray(blobs)
     # if the model only returns a single stat, emcee squeezes out the trailing
     # axis; restore it so that stats can be indexed on the last axis
     if blobs.ndim == 2:
-        blobs = blobs[:, :, numpy.newaxis]
+        blobs = blobs[:, :, np.newaxis]
     assert blobs.shape[-1] == len(stat_names), (
         "number of stat names must match the size of the last axis of blobs"
     )
@@ -300,7 +300,7 @@ class BaseMCMC(metaclass=ABCMeta):
             # effective samples
             if self.target_eff_nsamples is not None:
                 target_samps_per_chain = int(
-                    numpy.ceil(self.target_eff_nsamples / self.nchains)
+                    np.ceil(self.target_eff_nsamples / self.nchains)
                 )
                 if n <= target_samps_per_chain:
                     raise ValueError(
@@ -423,13 +423,13 @@ class BaseMCMC(metaclass=ABCMeta):
                 samples = self.model.sampling_transforms.apply(samples)
         # draw random samples if samples are not provided
         else:
-            nsamples = numpy.prod(self.base_shape)
+            nsamples = np.prod(self.base_shape)
             samples = self.model.prior_rvs(size=nsamples, prior=prior).reshape(
                 self.base_shape
             )
         # store as ND array with shape [base_shape] x nparams
         ndim = len(self.variable_params)
-        p0 = numpy.ones([*list(self.base_shape), ndim])
+        p0 = np.ones([*list(self.base_shape), ndim])
         for i, param in enumerate(self.sampling_params):
             p0[..., i] = samples[param]
         self._p0 = p0
@@ -824,7 +824,7 @@ class BaseMCMC(metaclass=ABCMeta):
         # convert to a list of tuples so we can use map function
         params = list(flattened_samples.keys())
         size = flattened_samples[params[0]].size
-        logj = numpy.zeros(size)
+        logj = np.zeros(size)
         for ii in range(size):
             these_samples = {p: flattened_samples[p][ii] for p in params}
             these_samples = self.model.sampling_transforms.apply(these_samples)
@@ -864,7 +864,7 @@ class EnsembleSupport:
         acls = self.raw_acls
         if acls is None:
             return None
-        return numpy.array(list(acls.values())).max()
+        return np.array(list(acls.values())).max()
 
     @property
     def effective_nsamples(self):
@@ -877,7 +877,7 @@ class EnsembleSupport:
             return 0
         act = self.act
         if act is None:
-            act = numpy.inf
+            act = np.inf
         start_iter = 0 if self.burn_in is None else self.burn_in.burn_in_iteration
         nperwalker = nsamples_in_chain(start_iter, act, self.niterations)
         if self.burn_in is not None:
@@ -948,7 +948,7 @@ def ensemble_compute_acf(
             if per_walker:
                 # just call myself with a single walker
                 if walkers is None:
-                    walkers = numpy.arange(fp.nwalkers)
+                    walkers = np.arange(fp.nwalkers)
                 arrays = [
                     ensemble_compute_acf(
                         filename,
@@ -960,7 +960,7 @@ def ensemble_compute_acf(
                     )[param]
                     for ii in walkers
                 ]
-                acfs[param] = numpy.vstack(arrays)
+                acfs[param] = np.vstack(arrays)
             else:
                 samples = fp.read_raw_samples(
                     param,
@@ -1019,12 +1019,12 @@ def ensemble_compute_acl(filename, start_index=None, end_index=None, min_nsample
             samples = samples.mean(axis=0)
             # if < min number of samples, just set to inf
             if samples.size < min_nsamples:
-                acl = numpy.inf
+                acl = np.inf
             else:
                 acl = autocorrelation.calculate_acl(samples)
             if acl <= 0:
-                acl = numpy.inf
+                acl = np.inf
             acls[param] = acl
-        maxacl = numpy.array(list(acls.values())).max()
+        maxacl = np.array(list(acls.values())).max()
         logger.info("ACT: %s", str(maxacl * fp.thinned_by))
     return acls

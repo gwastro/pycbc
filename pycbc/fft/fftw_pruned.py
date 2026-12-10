@@ -19,7 +19,7 @@ twiddle factors.
 import ctypes
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.types
 from pycbc.libutils import get_ctypes_library
@@ -75,7 +75,7 @@ def plan_transpose(N1, N2):
     rows = N1
     cols = N2
 
-    iodim = numpy.zeros(6, dtype=numpy.int32)
+    iodim = np.zeros(6, dtype=np.int32)
     iodim[0] = rows
     iodim[1] = 1
     iodim[2] = cols
@@ -84,8 +84,8 @@ def plan_transpose(N1, N2):
     iodim[5] = 1
 
     N = N1 * N2
-    vin = pycbc.types.zeros(N, dtype=numpy.complex64)
-    vout = pycbc.types.zeros(N, dtype=numpy.complex64)
+    vin = pycbc.types.zeros(N, dtype=np.complex64)
+    vout = pycbc.types.zeros(N, dtype=np.complex64)
 
     f = float_lib.fftwf_plan_guru_dft
     f.argtypes = [
@@ -121,8 +121,8 @@ def plan_first_phase(N1, N2):
 
     """
     N = N1 * N2
-    vin = pycbc.types.zeros(N, dtype=numpy.complex64)
-    vout = pycbc.types.zeros(N, dtype=numpy.complex64)
+    vin = pycbc.types.zeros(N, dtype=np.complex64)
+    vout = pycbc.types.zeros(N, dtype=np.complex64)
     f = float_lib.fftwf_plan_many_dft
     f.argtypes = [
         ctypes.c_int,
@@ -206,12 +206,12 @@ def second_phase(invec, indices, N1, N2):
     out : array of floats
 
     """
-    invec = numpy.array(invec.data, copy=False)
+    invec = np.array(invec.data, copy=False)
     NI = len(indices)  # pylint:disable=unused-variable
     N1 = int(N1)
     N2 = int(N2)
-    out = numpy.zeros(len(indices), dtype=numpy.complex64)
-    indices = numpy.array(indices, dtype=numpy.uint32)
+    out = np.zeros(len(indices), dtype=np.complex64)
+    indices = np.array(indices, dtype=np.uint32)
 
     # Note, the next step if this needs to be faster is to invert the loops
     second_phase_cython(N1, N2, NI, indices, out, invec)
@@ -252,7 +252,7 @@ fft_transpose = fft_transpose_fftw
 
 def splay(vec):
     """Determine two lengths to split stride the input vector by"""
-    N2 = 2 ** int(numpy.log2(len(vec)) / 2)
+    N2 = 2 ** int(np.log2(len(vec)) / 2)
     N1 = len(vec) / N2
     return N1, N2
 

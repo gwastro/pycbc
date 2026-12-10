@@ -19,7 +19,7 @@
 import logging
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("agg")
@@ -70,7 +70,7 @@ for param_name in parameters:
             thin_interval=1,
         )
         acl = autocorrelation.calculate_acl(y[param_name], dtype=int)
-        if acl == numpy.inf:
+        if acl == np.inf:
             acl = fp.niterations
         acl *= fp.thinned_by
         acls.append(acl)

@@ -61,7 +61,7 @@ in particular that whichever backend is the default will be tested twice, once a
 
 import unittest
 
-import numpy
+import numpy as np
 from numpy import complex64, complex128, dtype, float32, float64, real
 from numpy.random import randn
 
@@ -350,12 +350,12 @@ def _test_raise_excep_fft(test_case, inarr, outarr, other_args=None):
         tc.assertRaises(ValueError, pycbc.fft.fft, *args)
         tc.assertRaises(ValueError, class_fft, *args)
         # If we give an output array that isn't a PyCBC type, raise TypeError:
-        out_badtype = numpy.zeros(len(outarr), dtype=outarr.dtype)
+        out_badtype = np.zeros(len(outarr), dtype=outarr.dtype)
         args = [inarr, out_badtype]
         tc.assertRaises(TypeError, pycbc.fft.fft, *args)
         tc.assertRaises(TypeError, class_fft, *args)
         # If we give an input array that isn't a PyCBC type, raise TypeError:
-        in_badtype = numpy.zeros(len(inarr), dtype=inarr.dtype)
+        in_badtype = np.zeros(len(inarr), dtype=inarr.dtype)
         args = [in_badtype, outarr]
         tc.assertRaises(TypeError, pycbc.fft.fft, *args)
         tc.assertRaises(TypeError, class_fft, *args)
@@ -417,12 +417,12 @@ def _test_raise_excep_ifft(test_case, inarr, outarr, other_args=None):
             tc.assertRaises((ValueError, KeyError), class_ifft, *args)
 
         # If we give an output array that isn't a PyCBC type, raise TypeError:
-        out_badtype = numpy.zeros(len(outarr), dtype=outarr.dtype)
+        out_badtype = np.zeros(len(outarr), dtype=outarr.dtype)
         args = [inarr, out_badtype]
         tc.assertRaises(TypeError, pycbc.fft.ifft, *args)
         tc.assertRaises(TypeError, class_ifft, *args)
         # If we give an input array that isn't a PyCBC type, raise TypeError:
-        in_badtype = numpy.zeros(len(inarr), dtype=inarr.dtype)
+        in_badtype = np.zeros(len(inarr), dtype=inarr.dtype)
         args = [in_badtype, outarr]
         tc.assertRaises(TypeError, pycbc.fft.ifft, *args)
         tc.assertRaises(TypeError, class_ifft, *args)

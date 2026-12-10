@@ -1,7 +1,7 @@
 import logging
 
 import h5py
-import numpy
+import numpy as np
 
 from pycbc import conversions as conv
 from pycbc.events import triggers
@@ -77,11 +77,11 @@ def read_template_bank_param(spec_d, bankf):
     """
     with h5py.File(bankf, "r") as bank:
         # All the templates
-        tids = numpy.arange(len(bank["mass1"]))
+        tids = np.arange(len(bank["mass1"]))
         # Get param vals
         logger.info("Getting %s values from bank", spec_d["param"])
         parvals = bankconv.get_bank_property(spec_d["param"], bank, tids)
-    counts, edges = numpy.histogram(parvals, bins=spec_d["bin_edges"])
+    counts, edges = np.histogram(parvals, bins=spec_d["bin_edges"])
     bank_data = {"bin_edges": edges, "tcounts": counts, "num_t": counts.sum()}
     logger.info("Binned template counts: %s", counts)
 
@@ -123,7 +123,7 @@ def trials_type(ntriggered, nactive):
 
 def signal_pdf_from_snr(netsnr, thresh):
     """FGMC approximate signal distribution ~ SNR ** -4"""
-    return numpy.exp(fgmcfun.log_rho_fg_analytic(netsnr, thresh))
+    return np.exp(fgmcfun.log_rho_fg_analytic(netsnr, thresh))
 
 
 def signal_rate_rescale(horizons, ref_dhor):
@@ -180,7 +180,7 @@ def template_param_bin_pa(padata, trdata, horizons):
     massspin = (trdata["mass1"], trdata["mass2"], trdata["spin1z"], trdata["spin2z"])
     trig_param = triggers.get_param(padata.spec["param"], None, *massspin)
     # NB digitize gives '1' for first bin, '2' for second etc.
-    bind = numpy.digitize(trig_param, padata.bank["bin_edges"]) - 1
+    bind = np.digitize(trig_param, padata.bank["bin_edges"]) - 1
     logger.debug("Trigger %s is in bin %i", padata.spec["param"], bind)
 
     # Get noise rate density
@@ -226,7 +226,7 @@ def template_param_bin_types_pa(padata, trdata, horizons):
     massspin = (trdata["mass1"], trdata["mass2"], trdata["spin1z"], trdata["spin2z"])
     trig_param = triggers.get_param(padata.spec["param"], None, *massspin)
     # NB digitize gives '1' for first bin, '2' for second etc.
-    bind = numpy.digitize(trig_param, padata.bank["bin_edges"]) - 1
+    bind = np.digitize(trig_param, padata.bank["bin_edges"]) - 1
     logger.debug("Trigger %s is in bin %i", padata.spec["param"], bind)
 
     # Get noise rate density

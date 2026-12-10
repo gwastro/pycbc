@@ -16,28 +16,28 @@
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc.coordinates import space
 
 seed = 8202
-numpy.random.seed(seed)
+np.random.seed(seed)
 
 # ranges to draw random numbers for each parameter
 RANGES = {
     "tc_geo": (1126259462.43, 1426259462.43),
-    "ra": (0.0, 2 * numpy.pi),
-    "dec": (-numpy.pi / 2, numpy.pi / 2),
-    "polarization_geo": (0.0, 2 * numpy.pi),
+    "ra": (0.0, 2 * np.pi),
+    "dec": (-np.pi / 2, np.pi / 2),
+    "polarization_geo": (0.0, 2 * np.pi),
     "tc_ssb": (1126259462.43, 1426259462.43),
-    "eclipticlongitude_ssb": (0.0, 2 * numpy.pi),
-    "eclipticlatitude_ssb": (-numpy.pi / 2, numpy.pi / 2),
-    "polarization_ssb": (0.0, 2 * numpy.pi),
+    "eclipticlongitude_ssb": (0.0, 2 * np.pi),
+    "eclipticlatitude_ssb": (-np.pi / 2, np.pi / 2),
+    "polarization_ssb": (0.0, 2 * np.pi),
     "tc_lisa": (1126259462.43, 1426259462.43),
-    "eclipticlongitude_lisa": (0.0, 2 * numpy.pi),
-    "eclipticlatitude_lisa": (-numpy.pi / 2, numpy.pi / 2),
-    "polarization_lisa": (0.0, 2 * numpy.pi),
+    "eclipticlongitude_lisa": (0.0, 2 * np.pi),
+    "eclipticlatitude_lisa": (-np.pi / 2, np.pi / 2),
+    "polarization_lisa": (0.0, 2 * np.pi),
 }
 
 
@@ -46,7 +46,7 @@ def almost_equal(derived_val, check_val, precision=1e-2):
     Checks whether the difference in the derived and check values are less
     than the given precision.
     """
-    allpass = numpy.allclose(derived_val, check_val, atol=precision)
+    allpass = np.allclose(derived_val, check_val, atol=precision)
     if not allpass:
         absdiff = abs(derived_val - check_val)
         maxidx = absdiff.argmax()
@@ -61,7 +61,7 @@ def curve_similarity(curve_1, curve_2):
     Using the Euclidean distance to check
     the similarity between two curves.
     """
-    return numpy.linalg.norm(curve_1 - curve_2)
+    return np.linalg.norm(curve_1 - curve_2)
 
 
 class TestParams(unittest.TestCase):
@@ -71,7 +71,7 @@ class TestParams(unittest.TestCase):
 
         # generate some random points
         random_params = {
-            p: numpy.random.uniform(*RANGES[p], size=self.numtests) for p in RANGES
+            p: np.random.uniform(*RANGES[p], size=self.numtests) for p in RANGES
         }
         self.tc_ssb = random_params["tc_ssb"]
         self.eclipticlongitude_ssb = random_params["eclipticlongitude_ssb"]
@@ -274,13 +274,13 @@ class TestParams(unittest.TestCase):
             # in order to almost co-align and co-locate both 2 detectors.
             fine_tunning = 7992204.094271309
             OMEGA_0 = 1.99098659277e-7  # noqa: N806
-            yangle = numpy.pi / 2 + fine_tunning * OMEGA_0
+            yangle = np.pi / 2 + fine_tunning * OMEGA_0
             add_detector_on_earth(
                 name="D1",
                 longitude=1.8895427761465164,
                 latitude=0.11450614784814996,
                 yangle=yangle,
-                xangle=yangle + numpy.pi / 3,
+                xangle=yangle + np.pi / 3,
                 height=0,
             )
 
@@ -296,7 +296,7 @@ class TestParams(unittest.TestCase):
             params["spin1z"] = 0.0
             params["spin2z"] = 0.0
             params["distance"] = 410
-            params["inclination"] = numpy.pi / 2  # edge-on
+            params["inclination"] = np.pi / 2  # edge-on
             params["t_obs_start"] = 1 * YRSID_SI
             params["delta_f"] = 1.0 / params["t_obs_start"]
             params["f_lower"] = 1e-4
@@ -312,34 +312,32 @@ class TestParams(unittest.TestCase):
             amp_LISA3_psi = []  # noqa: N806
             phase_diff_psi = []
 
-            for polarization_lisa in numpy.linspace(
-                0, 2 * numpy.pi, endpoint=False, num=nx
-            ):
+            for polarization_lisa in np.linspace(0, 2 * np.pi, endpoint=False, num=nx):
                 (
                     params["tc"],
                     params["eclipticlongitude"],
                     params["eclipticlatitude"],
                     params["polarization"],
                 ) = space.lisa_to_ssb(
-                    t_lisa, 0, numpy.pi / 4, polarization_lisa, params["t_offset"]
+                    t_lisa, 0, np.pi / 4, polarization_lisa, params["t_offset"]
                 )
 
                 bbhx_fd = get_fd_det_waveform(
                     ifos=["LISA_A", "LISA_E", "LISA_T"], **params
                 )
                 lisa_X_fd = (  # noqa: N806
-                    -numpy.sqrt(2) / 2 * bbhx_fd["LISA_A"]
-                    + numpy.sqrt(6) / 6 * bbhx_fd["LISA_E"]
-                    + numpy.sqrt(3) / 3 * bbhx_fd["LISA_T"]
+                    -np.sqrt(2) / 2 * bbhx_fd["LISA_A"]
+                    + np.sqrt(6) / 6 * bbhx_fd["LISA_E"]
+                    + np.sqrt(3) / 3 * bbhx_fd["LISA_T"]
                 )
                 lisa_Y_fd = (  # noqa: N806
-                    -numpy.sqrt(6) / 3 * bbhx_fd["LISA_E"]
-                    + numpy.sqrt(3) / 3 * bbhx_fd["LISA_T"]
+                    -np.sqrt(6) / 3 * bbhx_fd["LISA_E"]
+                    + np.sqrt(3) / 3 * bbhx_fd["LISA_T"]
                 )
                 lisa_Z_fd = (  # noqa: N806
-                    numpy.sqrt(2) / 2 * bbhx_fd["LISA_A"]
-                    + numpy.sqrt(6) / 6 * bbhx_fd["LISA_E"]
-                    + numpy.sqrt(3) / 3 * bbhx_fd["LISA_T"]
+                    np.sqrt(2) / 2 * bbhx_fd["LISA_A"]
+                    + np.sqrt(6) / 6 * bbhx_fd["LISA_E"]
+                    + np.sqrt(3) / 3 * bbhx_fd["LISA_T"]
                 )
                 channel_xyz_fd = {
                     "LISA_X": lisa_X_fd,
@@ -359,7 +357,7 @@ class TestParams(unittest.TestCase):
                 params_3g["ra"] = ra
                 params_3g["dec"] = dec
                 params_3g["polarization"] = polarization_geo
-                params_3g["coa_phase"] = numpy.pi / 2 - params["coa_phase"]
+                params_3g["coa_phase"] = np.pi / 2 - params["coa_phase"]
 
                 E3_signal = strain_generator(  # noqa: N806
                     det="D1",
@@ -380,30 +378,30 @@ class TestParams(unittest.TestCase):
                 # window can still span several bins, and phase evolves fast
                 # enough at f_ref for these masses that which of those bins
                 # gets used matters.
-                index_E3 = numpy.argmin(  # noqa: N806
-                    numpy.abs(
+                index_E3 = np.argmin(  # noqa: N806
+                    np.abs(
                         E3_signal_fd["DIY_E3"].sample_frequencies - params_3g["f_ref"]
                     )
                 )
-                index_LISA3 = numpy.argmin(  # noqa: N806
-                    numpy.abs(bbhx_fd["LISA_A"].sample_frequencies - params["f_ref"])
+                index_LISA3 = np.argmin(  # noqa: N806
+                    np.abs(bbhx_fd["LISA_A"].sample_frequencies - params["f_ref"])
                 )
                 val_E3 = E3_signal_fd["DIY_E3"][index_E3]  # noqa: N806
                 val_LISA3 = channel_xyz_fd["LISA_Z"][index_LISA3]  # noqa: N806
 
-                amp_E3_psi.append(numpy.abs(val_E3))
-                amp_LISA3_psi.append(numpy.abs(val_LISA3))
+                amp_E3_psi.append(np.abs(val_E3))
+                amp_LISA3_psi.append(np.abs(val_LISA3))
                 # Compare phase through the angle of E3 relative to LISA-Z,
                 # instead of differencing two independently-computed
                 # `numpy.angle` values in degrees: two phases that are a
                 # fraction of a degree apart, but fall on either side of the
                 # +-180 deg branch cut, would otherwise show up as a
                 # spurious ~360 deg difference.
-                phase_diff_psi.append(numpy.angle(val_E3 * numpy.conj(val_LISA3)))
+                phase_diff_psi.append(np.angle(val_E3 * np.conj(val_LISA3)))
 
             dist_amp = curve_similarity(
-                amp_E3_psi / numpy.mean(amp_E3_psi),
-                amp_LISA3_psi / numpy.mean(amp_LISA3_psi),
+                amp_E3_psi / np.mean(amp_E3_psi),
+                amp_LISA3_psi / np.mean(amp_LISA3_psi),
             )
             # E3 and LISA-Z are generated from different waveform models
             # (IMRPhenomD vs BBHX_PhenomD) with different reference-phase
@@ -418,9 +416,9 @@ class TestParams(unittest.TestCase):
             # relative phase across the polarization-angle sweep and check
             # how much it scatters around its mean, rather than comparing
             # its absolute value to a hard-coded number.
-            phase_diff_psi = numpy.unwrap(phase_diff_psi)
-            phase_resid_std = numpy.rad2deg(
-                numpy.std(phase_diff_psi - numpy.mean(phase_diff_psi))
+            phase_diff_psi = np.unwrap(phase_diff_psi)
+            phase_resid_std = np.rad2deg(
+                np.std(phase_diff_psi - np.mean(phase_diff_psi))
             )
             # Here we compare the amplitude as a function of the
             # polarization angle in the LISA frame, because E3 and LISA-Z are
@@ -431,7 +429,7 @@ class TestParams(unittest.TestCase):
             # frame transform functions work correctly. Users can modify
             # this script to plot amp_E3_psi, amp_LISA3_psi, and
             # phase_diff_psi to inspect the curves directly.
-            if (numpy.abs(dist_amp - 0.2838670151034317) < 1e-2) and (
+            if (np.abs(dist_amp - 0.2838670151034317) < 1e-2) and (
                 phase_resid_std < 2.0
             ):
                 passed = True

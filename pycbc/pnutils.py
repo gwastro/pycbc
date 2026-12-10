@@ -30,7 +30,7 @@ between quantities.
 
 import logging
 
-import numpy
+import numpy as np
 from scipy.optimize import bisect, brentq, minimize
 
 from pycbc import conversions, libutils
@@ -43,7 +43,7 @@ lalsim = libutils.import_optional("lalsimulation")
 
 def nearest_larger_binary_number(input_len):
     """Return the nearest binary number larger than input_len."""
-    return int(2 ** numpy.ceil(numpy.log2(input_len)))
+    return int(2 ** np.ceil(np.log2(input_len)))
 
 
 def chirp_distance(dist, mchirp, ref_mass=1.4):
@@ -162,8 +162,8 @@ def mass1_mass2_spin1z_spin2z_to_beta_sigma_gamma(mass1, mass2, spin1z, spin2z):
     _, eta = mass1_mass2_to_mtotal_eta(mass1, mass2)
     # get_beta_sigma_from_aligned_spins() takes
     # the spin of the heaviest body first
-    heavy_spin = numpy.where(mass2 <= mass1, spin1z, spin2z)
-    light_spin = numpy.where(mass2 > mass1, spin1z, spin2z)
+    heavy_spin = np.where(mass2 <= mass1, spin1z, spin2z)
+    light_spin = np.where(mass2 > mass1, spin1z, spin2z)
     beta, sigma, gamma = get_beta_sigma_from_aligned_spins(eta, heavy_spin, light_spin)
     return beta, sigma, gamma
 
@@ -267,7 +267,7 @@ def f_bkl_isco(m1, m2):
 
     """
     # q is defined to be in [0,1] for this formula
-    q = numpy.minimum(m1 / m2, m2 / m1)
+    q = np.minimum(m1 / m2, m2 / m1)
     return f_schwarz_isco(m1 + m2) * (1 + 2.8 * q - 2.6 * q * q + 0.8 * q * q * q)
 
 
@@ -397,7 +397,7 @@ def _get_freq(freqfunc, m1, m2, s1z, s2z):
 
 
 # vectorize to enable calls with numpy arrays
-_vec_get_freq = numpy.vectorize(_get_freq)
+_vec_get_freq = np.vectorize(_get_freq)
 
 
 def get_freq(freqfunc, m1, m2, s1z, s2z):
@@ -466,7 +466,7 @@ def _get_final_freq(approx, m1, m2, s1z, s2z):
 
 
 # vectorize to enable calls with numpy arrays
-_vec_get_final_freq = numpy.vectorize(_get_final_freq)
+_vec_get_final_freq = np.vectorize(_get_final_freq)
 
 
 def get_final_freq(approx, m1, m2, s1z, s2z):
@@ -640,7 +640,7 @@ def _get_imr_duration(m1, m2, s1z, s2z, f_low, approximant="SEOBNRv4"):
     return time_length * 1.1 * scale
 
 
-get_imr_duration = numpy.vectorize(_get_imr_duration)
+get_imr_duration = np.vectorize(_get_imr_duration)
 
 
 def get_inspiral_tf(
@@ -725,8 +725,8 @@ def get_inspiral_tf(
             )
     else:
         raise ValueError(f"Approximant {approximant} not supported")
-    track_f = numpy.logspace(numpy.log10(f_low), numpy.log10(f_high), n_points)
-    tof_func_vec = numpy.vectorize(tof_func)
+    track_f = np.logspace(np.log10(f_low), np.log10(f_high), n_points)
+    tof_func_vec = np.vectorize(tof_func)
     track_t = tc - tof_func_vec(track_f)
     return (track_t, track_f)
 
@@ -811,7 +811,7 @@ def _meco_frequency(m1, m2, chi1, chi2):
     return velocity_to_frequency(meco_velocity(m1, m2, chi1, chi2), m1 + m2)
 
 
-meco_frequency = numpy.vectorize(_meco_frequency)
+meco_frequency = np.vectorize(_meco_frequency)
 
 
 def _dtdv_coeffs(m1, m2, chi1, chi2):
@@ -854,7 +854,7 @@ def _dtdv_cutoff_velocity(m1, m2, chi1, chi2):
 
     def dtdv_func(v):
         x = dtdv7
-        x = v * x + dtdv6 + dtdv6log * 3.0 * numpy.log(v)
+        x = v * x + dtdv6 + dtdv6log * 3.0 * np.log(v)
         x = v * x + dtdv5
         x = v * x + dtdv4
         x = v * x + dtdv3
@@ -896,7 +896,7 @@ def energy_coefficients(m1, m2, s1z=0, s2z=0, phase_order=-1, spin_order=-1):
 
     _, eta = mass1_mass2_to_mchirp_eta(m1, m2)
 
-    ecof = numpy.zeros(phase_order + 1)
+    ecof = np.zeros(phase_order + 1)
     # Orbital terms
     if phase_order >= 0:
         ecof[0] = 1.0
@@ -967,7 +967,7 @@ def energy(v, mass1, mass2, s1z=0, s2z=0, phase_order=-1, spin_order=-1):
     _, eta = mass1_mass2_to_mchirp_eta(mass1, mass2)
     amp = -(1.0 / 2.0) * eta
     e = 0.0
-    for i in numpy.arange(0, len(ecof), 1):
+    for i in np.arange(0, len(ecof), 1):
         e += v ** (i + 2.0) * ecof[i]
 
     return e * amp
@@ -978,7 +978,7 @@ def meco2(m1, m2, s1z=0, s2z=0, phase_order=-1, spin_order=-1):
 
     def test(v):
         de = 0
-        for i in numpy.arange(0, len(ecof), 1):
+        for i in np.arange(0, len(ecof), 1):
             de += v ** (i + 1.0) * ecof[i] * (i + 2)
 
         return de
@@ -1044,7 +1044,7 @@ def hybrid_energy(v, m1, m2, chi1, chi2, qm1, qm2):
         The hybrid energy as a function of v
 
     """
-    pi_sq = numpy.pi**2
+    pi_sq = np.pi**2
     v2, v3, v4, v5, v6, v7 = v**2, v**3, v**4, v**5, v**6, v**7
     chi1_sq, chi2_sq = chi1**2, chi2**2
     m1, m2 = float(m1), float(m2)
@@ -1056,7 +1056,7 @@ def hybrid_energy(v, m1, m2, chi1, chi2, qm1, qm2):
     m2_2, m2_4 = m2**2, m2**4
 
     chi = (chi1 * m1 + chi2 * m2) / M
-    Kerr = -1.0 + (1.0 - 2.0 * v2 * (1.0 - chi * v3) ** (1.0 / 3.0)) / numpy.sqrt(  # noqa: N806
+    Kerr = -1.0 + (1.0 - 2.0 * v2 * (1.0 - chi * v3) ** (1.0 / 3.0)) / np.sqrt(  # noqa: N806
         (1.0 - chi * v3) * (1.0 + chi * v3 - 3.0 * v2 * (1 - chi * v3) ** (1.0 / 3.0))
     )
 

@@ -9,10 +9,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 from matplotlib import pyplot as plt
 from scipy.special import erf, erfinv
 
@@ -129,13 +129,13 @@ else:
 
 if h_inc_back_num == 0:
     bstat = f["background/stat"][:]
-    fap = 1 - numpy.exp(
+    fap = 1 - np.exp(
         -conv.sec_to_year(f.attrs["foreground_time"]) / f["background/ifar"][:]
     )
     dec = f["background/decimation_factor"][:]
 else:
     bstat = f[f"background_h{h_inc_back_num}/stat"][:]
-    fap = 1 - numpy.exp(
+    fap = 1 - np.exp(
         -conv.sec_to_year(f.attrs[f"foreground_time_h{h_inc_back_num}"])
         / f[f"background_h{h_inc_back_num}/ifar"][:]
     )
@@ -166,7 +166,7 @@ else:
 
 bin_size = args.bin_size or (maximum - minimum) / 100.0
 
-bins = numpy.arange(minimum, maximum + bin_size, bin_size)
+bins = np.arange(minimum, maximum + bin_size, bin_size)
 
 # plot background minus foreground
 exc_binweights = dec_exc / conv.sec_to_year(f.attrs["background_time_exc"])
@@ -207,23 +207,23 @@ if fstat is not None and not args.closed_box:
     # We need to plot a histogram "errorbar" with the hierarchically
     # removed foreground triggers in purple.
     if h_iterations > 0:
-        fstat_h_rm = numpy.array([], dtype=float)
+        fstat_h_rm = np.array([], dtype=float)
 
         # Since there is only one background bin we can just remove
         # hierarchically removed triggers from highest ranking statistic
         # to lower ranking statistic.
         for _ in range(h_inc_back_num):
             rm_idx = fstat.argmax()
-            fstat_h_rm = numpy.append(fstat_h_rm, fstat[rm_idx])
-            fstat = numpy.delete(fstat, rm_idx)
+            fstat_h_rm = np.append(fstat_h_rm, fstat[rm_idx])
+            fstat = np.delete(fstat, rm_idx)
 
         # Sort these so the plotting doesn't screw up.
-        fstat = numpy.sort(fstat)
-        fstat_h_rm = numpy.sort(fstat_h_rm)
+        fstat = np.sort(fstat)
+        fstat_h_rm = np.sort(fstat_h_rm)
 
         # Write "histogram" information.
-        left_h_rm = numpy.searchsorted(fstat_h_rm, le)
-        right_h_rm = numpy.searchsorted(fstat_h_rm, re)
+        left_h_rm = np.searchsorted(fstat_h_rm, le)
+        right_h_rm = np.searchsorted(fstat_h_rm, re)
 
         # Just use the top level foreground time if you want background
         # before h-removal.
@@ -251,8 +251,8 @@ if fstat is not None and not args.closed_box:
             color="#b66dff",
         )
 
-    left = numpy.searchsorted(fstat, le)
-    right = numpy.searchsorted(fstat, re)
+    left = np.searchsorted(fstat, le)
+    right = np.searchsorted(fstat, re)
     count = (right - left) / conv.sec_to_year(f.attrs["foreground_time"])
     plt.errorbar(
         bins[:-1] + bin_size / 2,
@@ -272,7 +272,7 @@ plt.ylabel("Trigger Rate (yr$^{-1})$")
 if args.x_min is not None:
     plt.xlim(xmin=args.x_min)
 else:
-    plt.xlim(xmin=numpy.floor(histpeak))
+    plt.xlim(xmin=np.floor(histpeak))
 plt.ylim(ymin=0.5 / conv.sec_to_year(f.attrs["background_time_exc"]))
 plt.grid()
 leg = plt.legend(fontsize=9)
@@ -291,8 +291,8 @@ if not args.closed_box:
         p2 = 1 - p_from_sigma(next_sig) / args.trials_factor
 
         # Search the fap data for these p values
-        x1 = numpy.searchsorted(fap[::-1], p1)
-        x2 = numpy.searchsorted(fap[::-1], p2)
+        x1 = np.searchsorted(fap[::-1], p1)
+        x2 = np.searchsorted(fap[::-1], p2)
 
         if x1 == x2:
             continue

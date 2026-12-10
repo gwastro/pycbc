@@ -30,7 +30,7 @@ vectors.
 import warnings
 from math import log, sqrt
 
-import numpy
+import numpy as np
 
 import pycbc.pnutils
 from pycbc.constants import MRSUN_SI, MTSUN_SI, PC_SI, PI
@@ -83,7 +83,7 @@ def findchirp_chirptime(m1, m2, fLower, porder=-1, s1z=0.0, s2z=0.0):
 
     # PN expansion parameter v evaluated at the lower frequency cutoff
     v = (PI * m_sec * fLower) ** (1.0 / 3.0)
-    lnv = numpy.log(v)
+    lnv = np.log(v)
 
     pfaN = phasing.v[0]
 
@@ -136,7 +136,7 @@ def spa_amplitude_factor(**kwds):
 
     amp0 = 4.0 * m1 * m2 / (1e6 * PC_SI) * MRSUN_SI * MTSUN_SI * sqrt(PI / 12.0)
 
-    fac = numpy.sqrt(-dETaN / FTaN) * amp0 * (piM ** (-7.0 / 6.0))
+    fac = np.sqrt(-dETaN / FTaN) * amp0 * (piM ** (-7.0 / 6.0))
     return -fac
 
 
@@ -150,8 +150,8 @@ def spa_tmplt_precondition(length, delta_f, kmin=0):
     """
     global _prec
     if _prec is None or _prec.delta_f != delta_f or len(_prec) < length:
-        v = numpy.arange(0, (kmin + length * 2), 1.0) * delta_f
-        v = numpy.power(v[1 : len(v)], -7.0 / 6.0)
+        v = np.arange(0, (kmin + length * 2), 1.0) * delta_f
+        v = np.power(v[1 : len(v)], -7.0 / 6.0)
         _prec = FrequencySeries(v, delta_f=delta_f, dtype=float32)
     return _prec[kmin : kmin + length]
 
@@ -160,7 +160,7 @@ def spa_tmplt_norm(psd, length, delta_f, f_lower):
     amp = spa_tmplt_precondition(length, delta_f)
     k_min = int(f_lower / delta_f)
     sigma = amp[k_min:length].numpy() ** 2.0 / psd[k_min:length].numpy()
-    norm_vec = numpy.zeros(length)
+    norm_vec = np.zeros(length)
     norm_vec[k_min:length] = sigma.cumsum() * 4.0 * delta_f
     return norm_vec
 
@@ -278,7 +278,7 @@ def spa_tmplt(**kwds):
 
         if not out:
             htilde = FrequencySeries(
-                zeros(n, dtype=numpy.complex64), delta_f=delta_f, copy=False
+                zeros(n, dtype=np.complex64), delta_f=delta_f, copy=False
             )
         else:
             if type(out) is not Array:
@@ -308,7 +308,7 @@ def spa_tmplt(**kwds):
     else:
         from .spa_tmplt_cpu import spa_tmplt_inline_sequence
 
-        htilde = numpy.empty(len(kwds["sample_points"]), dtype=numpy.complex64)
+        htilde = np.empty(len(kwds["sample_points"]), dtype=np.complex64)
         spa_tmplt_inline_sequence(
             piM,
             pfaN,

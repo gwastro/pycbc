@@ -118,9 +118,9 @@ def main():
     print(f"ratio (measured / predicted):          {ratio:.2f}x")
 
     if args.output_plot:
-        import matplotlib
+        import matplotlib as mpl
 
-        matplotlib.use("Agg")
+        mpl.use("Agg")
         import matplotlib.pyplot as plt
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.5))

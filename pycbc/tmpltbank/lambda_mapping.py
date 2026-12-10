@@ -16,7 +16,7 @@
 import logging
 import re
 
-import numpy
+import numpy as np
 
 import pycbc.libutils
 from pycbc.constants import MTSUN_SI, PI
@@ -183,28 +183,28 @@ def get_chirp_params(
         sngl_inp = True
         # If you care about speed, you aren't calling this function one entry
         # at a time.
-        mass1 = numpy.array([mass1])
-        mass2 = numpy.array([mass2])
-        spin1z = numpy.array([spin1z])
-        spin2z = numpy.array([spin2z])
+        mass1 = np.array([mass1])
+        mass2 = np.array([mass2])
+        spin1z = np.array([spin1z])
+        spin2z = np.array([spin2z])
         if quadparam1 is not None:
-            quadparam1 = numpy.array([quadparam1])
+            quadparam1 = np.array([quadparam1])
         if quadparam2 is not None:
-            quadparam2 = numpy.array([quadparam2])
+            quadparam2 = np.array([quadparam2])
         if lambda1 is not None:
-            lambda1 = numpy.array([lambda1])
+            lambda1 = np.array([lambda1])
         if lambda2 is not None:
-            lambda2 = numpy.array([lambda2])
+            lambda2 = np.array([lambda2])
         num_points = 1
 
     if quadparam1 is None:
-        quadparam1 = numpy.ones(len(mass1), dtype=float)
+        quadparam1 = np.ones(len(mass1), dtype=float)
     if quadparam2 is None:
-        quadparam2 = numpy.ones(len(mass1), dtype=float)
+        quadparam2 = np.ones(len(mass1), dtype=float)
     if lambda1 is None:
-        lambda1 = numpy.zeros(len(mass1), dtype=float)
+        lambda1 = np.zeros(len(mass1), dtype=float)
     if lambda2 is None:
-        lambda2 = numpy.zeros(len(mass1), dtype=float)
+        lambda2 = np.zeros(len(mass1), dtype=float)
 
     mass1_v = lal.CreateREAL8Vector(len(mass1))
     mass1_v.data[:] = mass1[:]
@@ -235,9 +235,9 @@ def get_chirp_params(
     )
 
     vec_len = lalsimulation.PN_PHASING_SERIES_MAX_ORDER + 1
-    phasing_vs = numpy.zeros([num_points, vec_len])
-    phasing_vlogvs = numpy.zeros([num_points, vec_len])
-    phasing_vlogvsqs = numpy.zeros([num_points, vec_len])
+    phasing_vs = np.zeros([num_points, vec_len])
+    phasing_vlogvs = np.zeros([num_points, vec_len])
+    phasing_vlogvsqs = np.zeros([num_points, vec_len])
 
     lng = len(mass1)
     jmp = lng * vec_len
@@ -253,7 +253,7 @@ def get_chirp_params(
     pim = PI * (mass1 + mass2) * MTSUN_SI
     pmf = pim * f0
     pmf13 = pmf ** (1.0 / 3.0)
-    logpim13 = numpy.log((pim) ** (1.0 / 3.0))
+    logpim13 = np.log((pim) ** (1.0 / 3.0))
 
     mapping = generate_inverse_mapping(order)
     lambdas = []

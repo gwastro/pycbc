@@ -6,7 +6,7 @@ import argparse
 import logging
 import os
 
-import numpy
+import numpy as np
 
 # we will make plots on a likely headless machine, so make sure matplotlib's
 # backend is set appropriately
@@ -112,7 +112,7 @@ pycbc.init_logging(args.verbose)
 
 if args.snr_opt_seed is not None and args.snr_opt_seed != "random":
     logger.info("Setting snr optimizer random seed.")
-    numpy.random.seed(int(args.snr_opt_seed))
+    np.random.seed(int(args.snr_opt_seed))
 
 # Input checking
 if args.snr_threshold != 4:
@@ -222,14 +222,14 @@ if args.snr_opt_include_candidate:
     spin1z_init = fp["spin1z"][()]
     spin2z_init = fp["spin2z"][()]
 
-    initial_point = numpy.array(
+    initial_point = np.array(
         [
             mchirp_init,
             eta_init,
             spin1z_init,
             spin2z_init,
         ]
-    )[numpy.newaxis]
+    )[np.newaxis]
 else:
     initial_point = None
 
@@ -281,7 +281,7 @@ for ifo in ifos:
     onsource_slice = slice(
         onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
     )
-    max_snr_idx = numpy.argmax(abs(snr_series_dict[ifo][onsource_slice]))
+    max_snr_idx = np.argmax(abs(snr_series_dict[ifo][onsource_slice]))
     max_snr_idx = max_snr_idx + onsource_idx - half_dur_samples
     max_snr = snr_series_dict[ifo][max_snr_idx]
     max_snr_time = snr_series_dict[ifo].start_time + max_snr_idx * (1.0 / sample_rate)
@@ -305,7 +305,7 @@ for ifo in ifos:
     time_window = [loudest_snr_time_allifos - lttbd, loudest_snr_time_allifos + lttbd]
 
     snr_slice = snr_series_dict[ifo].time_slice(time_window[0], time_window[1])
-    max_snr_idx = numpy.argmax(abs(snr_slice))
+    max_snr_idx = np.argmax(abs(snr_slice))
     idx_offset = snr_slice.start_time - snr_series_dict[ifo].start_time
     idx_offset = int(float(idx_offset) * sample_rate + 0.5)
     max_snr_idx = max_snr_idx + idx_offset
@@ -344,7 +344,7 @@ for ifo in ifos:
     time_window = [loudest_snr_time_allifos - lttbd, loudest_snr_time_allifos + lttbd]
 
     snr_slice = snr_series_dict[ifo].time_slice(time_window[0], time_window[1])
-    max_snr_idx = numpy.argmax(abs(snr_slice))
+    max_snr_idx = np.argmax(abs(snr_slice))
     loudest_snr_time = snr_slice.sample_times[max_snr_idx]
     loudest_snr = snr_slice[max_snr_idx]
 
@@ -355,9 +355,9 @@ for ifo in ifos:
     coinc_results["foreground/" + ifo + "/snr"] = abs(loudest_snr)
     netsnr += abs(loudest_snr) ** 2
     coinc_results["foreground/" + ifo + "/sigmasq"] = snr_series_dict["sigmasq_" + ifo]
-    coinc_results["foreground/" + ifo + "/coa_phase"] = numpy.angle(loudest_snr)
+    coinc_results["foreground/" + ifo + "/coa_phase"] = np.angle(loudest_snr)
 
-coinc_results["foreground/stat"] = numpy.sqrt(netsnr)
+coinc_results["foreground/stat"] = np.sqrt(netsnr)
 coinc_results["foreground/ifar"] = fp["ifar"][()]
 
 channel_names = {}

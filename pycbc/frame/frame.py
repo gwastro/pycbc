@@ -22,7 +22,7 @@ import re
 import warnings
 from urllib.parse import urlparse
 
-import numpy
+import numpy as np
 from gwdatafind import find_urls as find_frame_urls
 
 from pycbc.frame import gwf, gwosc_hdf
@@ -79,7 +79,7 @@ def read_channel(cache, channel, start, end, check_integrity=False):
         raise ValueError(  # noqa: TRY003
             f"{channel} data starts at {epoch}, after the requested start time {start}"
         )
-    data = numpy.concatenate([p[0] for p in pieces])
+    data = np.concatenate([p[0] for p in pieces])
     if end is not None and len(data) < count:
         raise ValueError(f"{channel} data ends before the requested end time {end}")  # noqa: TRY003
     return TimeSeries(data, delta_t=delta_t, epoch=epoch)
@@ -328,9 +328,7 @@ def query_and_read_frame(
         return read_frame_gwosc(channels, start_time, end_time, sample_rate)
 
     logger.info("Querying datafind server")
-    paths = frame_paths(
-        frame_type, int(start_time), int(numpy.ceil(end_time)), site=site
-    )
+    paths = frame_paths(frame_type, int(start_time), int(np.ceil(end_time)), site=site)
     logger.info("Found frame file paths: %s", " ".join(paths))
     return read_frame(
         paths,

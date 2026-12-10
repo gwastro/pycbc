@@ -25,7 +25,7 @@ space-borne ones, see `pycbc.psd.analytical_space` module.
 import numbers
 
 import lal
-import numpy
+import numpy as np
 
 from pycbc.psd.analytical_space import (
     analytical_psd_lisa_tdi_AE,
@@ -190,7 +190,7 @@ def flat_unity(length, delta_f, low_freq_cutoff):
         Returns a FrequencySeries containing the unity PSD model.
 
     """
-    fseries = FrequencySeries(numpy.ones(length), delta_f=delta_f)
+    fseries = FrequencySeries(np.ones(length), delta_f=delta_f)
     kmin = int(low_freq_cutoff / fseries.delta_f)
     fseries.data[:kmin] = 0
     return fseries

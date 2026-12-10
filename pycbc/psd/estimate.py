@@ -15,7 +15,7 @@
 # 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 """Utilites to estimate PSDs from data."""
 
-import numpy
+import numpy as np
 
 from pycbc.fft import fft, ifft
 from pycbc.types import (
@@ -66,7 +66,7 @@ def median_bias(n):
     if type(n) is not int or n <= 0:
         raise ValueError("n must be a positive integer")
     if n >= 1000:
-        return numpy.log(2)
+        return np.log(2)
     ans = 1
     for i in range(1, (n - 1) // 2 + 1):
         ans += 1.0 / (2 * i + 1) - 1.0 / (2 * i)
@@ -118,12 +118,12 @@ def welch(
     """
     from pycbc.strain.strain import execute_cached_fft
 
-    window_map = {"hann": numpy.hanning}
+    window_map = {"hann": np.hanning}
 
     # sanity checks
-    if isinstance(window, numpy.ndarray) and window.size != seg_len:
+    if isinstance(window, np.ndarray) and window.size != seg_len:
         raise ValueError("Invalid window: incorrect window length")
-    if not isinstance(window, numpy.ndarray) and window not in window_map:
+    if not isinstance(window, np.ndarray) and window not in window_map:
         raise ValueError(f"Invalid window: unknown window {window!r}")
     if avg_method not in ("mean", "median", "median-mean"):
         raise ValueError("Invalid averaging method")
@@ -136,9 +136,9 @@ def welch(
         raise ValueError("Segment length and stride must be positive integers")
 
     if timeseries.precision == "single":
-        fs_dtype = numpy.complex64
+        fs_dtype = np.complex64
     elif timeseries.precision == "double":
-        fs_dtype = numpy.complex128
+        fs_dtype = np.complex128
 
     num_samples = len(timeseries)
     if num_segments is None:
@@ -169,7 +169,7 @@ def welch(
     if num_samples != (num_segments - 1) * seg_stride + seg_len:
         raise ValueError("Incorrect choice of segmentation parameters")
 
-    if not isinstance(window, numpy.ndarray):
+    if not isinstance(window, np.ndarray):
         window = window_map[window](seg_len)
     w = Array(window.astype(timeseries.dtype))
 
@@ -177,7 +177,7 @@ def welch(
     delta_f = 1.0 / timeseries.delta_t / seg_len
     if not USE_CACHING_FOR_WELCH_FFTS:
         segment_tilde = FrequencySeries(
-            numpy.zeros(int(seg_len / 2 + 1)),
+            np.zeros(int(seg_len / 2 + 1)),
             delta_f=delta_f,
             dtype=fs_dtype,
         )
@@ -200,17 +200,17 @@ def welch(
 
         segment_psds.append(seg_psd)
 
-    segment_psds = numpy.array(segment_psds)
+    segment_psds = np.array(segment_psds)
 
     if avg_method == "mean":
-        psd = numpy.mean(segment_psds, axis=0)
+        psd = np.mean(segment_psds, axis=0)
     elif avg_method == "median":
-        psd = numpy.median(segment_psds, axis=0) / median_bias(num_segments)
+        psd = np.median(segment_psds, axis=0) / median_bias(num_segments)
     elif avg_method == "median-mean":
         odd_psds = segment_psds[::2]
         even_psds = segment_psds[1::2]
-        odd_median = numpy.median(odd_psds, axis=0) / median_bias(len(odd_psds))
-        even_median = numpy.median(even_psds, axis=0) / median_bias(len(even_psds))
+        odd_median = np.median(odd_psds, axis=0) / median_bias(len(odd_psds))
+        even_median = np.median(even_psds, axis=0) / median_bias(len(even_psds))
         psd = (odd_median + even_median) / 2
 
     w = w.numpy()
@@ -309,7 +309,7 @@ def inverse_spectrum_truncation(
 
     if not USE_CACHING_FOR_INV_SPEC_TRUNC:
         q = TimeSeries(
-            numpy.zeros(tlen),
+            np.zeros(tlen),
             delta_t=(tlen / psd.delta_f),
             dtype=real_same_precision_as(psd),
         )
@@ -325,7 +325,7 @@ def inverse_spectrum_truncation(
         raise ValueError("Invalid value in inverse_spectrum_truncation")
 
     if trunc_method == "hann":
-        trunc_window = Array(numpy.hanning(max_filter_len), dtype=q.dtype)
+        trunc_window = Array(np.hanning(max_filter_len), dtype=q.dtype)
         q[0:trunc_start] *= trunc_window[-trunc_start:]
         q[trunc_end:tlen] *= trunc_window[0 : max_filter_len // 2]
 
@@ -333,7 +333,7 @@ def inverse_spectrum_truncation(
         q[trunc_start:trunc_end] = 0
     if not USE_CACHING_FOR_INV_SPEC_TRUNC:
         psd_trunc = FrequencySeries(
-            numpy.zeros(len(psd)),
+            np.zeros(len(psd)),
             delta_f=psd.delta_f,
             dtype=complex_same_precision_as(psd),
         )
@@ -371,8 +371,8 @@ def interpolate(series, delta_f, length=None):
         new_n = (len(series) - 1) * series.delta_f / delta_f + 1
     else:
         new_n = length
-    samples = numpy.arange(0, numpy.rint(new_n)) * delta_f
-    interpolated_series = numpy.interp(
+    samples = np.arange(0, np.rint(new_n)) * delta_f
+    interpolated_series = np.interp(
         samples, series.sample_frequencies.numpy(), series.numpy()
     )
     return FrequencySeries(

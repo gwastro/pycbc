@@ -4,7 +4,7 @@ Note that without special cleanup the Fourier domain waveform will exhibit
 the Gibb's phenomenon. (http://en.wikipedia.org/wiki/Gibbs_phenomenon)
 """
 
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc import fft, types, waveform
 
@@ -24,10 +24,10 @@ sptilde.resize(tlen / 2 + 1)
 sp = types.TimeSeries(types.zeros(tlen), delta_t=hp.delta_t)
 fft.ifft(sptilde, sp)
 
-pp.plot(sp.sample_times, sp, label="TaylorF2 (IFFT)")
-pp.plot(hp.sample_times, hp, label="SEOBNRv4")
+plt.plot(sp.sample_times, sp, label="TaylorF2 (IFFT)")
+plt.plot(hp.sample_times, hp, label="SEOBNRv4")
 
-pp.ylabel("Strain")
-pp.xlabel("Time (s)")
-pp.legend()
-pp.show()
+plt.ylabel("Strain")
+plt.xlabel("Time (s)")
+plt.legend()
+plt.show()

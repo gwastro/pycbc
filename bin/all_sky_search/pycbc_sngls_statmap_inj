@@ -8,7 +8,7 @@ with producing the combined foreground and background triggers.
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.conversions as conv
 import pycbc.io
@@ -98,7 +98,7 @@ bkg_dec_facs = fb["background/decimation_factor"][:]
 bkg_exc_dec_facs = fb["background_exc/decimation_factor"][:]
 
 # For now, all triggers are both in the foreground and background
-fore_locs = numpy.flatnonzero(all_trigs.timeslide_id == 0)
+fore_locs = np.flatnonzero(all_trigs.timeslide_id == 0)
 
 fg_time = fb.attrs["background_time"]
 fg_time_exc = fb.attrs["background_time_exc"]
@@ -115,8 +115,8 @@ for key in all_trigs.seg:
     f[f"segments/{key}/start"] = all_trigs.seg[key]["start"][:]
     f[f"segments/{key}/end"] = all_trigs.seg[key]["end"][:]
 
-f["segments/foreground_veto/start"] = numpy.array([0])
-f["segments/foreground_veto/end"] = numpy.array([0])
+f["segments/foreground_veto/start"] = np.array([0])
+f["segments/foreground_veto/end"] = np.array([0])
 for k in all_trigs.data:
     f["foreground/" + k] = all_trigs.data[k]
 
@@ -143,7 +143,7 @@ f["background_exc/ifar"] = conv.sec_to_year(bg_ifar_exc)
 f.attrs["background_time_exc"] = fg_time_exc
 f.attrs["foreground_time_exc"] = fg_time_exc
 
-fap_exc = 1 - numpy.exp(-fg_time_exc / fg_ifar_exc)
+fap_exc = 1 - np.exp(-fg_time_exc / fg_ifar_exc)
 f["foreground/ifar_exc"] = conv.sec_to_year(fg_ifar_exc)
 f["foreground/fap_exc"] = fap_exc
 

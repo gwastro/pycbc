@@ -16,7 +16,7 @@
 """This module provides classes for interacting with epsie samplers."""
 
 import epsie
-import numpy
+import numpy as np
 from epsie.samplers import ParallelTemperedSampler
 
 from pycbc.inference import models
@@ -233,7 +233,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
         """
         act = self.act
         if act is None:
-            act = numpy.inf
+            act = np.inf
         start_iter = 0 if self.burn_in is None else self.burn_in.burn_in_iteration
         nperchain = nsamples_in_chain(start_iter, act, self.niterations)
         if self.burn_in is not None:
@@ -287,7 +287,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
             # set the sampler state for epsie
             self._sampler.set_state_from_checkpoint(fp, path=fp.sampler_group)
         # set the global numpy random state for pycbc
-        numpy.random.set_state(rstate)
+        np.random.set_state(rstate)
 
     def set_p0(self, samples_file=None, prior=None):
         p0 = super().set_p0(samples_file=samples_file, prior=prior)
@@ -525,9 +525,9 @@ class _EpsieCallModel:
         """Calls update, then calls the loglikelihood and logprior."""
         self.model.update(**kwargs)
         logp = self.model.logprior
-        if logp == -numpy.inf:
+        if logp == -np.inf:
             # don't try to call the log likelihood if the prior rules it out
-            logl = numpy.nan
+            logl = np.nan
         else:
             logl = getattr(self.model, self.loglikelihood_function)
         return logl, logp, self.model.current_stats

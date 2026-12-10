@@ -22,7 +22,7 @@
 # =============================================================================
 #
 import mako.template
-import numpy
+import numpy as np
 from pycuda import gpuarray
 from pycuda.compiler import SourceModule
 
@@ -257,7 +257,7 @@ dckernel_cache = {}
 def get_dckernel(slen):
     # Right now, hardcoding the number of threads per block
     nt = 1024
-    nb = int(numpy.ceil(slen / 1024.0))
+    nb = int(np.ceil(slen / 1024.0))
 
     if nb > 1024:
         raise ValueError("More than 1024 blocks not supported yet")
@@ -280,8 +280,8 @@ def get_dckernel(slen):
 class CUDALinearInterpolate:
     def __init__(self, output):
         self.output = output.data.gpudata
-        self.df = numpy.float32(output.delta_f)
-        self.hlen = numpy.int32(len(output))
+        self.df = np.float32(output.delta_f)
+        self.hlen = np.int32(len(output))
         lookups = get_dckernel(self.hlen)
         self.fn1 = lookups[0]
         self.fn2 = lookups[1]
@@ -290,13 +290,13 @@ class CUDALinearInterpolate:
         self.phase_tex = lookups[4]
         self.nt = lookups[5]
         self.nb = lookups[6]
-        self.lower = zeros(self.nb, dtype=numpy.int32).data.gpudata
-        self.upper = zeros(self.nb, dtype=numpy.int32).data.gpudata
+        self.lower = zeros(self.nb, dtype=np.int32).data.gpudata
+        self.upper = zeros(self.nb, dtype=np.int32).data.gpudata
 
     def interpolate(self, flow, freqs, amps, phases):
-        flow = numpy.float32(flow)
-        texlen = numpy.int32(len(freqs))
-        fmax = numpy.float32(freqs[texlen - 1])
+        flow = np.float32(flow)
+        texlen = np.int32(len(freqs))
+        fmax = np.float32(freqs[texlen - 1])
         freqs_gpu = gpuarray.to_gpu(freqs)
         freqs_gpu.bind_to_texref_ext(self.freq_tex, allow_offset=False)
         amps_gpu = gpuarray.to_gpu(amps)
@@ -331,10 +331,10 @@ def inline_linear_interp(amps, phases, freqs, output, df, flow, imin, start_inde
             "Double precision linear interpolation "
             "not currently supported on CUDA scheme"
         )
-    flow = numpy.float32(flow)
-    texlen = numpy.int32(len(freqs))
-    fmax = numpy.float32(freqs[texlen - 1])
-    hlen = numpy.int32(len(output))
+    flow = np.float32(flow)
+    texlen = np.int32(len(freqs))
+    fmax = np.float32(freqs[texlen - 1])
+    hlen = np.int32(len(output))
     (fn1, fn2, ftex, atex, ptex, nt, nb) = get_dckernel(hlen)
     freqs_gpu = gpuarray.to_gpu(freqs)
     freqs_gpu.bind_to_texref_ext(ftex, allow_offset=False)
@@ -344,10 +344,10 @@ def inline_linear_interp(amps, phases, freqs, output, df, flow, imin, start_inde
     phases_gpu.bind_to_texref_ext(ptex, allow_offset=False)
     fn1 = fn1.prepared_call
     fn2 = fn2.prepared_call
-    df = numpy.float32(df)
+    df = np.float32(df)
     g_out = output.data.gpudata
-    lower = zeros(nb, dtype=numpy.int32).data.gpudata
-    upper = zeros(nb, dtype=numpy.int32).data.gpudata
+    lower = zeros(nb, dtype=np.int32).data.gpudata
+    upper = zeros(nb, dtype=np.int32).data.gpudata
     fn1((1, 1), (nb, 1, 1), lower, upper, texlen, df, flow, fmax)
     fn2((nb, 1), (nt, 1, 1), g_out, df, hlen, flow, fmax, texlen, lower, upper)
     pycbc.scheme.mgr.state.context.synchronize()

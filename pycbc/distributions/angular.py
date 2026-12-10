@@ -19,7 +19,7 @@ This modules provides classes for evaluating angular distributions.
 import logging
 from configparser import Error
 
-import numpy
+import numpy as np
 
 from pycbc import VARARGS_DELIM, boundaries
 from pycbc.distributions import bounded, uniform
@@ -59,7 +59,7 @@ class UniformAngle(uniform.Uniform):
 
     name = "uniform_angle"
 
-    _domainbounds = (0, 2 * numpy.pi)
+    _domainbounds = (0, 2 * np.pi)
 
     def __init__(self, cyclic_domain=False, **params):
         # _domain is a bounds instance used to apply cyclic conditions; this is
@@ -212,10 +212,10 @@ class SinAngle(UniformAngle):
     """  # noqa: E501
 
     name = "sin_angle"
-    _func = numpy.cos
-    _dfunc = numpy.sin
-    _arcfunc = numpy.arccos
-    _domainbounds = (0, numpy.pi)
+    _func = np.cos
+    _dfunc = np.sin
+    _arcfunc = np.arccos
+    _domainbounds = (0, np.pi)
 
     def __init__(self, **params):
         super().__init__(**params)
@@ -229,17 +229,17 @@ class SinAngle(UniformAngle):
         )
         self._lognorm = -sum(
             [
-                numpy.log(abs(self._func(bnd[1]) - self._func(bnd[0])))
+                np.log(abs(self._func(bnd[1]) - self._func(bnd[0])))
                 for bnd in self._bounds.values()
             ]
         )
-        self._norm = numpy.exp(self._lognorm)
+        self._norm = np.exp(self._lognorm)
 
     def _cdfinv_param(self, arg, value):
         """Return inverse of cdf for mapping unit interval to parameter bounds."""
-        scale = numpy.cos(self._bounds[arg][0]) - numpy.cos(self._bounds[arg][1])
-        offset = 1.0 + numpy.cos(self._bounds[arg][1]) / scale
-        return numpy.arccos(-scale * (value - offset))
+        scale = np.cos(self._bounds[arg][0]) - np.cos(self._bounds[arg][1])
+        offset = 1.0 + np.cos(self._bounds[arg][1]) / scale
+        return np.arccos(-scale * (value - offset))
 
     def _pdf(self, **kwargs):
         """
@@ -248,7 +248,7 @@ class SinAngle(UniformAngle):
         ignored.
         """
         return self._norm * self._dfunc(
-            numpy.array([kwargs[p] for p in self._params])
+            np.array([kwargs[p] for p in self._params])
         ).prod(axis=0)
 
     def _logpdf(self, **kwargs):
@@ -257,8 +257,8 @@ class SinAngle(UniformAngle):
         arguments must contain all of parameters in self's params. Unrecognized
         arguments are ignored.
         """
-        return self._lognorm + numpy.log(
-            self._dfunc(numpy.array([kwargs[p] for p in self._params]))
+        return self._lognorm + np.log(
+            self._dfunc(np.array([kwargs[p] for p in self._params]))
         ).sum(axis=0)
 
 
@@ -279,17 +279,17 @@ class CosAngle(SinAngle):
     """
 
     name = "cos_angle"
-    _func = numpy.sin
-    _dfunc = numpy.cos
-    _arcfunc = numpy.arcsin
-    _domainbounds = (-numpy.pi / 2, numpy.pi / 2)
+    _func = np.sin
+    _dfunc = np.cos
+    _arcfunc = np.arcsin
+    _domainbounds = (-np.pi / 2, np.pi / 2)
 
     def _cdfinv_param(self, param, value):
         a = self._bounds[param][0]
         b = self._bounds[param][1]
-        scale = numpy.sin(b) - numpy.sin(a)
-        offset = 1.0 - numpy.sin(b) / (numpy.sin(b) - numpy.sin(a))
-        return numpy.arcsin((value - offset) * scale)
+        scale = np.sin(b) - np.sin(a)
+        offset = 1.0 - np.sin(b) / (np.sin(b) - np.sin(a))
+        return np.arcsin((value - offset) * scale)
 
 
 class UniformSolidAngle(bounded.BoundedDist):

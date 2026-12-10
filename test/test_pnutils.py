@@ -27,7 +27,7 @@ These are the unittests for the pycbc.filter.matchedfilter module
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_cpu_only, simple_exit
 
 from pycbc.pnutils import (
@@ -89,11 +89,11 @@ class TestUtils(unittest.TestCase):
         for r, a in zip(result, answer, strict=True):
             self.assertAlmostEqual(r / a, 1, places=6)
         # using array arguments
-        mass1 = numpy.array([1.4, 10.0, 5.0, 5.0])
-        mass2 = numpy.array([1.4, 1.4, 5.0, 5.0])
-        spin1 = numpy.array([0.0, 0.9, 0.5, -0.7])
-        spin2 = numpy.array([0.0, 0.1, -0.7, 0.5])
-        answer = numpy.array(
+        mass1 = np.array([1.4, 10.0, 5.0, 5.0])
+        mass2 = np.array([1.4, 1.4, 5.0, 5.0])
+        spin1 = np.array([0.0, 0.9, 0.5, -0.7])
+        spin2 = np.array([0.0, 0.1, -0.7, 0.5])
+        answer = np.array(
             [
                 [0.0, 0.0, 0.0],
                 [7.208723197, 3.251802285, 243.2697314],

@@ -17,7 +17,7 @@
 
 from pickle import UnpicklingError
 
-import numpy
+import numpy as np
 from epsie import load_state
 
 from .base_mcmc import MCMCMetadataIO
@@ -183,19 +183,19 @@ class EpsieFile(MCMCMetadataIO, CommonMultiTemperedMetadataIO, BaseSamplerFile):
         """
         group = self.sampler_group + "/acceptance_ratio"
         if chains is None:
-            wmask = numpy.ones(self.nchains, dtype=bool)
+            wmask = np.ones(self.nchains, dtype=bool)
         else:
-            wmask = numpy.zeros(self.nchains, dtype=bool)
+            wmask = np.zeros(self.nchains, dtype=bool)
             wmask[chains] = True
         if temps is None:
-            tmask = numpy.ones(self.ntemps, dtype=bool)
+            tmask = np.ones(self.ntemps, dtype=bool)
         else:
-            tmask = numpy.zeros(self.ntemps, dtype=bool)
+            tmask = np.zeros(self.ntemps, dtype=bool)
             tmask[temps] = True
         all_ratios = self[group][:]
         # make sure values > 1 are set back to 1
         all_ratios[all_ratios > 1] = 1.0
-        return all_ratios[numpy.ix_(tmask, wmask)]
+        return all_ratios[np.ix_(tmask, wmask)]
 
     def read_acceptance_rate(self, temps=None, chains=None):
         """

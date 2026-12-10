@@ -7,9 +7,9 @@ with compressed waveforms
 
 import argparse
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("agg")
+mpl.use("agg")
 import itertools
 import logging
 import sys

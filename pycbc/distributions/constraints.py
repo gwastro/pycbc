@@ -19,7 +19,7 @@ This modules provides classes for evaluating multi-dimensional constraints.
 import logging
 import re
 
-import numpy
+import numpy as np
 import scipy.spatial
 
 from pycbc import transforms
@@ -96,26 +96,26 @@ class SupernovaeConvexHull(Constraint):
 
         if "principal_components_file" in kwargs:
             pc_filename = kwargs["principal_components_file"]
-            hull_dimention = numpy.array(kwargs["hull_dimention"])
+            hull_dimention = np.array(kwargs["hull_dimention"])
             self.hull_dimention = int(hull_dimention)
             pc_file = HFile(pc_filename, "r")
-            pc_coefficients = numpy.array(pc_file.get("coefficients"))
+            pc_coefficients = np.array(pc_file.get("coefficients"))
             pc_file.close()
             hull_points = [
                 pc_coefficients[:, dim] for dim in range(self.hull_dimention)
             ]
-            hull_points = numpy.array(hull_points).T
+            hull_points = np.array(hull_points).T
             pc_coeffs_hull = scipy.spatial.Delaunay(hull_points)
             self._hull = pc_coeffs_hull
 
     def _constraint(self, params):
 
         output_array = []
-        points = numpy.array([params["coeff_0"], params["coeff_1"], params["coeff_2"]])
+        points = np.array([params["coeff_0"], params["coeff_1"], params["coeff_2"]])
         for coeff_index in range(len(params["coeff_0"])):
             point = points[:, coeff_index][: self.hull_dimention]
             output_array.append(self._hull.find_simplex(point) >= 0)
-        return numpy.array(output_array)
+        return np.array(output_array)
 
 
 # list of all constraints

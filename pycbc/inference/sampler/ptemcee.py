@@ -22,7 +22,7 @@ packages for parameter estimation.
 import logging
 import shlex
 
-import numpy
+import numpy as np
 import ptemcee
 
 from pycbc.inference import models
@@ -227,7 +227,7 @@ class PTEmceeSampler(EnsembleSupport, BaseMCMC, BaseSampler):
             if self._p0 is None:
                 raise ValueError("initial positions not set; run set_p0")
             # use the global numpy random state
-            rstate = numpy.random.mtrand._rand
+            rstate = np.random.mtrand._rand
             # self._p0 has base_shape x ndim = ntemps x nwalkers x ndim (see
             # BaseMCMC.set_p0). ptemcee's Ensemble expects
             # ntemps x nwalkers x ndim... so we're good
@@ -301,7 +301,7 @@ class PTEmceeSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         # ntemps x nwalkers x niterations
         logl = self._chain.logl.transpose((1, 2, 0))
         logp = self._chain.logP.transpose((1, 2, 0))
-        logjacobian = numpy.zeros(logp.shape)
+        logjacobian = np.zeros(logp.shape)
         return {"loglikelihood": logl, "logprior": logp, "logjacobian": logjacobian}
 
     def set_state_from_file(self, filename):
@@ -309,7 +309,7 @@ class PTEmceeSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         with self.io(filename, "r") as fp:
             rstate = fp.read_random_state()
             # set the numpy random state
-            numpy.random.set_state(rstate)
+            np.random.set_state(rstate)
             # set the ensemble to its last state
             ensemble = self.ensemble
             for attr, val in fp.read_ensemble_attrs().items():
@@ -540,7 +540,7 @@ class PTEmceeSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         betas = get_optional_arg_from_config(cp, section, "betas")
         if betas is not None:
             # convert to list sorted in descencding order
-            betas = numpy.sort(list(map(float, shlex.split(betas))))[::-1]
+            betas = np.sort(list(map(float, shlex.split(betas))))[::-1]
             optargs["betas"] = betas
         betas_file = get_optional_arg_from_config(cp, section, "betas-file")
         if betas_file is not None:

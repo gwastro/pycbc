@@ -26,7 +26,7 @@ Common utilities for samplers that rely on transforming between a unit cube
 and the prior space. This is typical of many nested sampling algorithms.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.inference import models
 
@@ -76,8 +76,8 @@ class CubeModel:
         """
         params = dict(zip(self.model.sampling_params, cube, strict=True))
         self.model.update(**params)
-        if self.model.logprior == -numpy.inf:
-            return -numpy.inf
+        if self.model.logprior == -np.inf:
+            return -np.inf
         return getattr(self.model, self.loglikelihood_function)
 
     def prior_transform(self, cube):

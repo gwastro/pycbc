@@ -3,7 +3,7 @@ Generate core-collapse supernovae waveform for core bounce and
 subsequent postbounce oscillations.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.io.hdf import HFile
 from pycbc.types import TimeSeries
@@ -22,15 +22,15 @@ def get_corecollapse_bounce(**kwargs):
         principal_components = _pc_dict["principal_components"]
     except KeyError:
         with HFile(kwargs["principal_components_file"], "r") as pc_file:
-            principal_components = numpy.array(pc_file["principal_components"])
+            principal_components = np.array(pc_file["principal_components"])
             _pc_dict["principal_components"] = principal_components
 
     if "coefficients_array" in kwargs:
         coefficients_array = kwargs["coefficients_array"]
     else:
         coeffs_keys = [x for x in kwargs if x.startswith("coeff_")]
-        coeffs_keys = numpy.sort(numpy.array(coeffs_keys))
-        coefficients_array = numpy.array([kwargs[x] for x in coeffs_keys])
+        coeffs_keys = np.sort(np.array(coeffs_keys))
+        coefficients_array = np.array([kwargs[x] for x in coeffs_keys])
 
     no_of_pcs = int(kwargs["no_of_pcs"])
     coefficients_array = coefficients_array[:no_of_pcs]
@@ -43,10 +43,10 @@ def get_corecollapse_bounce(**kwargs):
     mpc_conversion = 3.08567758128e22
     distance *= mpc_conversion
 
-    strain = numpy.dot(coefficients_array, principal_components) / distance
+    strain = np.dot(coefficients_array, principal_components) / distance
     delta_t = kwargs["delta_t"]
     outhp = TimeSeries(strain, delta_t=delta_t)
-    outhc = TimeSeries(numpy.zeros(len(strain)), delta_t=delta_t)
+    outhc = TimeSeries(np.zeros(len(strain)), delta_t=delta_t)
     return outhp, outhc
 
 

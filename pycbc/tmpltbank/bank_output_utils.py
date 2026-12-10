@@ -1,6 +1,6 @@
 import logging
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -171,20 +171,20 @@ def output_bank_to_hdf(
 
     # Add other values to the bank dictionary as appropriate
     if opt_dict is not None:
-        bank_dict["f_lower"] = numpy.ones_like(mass1) * opt_dict["f_low"]
+        bank_dict["f_lower"] = np.ones_like(mass1) * opt_dict["f_low"]
         argument_string = [f"{k}:{v}" for k, v in opt_dict.items()]
 
     if opt_dict is not None and opt_dict["output_f_final"]:
-        bank_dict["f_final"] = numpy.ones_like(mass1) * opt_dict["f_upper"]
+        bank_dict["f_final"] = np.ones_like(mass1) * opt_dict["f_upper"]
 
     if approximant:
         if not isinstance(approximant, bytes):
             appx = approximant.encode()
-        bank_dict["approximant"] = numpy.repeat(appx, len(mass1))
+        bank_dict["approximant"] = np.repeat(appx, len(mass1))
 
     if output_duration:
         appx = approximant or "SPAtmplt"
-        tmplt_durations = numpy.zeros_like(mass1)
+        tmplt_durations = np.zeros_like(mass1)
         for i in range(len(mass1)):
             wfrm_length = gwflit(
                 appx,

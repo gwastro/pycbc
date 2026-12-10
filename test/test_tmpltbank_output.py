@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 import h5py
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables, utils
 
 from pycbc.io.ligolw import LIGOLWContentHandler
@@ -27,12 +27,12 @@ class BankOutputTest(unittest.TestCase):
                         with h5py.File(path, 'r') as bank:
                             for i, column in enumerate(
                                     ['mass1', 'mass2', 'spin1z', 'spin2z']):
-                                numpy.testing.assert_array_equal(
+                                np.testing.assert_array_equal(
                                     bank[column][:],
-                                    numpy.array(templates)[:, i])
-                            numpy.testing.assert_array_equal(
+                                    np.array(templates)[:, i])
+                            np.testing.assert_array_equal(
                                 bank['f_lower'][:], [30.0, 30.0])
-                            numpy.testing.assert_array_equal(
+                            np.testing.assert_array_equal(
                                 bank['f_final'][:], [512.0, 512.0])
                     else:
                         document = utils.load_filename(
@@ -40,7 +40,7 @@ class BankOutputTest(unittest.TestCase):
                         bank = lsctables.SnglInspiralTable.get_table(document)
                         self.assertEqual(len(bank), len(templates))
                         for row, expected in zip(bank, templates, strict=True):
-                            numpy.testing.assert_allclose(
+                            np.testing.assert_allclose(
                                 [row.mass1, row.mass2, row.spin1z, row.spin2z],
                                 expected, rtol=1e-6)
                             self.assertEqual(row.alpha, 30.0)

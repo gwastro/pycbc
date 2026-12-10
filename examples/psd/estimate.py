@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.noise
 import pycbc.psd
@@ -20,10 +20,10 @@ seg_len = int(4 / delta_t)
 seg_stride = int(seg_len / 2)
 estimated_psd = pycbc.psd.welch(ts, seg_len=seg_len, seg_stride=seg_stride)
 
-pp.loglog(estimated_psd.sample_frequencies, estimated_psd, label="estimate")
-pp.loglog(psd.sample_frequencies, psd, linewidth=3, label="known psd")
-pp.xlim(xmin=flow, xmax=2000)
-pp.ylim(1e-48, 1e-45)
-pp.legend()
-pp.grid()
-pp.show()
+plt.loglog(estimated_psd.sample_frequencies, estimated_psd, label="estimate")
+plt.loglog(psd.sample_frequencies, psd, linewidth=3, label="known psd")
+plt.xlim(xmin=flow, xmax=2000)
+plt.ylim(1e-48, 1e-45)
+plt.legend()
+plt.grid()
+plt.show()

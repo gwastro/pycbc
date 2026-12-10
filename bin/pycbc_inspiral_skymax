@@ -20,7 +20,7 @@ import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 import pycbc.opt
 from pycbc import DYN_RANGE_FAC, events, fft, psd, scheme, strain, vetoes, waveform
@@ -78,7 +78,7 @@ parser.add_argument(
     " the approximant. Default is -1 which indicates to use"
     " approximant defined default.",
     default=-1,
-    choices=numpy.arange(-1, 9, 1),
+    choices=np.arange(-1, 9, 1),
 )
 taper_choices = ["start", "end", "startend"]
 parser.add_argument(
@@ -376,7 +376,7 @@ with ctx:
 
             out_vals["u_vals"] = u_vals
             out_vals["coa_phase"] = coa_phase
-            out_vals["hplus_cross_corr"] = numpy.repeat(hplus_cross_corr, len(u_vals))
+            out_vals["hplus_cross_corr"] = np.repeat(hplus_cross_corr, len(u_vals))
 
             # This hasn't been implemented yet, but the stub is still here.
             out_vals["bank_chisq"], out_vals["bank_chisq_dof"] = bank_chisq.values()

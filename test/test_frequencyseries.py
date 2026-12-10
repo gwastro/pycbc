@@ -29,7 +29,7 @@ import os
 import tempfile
 import unittest
 
-import numpy
+import numpy as np
 from utils import ArrayBase, parse_args_all_schemes, simple_exit
 
 from pycbc.scheme import DefaultScheme
@@ -51,9 +51,9 @@ if _scheme == "cuda":
     import pycuda.gpuarray
     from pycuda.gpuarray import GPUArray as SchemeArray
 elif _scheme == "cpu":
-    SchemeArray = numpy.ndarray
+    SchemeArray = np.ndarray
 
-CPUArray = numpy.ndarray
+CPUArray = np.ndarray
 
 
 class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
@@ -66,14 +66,14 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
         # and errors from incorrect operations so the other precision of
         # odtype needs to be available as well
         self.other_precision = {
-            numpy.complex64: numpy.complex128,
-            numpy.complex128: numpy.complex64,
-            numpy.float32: numpy.float64,
-            numpy.float64: numpy.float32,
+            np.complex64: np.complex128,
+            np.complex128: np.complex64,
+            np.float32: np.float64,
+            np.float64: np.float32,
         }
 
         # Number of decimal places to compare for single precision
-        if self.dtype in (numpy.float32, numpy.complex64):
+        if self.dtype in (np.float32, np.complex64):
             self.places = 5
             self.tol = 1e-5
         # Number of decimal places to compare for double precision
@@ -83,11 +83,11 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
 
         # We will also need to check whether dtype and odtype are real or complex,
         # so that we can test non-zero imaginary parts.
-        if self.dtype in (numpy.float32, numpy.float64):
+        if self.dtype in (np.float32, np.float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype in (numpy.float32, numpy.float64):
+        if self.odtype in (np.float32, np.float64):
             self.okind = "real"
         else:
             self.okind = "complex"
@@ -128,8 +128,8 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
 
     def test_numpy_init(self):
         with self.context:
-            in1 = numpy.array([5, 3, 1], dtype=self.odtype)
-            in2 = numpy.array([5, 3, 1], dtype=self.other_precision[self.odtype])
+            in1 = np.array([5, 3, 1], dtype=self.odtype)
+            in2 = np.array([5, 3, 1], dtype=self.other_precision[self.odtype])
 
             # We don't want to cast complex as real
             if not (self.kind == "real" and self.okind == "complex"):
@@ -174,7 +174,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
 
             # Check for copy=false
             # On the CPU, this should be possible
-            in3 = numpy.array([5, 3, 1], dtype=self.dtype)
+            in3 = np.array([5, 3, 1], dtype=self.dtype)
             if self.scheme == "cpu":
                 out4 = FrequencySeries(in3, 0.1, copy=False, epoch=self.epoch)
                 in3 += 1
@@ -208,7 +208,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
 
             # We should be able to create an array from the wrong dtype, and
             # it should be cast as float64
-            in5 = numpy.array([1, 2, 3], dtype=numpy.int32)
+            in5 = np.array([1, 2, 3], dtype=np.int32)
             out5 = FrequencySeries(in5, 0.1, epoch=self.epoch)
             in5 += 1
             self.assertTrue(type(out5._scheme) is type(self.context))
@@ -220,7 +220,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out5._epoch, self.epoch)
 
             # Finally, just checking a few things specific to FrequencySeries
-            inbad = numpy.array([], dtype=float64)
+            inbad = np.array([], dtype=float64)
             self.assertRaises(ValueError, FrequencySeries, in1, -1)
             self.assertRaises(ValueError, FrequencySeries, inbad, 0.1)
             self.assertRaises(TypeError, FrequencySeries, in1, 0.1, epoch=(5, 1))
@@ -254,16 +254,16 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
                 self.assertEqual(out1.delta_f, 0.1)
                 self.assertEqual(out1._epoch, self.epoch)
 
-                if out1.dtype == numpy.float32:
+                if out1.dtype == np.float32:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.float64:
+                if out1.dtype == np.float64:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.complex64:
+                if out1.dtype == np.complex64:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "complex")
-                if out1.dtype == numpy.complex128:
+                if out1.dtype == np.complex128:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "complex")
 
@@ -329,7 +329,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             if self.scheme != "cpu":
                 self.assertRaises(TypeError, FrequencySeries, 0.1, cpuarray, copy=False)
             # Things specific to FrequencySeries
-            inbad = Array(numpy.array([], dtype=float64))
+            inbad = Array(np.array([], dtype=float64))
             self.assertRaises(ValueError, FrequencySeries, in1, -1)
             self.assertRaises(ValueError, FrequencySeries, inbad, 0.1)
             self.assertRaises(TypeError, FrequencySeries, in1, 0.1, epoch=(5, 2))
@@ -362,16 +362,16 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out1.delta_f, 0.1)
             self.assertEqual(out1._epoch, self.epoch)
 
-            if out1.dtype == numpy.float32:
+            if out1.dtype == np.float32:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.float64:
+            if out1.dtype == np.float64:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.complex64:
+            if out1.dtype == np.complex64:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "complex")
-            if out1.dtype == numpy.complex128:
+            if out1.dtype == np.complex128:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "complex")
 
@@ -406,7 +406,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
             self.assertEqual(out3[2], 1)
-            self.assertTrue(out3.dtype == numpy.float64)
+            self.assertTrue(out3.dtype == np.float64)
             self.assertEqual(out3.delta_f, 0.1)
             self.assertEqual(out3._epoch, self.epoch)
 
@@ -417,7 +417,7 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out4[0], 5)
             self.assertEqual(out4[1], 3)
             self.assertEqual(out4[2], 1)
-            self.assertTrue(out4.dtype == numpy.complex128)
+            self.assertTrue(out4.dtype == np.complex128)
             self.assertEqual(out4.delta_f, 0.1)
             self.assertEqual(out4._epoch, self.epoch)
 
@@ -531,25 +531,25 @@ class TestFrequencySeriesBase(ArrayBase, unittest.TestCase):
             temp_path_npy = temp_file.name + ".npy"
             temp_path_txt = temp_file.name + ".txt"
             # make a test frequency series
-            a_numpy = numpy.arange(100, dtype=self.dtype)
+            a_numpy = np.arange(100, dtype=self.dtype)
             a = FrequencySeries(a_numpy, delta_f=0.1)
             # test saving to Numpy array
             a.save(temp_path_npy)
-            b = numpy.load(temp_path_npy)
+            b = np.load(temp_path_npy)
             self.assertEqual(b.shape, (a_numpy.shape[0], 2))
-            self.assertEqual(numpy.abs(b[:, 0] - a.sample_frequencies.numpy()).max(), 0)
-            self.assertEqual(numpy.abs(b[:, 1] - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b[:, 0] - a.sample_frequencies.numpy()).max(), 0)
+            self.assertEqual(np.abs(b[:, 1] - a_numpy).max(), 0)
             os.remove(temp_path_npy)
             # test saving to text file
             a.save(temp_path_txt)
-            b = numpy.loadtxt(temp_path_txt)
+            b = np.loadtxt(temp_path_txt)
             if a.kind == "complex":
                 self.assertEqual(b.shape, (a_numpy.shape[0], 3))
-                b = numpy.vstack((b[:, 0], b[:, 1] + 1j * b[:, 2])).T
+                b = np.vstack((b[:, 0], b[:, 1] + 1j * b[:, 2])).T
             elif a.kind == "real":
                 self.assertEqual(b.shape, (a_numpy.shape[0], 2))
-            self.assertEqual(numpy.abs(b[:, 0] - a.sample_frequencies.numpy()).max(), 0)
-            self.assertEqual(numpy.abs(b[:, 1] - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b[:, 0] - a.sample_frequencies.numpy()).max(), 0)
+            self.assertEqual(np.abs(b[:, 1] - a_numpy).max(), 0)
             os.remove(temp_path_txt)
 
 

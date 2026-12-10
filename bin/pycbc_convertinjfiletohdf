@@ -25,7 +25,7 @@ import argparse
 import logging
 import shutil
 
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -92,12 +92,12 @@ class XMLInjectionSet:
             # appear in the output HDF file. (Such XML files cannot currently
             # be read by LALSuite C code.)
             if getattr(self.table[0], key) is not None:
-                data[str(key)] = numpy.array([getattr(t, key) for t in self.table])
+                data[str(key)] = np.array([getattr(t, key) for t in self.table])
 
         for k in ["simulation_id", "process_id"]:
             data.pop(k)
 
-        data["approximant"], data["phase_order"] = numpy.array(
+        data["approximant"], data["phase_order"] = np.array(
             [legacy_approximant_name(wf) for wf in data["waveform"]]
         ).T
         data["tc"] = data["geocent_end_time"] + 1e-9 * data["geocent_end_time_ns"]

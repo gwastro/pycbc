@@ -12,7 +12,7 @@ https://git.ligo.org/RatesAndPopulations/lvc-rates-and-pop/-/blob/master/bin/O1_
 and technical documentation at https://dcc.ligo.org/LIGO-T1700029/public
 """
 
-import numpy
+import numpy as np
 import scipy.integrate as sig
 import scipy.optimize as sop
 import scipy.special as ssp
@@ -39,7 +39,7 @@ class AugmentedRvContinuous(sst.rv_continuous):
 
         """
         super().__init__(**kwargs)
-        self._hpd_interval_vec = numpy.vectorize(self._hpd_interval_scalar)
+        self._hpd_interval_vec = np.vectorize(self._hpd_interval_scalar)
         self.unit = unit
         self.texunit = texunit
         self.texsymb = texsymb
@@ -74,7 +74,7 @@ class AugmentedRvContinuous(sst.rv_continuous):
             possible values.
 
         """
-        if isinstance(alpha, (float, numpy.number)):
+        if isinstance(alpha, (float, np.number)):
             a, b = self._hpd_interval_scalar(alpha)
         else:
             a, b = self._hpd_interval_vec(alpha)
@@ -113,11 +113,11 @@ class CountPosterior(AugmentedRvContinuous):
 
         """
         super().__init__(
-            a=0.0, b=numpy.inf, name=name, unit=unit, texunit=texunit, texsymb=texsymb
+            a=0.0, b=np.inf, name=name, unit=unit, texunit=texunit, texsymb=texsymb
         )
         self.Lambda0 = Lambda0
         # weighted Bayes factor
-        self.k = numpy.exp(numpy.array(logbf)) / self.Lambda0
+        self.k = np.exp(np.array(logbf)) / self.Lambda0
 
         # power-law priors
         self.alpha = prior
@@ -132,19 +132,16 @@ class CountPosterior(AugmentedRvContinuous):
         # pre-compute Gaussian-Generalized-Laguerre quadrature
         # abscissas and weights, along with pdf at these abscissas
         self.x, w = ssp.la_roots(laguerre_n, self.alpha)
-        self.p = numpy.array(
-            [
-                ww * numpy.prod(1.0 + self.k * xx)
-                for xx, ww in zip(self.x, w, strict=True)
-            ]
+        self.p = np.array(
+            [ww * np.prod(1.0 + self.k * xx) for xx, ww in zip(self.x, w, strict=True)]
         )
         self.norm = 1.0 / sum(self.p)
         self.p *= self.norm
 
     def _pdf(self, x):
         # discourage underflows by evaluating ln L and using ln(1+x) function
-        log_like = -x + numpy.sum(numpy.log1p(self.k * x))
-        pdf = numpy.exp(log_like) * self.prior(x)
+        log_like = -x + np.sum(np.log1p(self.k * x))
+        pdf = np.exp(log_like) * self.prior(x)
         return self.norm * pdf
 
     def _cdf(self, x):
@@ -188,12 +185,12 @@ class CountPosterior(AugmentedRvContinuous):
 
         """
         # get weighted bayes factor
-        k = numpy.exp(numpy.asarray(logbf)) / self.Lambda0
+        k = np.exp(np.asarray(logbf)) / self.Lambda0
 
-        p0 = numpy.dot(1.0 / (1.0 + numpy.outer(k, self.x)), self.p)
-        if isinstance(k, (float, int, numpy.number)):
+        p0 = np.dot(1.0 / (1.0 + np.outer(k, self.x)), self.p)
+        if isinstance(k, (float, int, np.number)):
             return p0.item()
-        if isinstance(k, numpy.ndarray) and k.ndim == 0:
+        if isinstance(k, np.ndarray) and k.ndim == 0:
             return p0.item()
         # except in special cases above, return array of values
         return p0

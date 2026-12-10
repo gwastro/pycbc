@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc.detector import Detector
 from pycbc.waveform import get_td_waveform
@@ -36,11 +36,11 @@ signal_h1 = det_h1.project_wave(hp, hc, right_ascension, declination, polarizati
 signal_l1 = det_l1.project_wave(hp, hc, right_ascension, declination, polarization)
 signal_v1 = det_v1.project_wave(hp, hc, right_ascension, declination, polarization)
 
-pp.plot(signal_h1.sample_times, signal_h1, label="H1")
-pp.plot(signal_l1.sample_times, signal_l1, label="L1")
-pp.plot(signal_v1.sample_times, signal_v1, label="V1")
+plt.plot(signal_h1.sample_times, signal_h1, label="H1")
+plt.plot(signal_l1.sample_times, signal_l1, label="L1")
+plt.plot(signal_v1.sample_times, signal_v1, label="V1")
 
-pp.ylabel("Strain")
-pp.xlabel("Time (s)")
-pp.legend()
-pp.show()
+plt.ylabel("Strain")
+plt.xlabel("Time (s)")
+plt.legend()
+plt.show()

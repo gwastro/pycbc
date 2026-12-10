@@ -31,7 +31,7 @@ import shutil
 import tempfile
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_cpu_only, simple_exit
 
 import pycbc
@@ -49,16 +49,16 @@ class FrameTestBase(unittest.TestCase):
     __test__ = False
 
     def setUp(self):
-        numpy.random.seed(1023)
+        np.random.seed(1023)
         self.size = pow(2, 12)
 
-        self.data1 = numpy.random.rand(self.size).astype(self.dtype)
-        self.data2 = numpy.random.rand(self.size).astype(self.dtype)
+        self.data1 = np.random.rand(self.size).astype(self.dtype)
+        self.data2 = np.random.rand(self.size).astype(self.dtype)
 
         # If the dtype is complex, throw in some complex values as well
-        if self.dtype in (numpy.complex64, numpy.complex128):
-            self.data1 += numpy.random.rand(self.size) * 1j
-            self.data2 += numpy.random.rand(self.size) * 1j
+        if self.dtype in (np.complex64, np.complex128):
+            self.data1 += np.random.rand(self.size) * 1j
+            self.data2 += np.random.rand(self.size) * 1j
 
         self.delta_t = 0.5
         self.epoch = 123456.0
@@ -163,9 +163,9 @@ class FrameTestBase(unittest.TestCase):
 
 def write_gwosc_hdf(path, start, duration, ifo="H1", seed=0):
     """Write a GWOSC HDF5 strain file layout using write_frame."""
-    rng = numpy.random.default_rng(seed)
+    rng = np.random.default_rng(seed)
     strain = rng.normal(size=duration * RATE)
-    dqmask = rng.integers(0, 128, size=duration).astype(numpy.uint32)
+    dqmask = rng.integers(0, 128, size=duration).astype(np.uint32)
     pycbc.frame.write_frame(
         path,
         [f"{ifo}:STRAIN", f"{ifo}:DQMASK", f"{ifo}:INJMASK"],
@@ -192,7 +192,7 @@ class TestGWOSCHDF(unittest.TestCase):
             self.paths.append(path)
             self.strain.append(strain)
             self.dq.append(dq)
-        self.all_strain = numpy.concatenate(self.strain)
+        self.all_strain = np.concatenate(self.strain)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -205,11 +205,11 @@ class TestGWOSCHDF(unittest.TestCase):
         ts = pycbc.frame.read_frame(path, "H1:STRAIN")
         self.assertEqual(ts.start_time, self.start)
         self.assertEqual(ts.delta_t, 1.0 / RATE)
-        numpy.testing.assert_array_equal(ts.numpy(), strain)
+        np.testing.assert_array_equal(ts.numpy(), strain)
         for channel in ["H1:DQMASK", "H1:INJMASK"]:
             ts = pycbc.frame.read_frame(path, channel)
             self.assertEqual(ts.delta_t, 1.0)
-            numpy.testing.assert_array_equal(ts.numpy(), dq)
+            np.testing.assert_array_equal(ts.numpy(), dq)
 
     def test_start_between_samples(self):
         start = self.start + 1 + 0.3 / RATE
@@ -217,13 +217,13 @@ class TestGWOSCHDF(unittest.TestCase):
             self.paths[0], "H1:STRAIN", start_time=start, duration=1
         )
         self.assertEqual(ts.start_time, self.start + 1 + 1.0 / RATE)
-        numpy.testing.assert_array_equal(
+        np.testing.assert_array_equal(
             ts.numpy(), self.strain[0][RATE + 1 : 2 * RATE + 1]
         )
 
     def test_glob_and_cache_file(self):
         ts = pycbc.frame.read_frame(os.path.join(self.tmp.name, "*.hdf5"), "H1:STRAIN")
-        numpy.testing.assert_array_equal(ts.numpy(), self.all_strain)
+        np.testing.assert_array_equal(ts.numpy(), self.all_strain)
 
         cache_path = os.path.join(self.tmp.name, "test.lcf")
         with open(cache_path, "w") as f:
@@ -231,7 +231,7 @@ class TestGWOSCHDF(unittest.TestCase):
                 start = self.start + 16 * i
                 f.write(f"H H1_TEST {start} 16 file://localhost{path}\n")
         ts = pycbc.frame.read_frame(cache_path, "H1:STRAIN")
-        numpy.testing.assert_array_equal(ts.numpy(), self.all_strain)
+        np.testing.assert_array_equal(ts.numpy(), self.all_strain)
 
     def test_read_across_files(self):
         # Reading across the boundaries between files gives the same samples
@@ -253,7 +253,7 @@ class TestGWOSCHDF(unittest.TestCase):
                 one_path, "H1:STRAIN", start_time=start, end_time=end
             )
             self.assertEqual(ts.start_time, one.start_time)
-            numpy.testing.assert_array_equal(ts.numpy(), one.numpy())
+            np.testing.assert_array_equal(ts.numpy(), one.numpy())
 
     def test_copies_in_two_directories(self):
         # A file listed twice, from two directories, is read once
@@ -266,7 +266,7 @@ class TestGWOSCHDF(unittest.TestCase):
             start_time=self.start + 10,
             end_time=self.start + 40,
         )
-        numpy.testing.assert_array_equal(
+        np.testing.assert_array_equal(
             ts.numpy(), self.all_strain[10 * RATE : 40 * RATE]
         )
 
@@ -277,11 +277,11 @@ class TestGWOSCHDF(unittest.TestCase):
                 files, "H1:STRAIN", start_time=self.start, end_time=self.start + 48
             )
         ts = pycbc.frame.read_frame(files, "H1:STRAIN")
-        numpy.testing.assert_array_equal(ts.numpy(), self.strain[0])
+        np.testing.assert_array_equal(ts.numpy(), self.strain[0])
 
     def test_write_needs_one_detector(self):
         path = os.path.join(self.tmp.name, "bad.hdf5")
-        ts = TimeSeries(numpy.zeros(RATE), delta_t=1.0 / RATE, epoch=self.start)
+        ts = TimeSeries(np.zeros(RATE), delta_t=1.0 / RATE, epoch=self.start)
         for channels in [["STRAIN"], ["H1:STRAIN", "L1:STRAIN"]]:
             with self.assertRaises(ValueError):
                 pycbc.frame.write_frame(path, channels, [ts] * len(channels))
@@ -293,15 +293,15 @@ class TestGWOSCHDF(unittest.TestCase):
 
     def test_mixed_with_gwf(self):
         gwf_path = os.path.join(self.tmp.name, f"H-H1_TEST-{self.start + 48}-16.gwf")
-        gwf_strain = numpy.random.default_rng(5).normal(size=16 * RATE)
+        gwf_strain = np.random.default_rng(5).normal(size=16 * RATE)
         pycbc.frame.write_frame(
             gwf_path,
             "H1:STRAIN",
             TimeSeries(gwf_strain, delta_t=1.0 / RATE, epoch=self.start + 48),
         )
         ts = pycbc.frame.read_frame([self.paths[2], gwf_path], "H1:STRAIN")
-        numpy.testing.assert_array_equal(
-            ts.numpy(), numpy.concatenate([self.strain[2], gwf_strain])
+        np.testing.assert_array_equal(
+            ts.numpy(), np.concatenate([self.strain[2], gwf_strain])
         )
 
     def test_data_buffer(self):
@@ -315,7 +315,7 @@ class TestGWOSCHDF(unittest.TestCase):
         # The block crosses the boundary between the first two files
         ts = buf.advance(8)
         self.assertEqual(buf.raw_sample_rate, RATE)
-        numpy.testing.assert_array_equal(
+        np.testing.assert_array_equal(
             ts.numpy(), self.all_strain[12 * RATE : 20 * RATE]
         )
 
@@ -345,7 +345,7 @@ class TestGWOSCRealData(unittest.TestCase):
                 gwf = pycbc.frame.read_frame(
                     gwf_path, gwf_channel, start_time=start, end_time=end
                 )
-                numpy.testing.assert_array_equal(hdf.numpy(), gwf.numpy())
+                np.testing.assert_array_equal(hdf.numpy(), gwf.numpy())
                 # lalframe gives the time of the first sample up to 64 ns
                 # early; one sample is 244 us
                 self.assertLess(abs(float(hdf.start_time - gwf.start_time)), 1e-6)
@@ -366,7 +366,7 @@ class TestPartialGWF(unittest.TestCase):
 
 # We take a factory approach so we can test all possible dtypes we support
 TestClasses = []
-types = [numpy.float32, numpy.float64, numpy.complex64, numpy.complex128]
+types = [np.float32, np.float64, np.complex64, np.complex128]
 
 for ty in types:
     klass = type(f"{ty.__name__}_Test", (FrameTestBase,), {"dtype": ty})

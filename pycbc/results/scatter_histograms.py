@@ -29,8 +29,8 @@ Module to generate figures with scatter plots and histograms.
 import itertools
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 import scipy.stats
 
 # Only if a backend is not already set ... This should really *not* be done
@@ -39,9 +39,10 @@ import scipy.stats
 # version dependenant. If this is a problem then remove this and control from
 # the executables directly.
 if "matplotlib.backends" not in sys.modules:  # nopep8
-    matplotlib.use("agg")
+    mpl.use("agg")
 
-from matplotlib import colors, gridspec, offsetbox, pyplot
+from matplotlib import colors, gridspec, offsetbox
+from matplotlib import pyplot as plt
 
 from pycbc.io import FieldArray
 from pycbc.results import str_utils
@@ -88,7 +89,7 @@ def create_axes_grid(
     if no_diagonals:
         ndim -= 1
     fsize = (8, 7) if ndim < 3 else (ndim * 3 - 1, ndim * 3 - 2)
-    fig = pyplot.figure(figsize=fsize)
+    fig = plt.figure(figsize=fsize)
     # create the axis grid
     gs = gridspec.GridSpec(
         ndim,
@@ -99,7 +100,7 @@ def create_axes_grid(
         hspace=0.05,
     )
     # create grid of axis numbers to easily create axes in the right locations
-    axes = numpy.arange(ndim**2).reshape((ndim, ndim))
+    axes = np.arange(ndim**2).reshape((ndim, ndim))
 
     # Select possible combinations of plots and establish rows and columns.
     combos = list(itertools.combinations(parameters, 2))
@@ -112,7 +113,7 @@ def create_axes_grid(
     # cycle over all the axes, setting thing as needed
     for nrow in range(ndim):
         for ncolumn in range(ndim):
-            ax = pyplot.subplot(gs[axes[nrow, ncolumn]])
+            ax = plt.subplot(gs[axes[nrow, ncolumn]])
             # map to a parameter index
             px = parameters[ncolumn]
             py = parameters[nrow + 1] if no_diagonals else parameters[nrow]
@@ -122,13 +123,13 @@ def create_axes_grid(
                 if nrow + 1 == ndim:
                     ax.set_xlabel(f"{labels[px]}", fontsize=18)
                 else:
-                    pyplot.setp(ax.get_xticklabels(), visible=False)
+                    plt.setp(ax.get_xticklabels(), visible=False)
                     ax.xaxis.offsetText.set_visible(False)
                 # y labels only on left
                 if ncolumn == 0:
                     ax.set_ylabel(f"{labels[py]}", fontsize=18)
                 else:
-                    pyplot.setp(ax.get_yticklabels(), visible=False)
+                    plt.setp(ax.get_yticklabels(), visible=False)
                     ax.yaxis.offsetText.set_visible(False)
             else:
                 # make non-used axes invisible
@@ -170,8 +171,8 @@ def construct_kde(samples_array, use_kombine=False, kdeargs=None):
 
     """
     # make sure samples are randomly sorted
-    numpy.random.seed(0)
-    numpy.random.shuffle(samples_array)
+    np.random.seed(0)
+    np.random.shuffle(samples_array)
     # if kde arg specifies a maximum number of samples, limit them
     kdeargs = {} if kdeargs is None else kdeargs.copy()
     max_nsamples = kdeargs.pop("max_kde_samples", None)
@@ -276,19 +277,19 @@ def create_density_plot(
 
     """
     if percentiles is None:
-        percentiles = numpy.array([50.0, 90.0])
-    percentiles = 100.0 - numpy.array(percentiles)
+        percentiles = np.array([50.0, 90.0])
+    percentiles = 100.0 - np.array(percentiles)
     percentiles.sort()
 
     if ax is None and fig is None:
-        fig = pyplot.figure()
+        fig = plt.figure()
     if ax is None:
         ax = fig.add_subplot(111)
 
     # convert samples to array and construct kde
     xsamples = samples[xparam]
     ysamples = samples[yparam]
-    arr = numpy.vstack((xsamples, ysamples)).T
+    arr = np.vstack((xsamples, ysamples)).T
     kde = construct_kde(arr, use_kombine=use_kombine, kdeargs=kdeargs)
 
     # construct grid to evaluate on
@@ -301,13 +302,13 @@ def create_density_plot(
     if ymax is None:
         ymax = ysamples.max()
     npts = 100
-    X, Y = numpy.mgrid[  # noqa: N806
+    X, Y = np.mgrid[  # noqa: N806
         xmin : xmax : complex(0, npts),  # pylint:disable=invalid-slice-index
         ymin : ymax : complex(0, npts),
     ]  # pylint:disable=invalid-slice-index
-    pos = numpy.vstack([X.ravel(), Y.ravel()])
+    pos = np.vstack([X.ravel(), Y.ravel()])
     if use_kombine:
-        Z = numpy.exp(kde(pos.T).reshape(X.shape))  # noqa: N806
+        Z = np.exp(kde(pos.T).reshape(X.shape))  # noqa: N806
         draw = kde.draw
     else:
         Z = kde(pos).T.reshape(X.shape)  # noqa: N806
@@ -321,7 +322,7 @@ def create_density_plot(
 
     if plot_density:
         ax.imshow(
-            numpy.rot90(Z),
+            np.rot90(Z),
             extent=[xmin, xmax, ymin, ymax],
             aspect="auto",
             cmap=cmap,
@@ -334,8 +335,8 @@ def create_density_plot(
         # compute the percentile values
         resamps = kde(draw(int(npts**2)))
         if use_kombine:
-            resamps = numpy.exp(resamps)
-        s = numpy.percentile(resamps, percentiles)
+            resamps = np.exp(resamps)
+        s = np.percentile(resamps, percentiles)
         if contour_color is None:
             contour_color = "k"
         # make linewidths thicker if not plotting density for clarity
@@ -432,13 +433,11 @@ def create_marginalized_hist(
         htype = "stepfilled"
     orientation = "horizontal" if rotated else "vertical"
     if log_scale:
-        bins = numpy.logspace(
-            numpy.log10(numpy.nanmin(values)), numpy.log10(numpy.nanmax(values)), 50
-        )
+        bins = np.logspace(np.log10(np.nanmin(values)), np.log10(np.nanmax(values)), 50)
     else:
-        bins = numpy.linspace(
-            numpy.nanmin(values),
-            numpy.nanmax(values),
+        bins = np.linspace(
+            np.nanmin(values),
+            np.nanmax(values),
             50,
         )
     ax.hist(
@@ -454,7 +453,7 @@ def create_marginalized_hist(
     )
     if percentiles is None:
         percentiles = [5.0, 50.0, 95.0]
-    plotp = numpy.percentile(values, percentiles) if len(percentiles) > 0 else []
+    plotp = np.percentile(values, percentiles) if len(percentiles) > 0 else []
     if plot_marginal_lines:
         for val in plotp:
             if rotated:
@@ -476,9 +475,9 @@ def create_marginalized_hist(
             minp = 5
             medp = 50
             maxp = 95
-        values_min = numpy.percentile(values, minp)
-        values_med = numpy.percentile(values, medp)
-        values_max = numpy.percentile(values, maxp)
+        values_min = np.percentile(values, minp)
+        values_med = np.percentile(values, medp)
+        values_max = np.percentile(values, maxp)
         negerror = values_med - values_min
         poserror = values_max - values_med
         fmt = f"${str_utils.format_value(values_med, negerror, plus_error=poserror)}$"
@@ -860,7 +859,7 @@ def create_multidim_plot(
             else:
                 cmap_norm = colors.Normalize(vmin=vmin, vmax=vmax)
 
-            plt = ax.scatter(
+            scatter = ax.scatter(
                 x=samples[px],
                 y=samples[py],
                 c=zvals,
@@ -941,7 +940,7 @@ def create_multidim_plot(
         scale_fac = get_scale_fac(fig)
         fig.subplots_adjust(right=0.85, wspace=0.03)
         cbar_ax = fig.add_axes([0.9, 0.1, 0.03, 0.8])
-        cb = fig.colorbar(plt, cax=cbar_ax)
+        cb = fig.colorbar(scatter, cax=cbar_ax)
         if cbar_label is not None:
             cb.set_label(cbar_label, fontsize=12 * scale_fac)
         cb.ax.tick_params(labelsize=8 * scale_fac)
@@ -960,10 +959,10 @@ def remove_common_offset(arr):
     if isneg or (arr >= 0).all():
         # only remove offset if the minimum and maximum values are the same
         # order of magintude and > O(1000)
-        minpwr = numpy.log10(abs(arr).min())
-        maxpwr = numpy.log10(abs(arr).max())
-        if numpy.floor(minpwr) == numpy.floor(maxpwr) and minpwr > 3:
-            offset = numpy.floor(10**minpwr)
+        minpwr = np.log10(abs(arr).min())
+        maxpwr = np.log10(abs(arr).max())
+        if np.floor(minpwr) == np.floor(maxpwr) and minpwr > 3:
+            offset = np.floor(10**minpwr)
             if isneg:
                 offset *= -1
             arr = arr - offset

@@ -9,7 +9,7 @@ import argparse
 import logging
 
 import igwn_segments as segments
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.events
@@ -81,13 +81,13 @@ if len(indiv_segs.values()) == 1:
 else:
     # Convert segmentlistdict to a list ('seglists') of segmentlists
     # then numpy.sum(seglists, axis=0) does seglists[0] + seglists[1] + ...
-    foreground_segs = numpy.sum(list(indiv_segs.values()), axis=0)
+    foreground_segs = np.sum(list(indiv_segs.values()), axis=0)
 
 # Total zerolag analysis time
 f.attrs["foreground_time"] = abs(foreground_segs)
 
 # obtain list of all ifos involved in the coinc_statmap files
-all_ifos = numpy.unique([ifo for fi in files for ifo in fi.attrs["ifos"].split(" ")])
+all_ifos = np.unique([ifo for fi in files for ifo in fi.attrs["ifos"].split(" ")])
 f.attrs["ifos"] = " ".join(sorted(all_ifos))
 
 logger.info("Generating list of datasets in input files")
@@ -105,31 +105,31 @@ logger.info("Collating triggers into single structure")
 all_trig_times = {}
 all_trig_ids = {}
 for ifo in all_ifos:
-    all_trig_times[ifo] = numpy.array([], dtype=numpy.uint32)
-    all_trig_ids[ifo] = numpy.array([], dtype=numpy.uint32)
+    all_trig_times[ifo] = np.array([], dtype=np.uint32)
+    all_trig_ids[ifo] = np.array([], dtype=np.uint32)
 
 # For each file, append the trigger time and id data for each ifo
 # If an ifo does not participate in any given coinc then fill with -1 values
 for f_in in files:
     for ifo in all_ifos:
         if ifo in f_in["foreground"]:
-            all_trig_times[ifo] = numpy.concatenate(
+            all_trig_times[ifo] = np.concatenate(
                 [all_trig_times[ifo], f_in[f"foreground/{ifo}/time"][:]]
             )
-            all_trig_ids[ifo] = numpy.concatenate(
+            all_trig_ids[ifo] = np.concatenate(
                 [all_trig_ids[ifo], f_in[f"foreground/{ifo}/trigger_id"][:]]
             )
         else:
-            all_trig_times[ifo] = numpy.concatenate(
+            all_trig_times[ifo] = np.concatenate(
                 [
                     all_trig_times[ifo],
-                    -1 * numpy.ones_like(f_in["foreground/fap"][:], dtype=numpy.uint32),
+                    -1 * np.ones_like(f_in["foreground/fap"][:], dtype=np.uint32),
                 ]
             )
-            all_trig_ids[ifo] = numpy.concatenate(
+            all_trig_ids[ifo] = np.concatenate(
                 [
                     all_trig_ids[ifo],
-                    -1 * numpy.ones_like(f_in["foreground/fap"][:], dtype=numpy.uint32),
+                    -1 * np.ones_like(f_in["foreground/fap"][:], dtype=np.uint32),
                 ]
             )
     f_in.close()
@@ -140,7 +140,7 @@ for ifo in all_ifos:
     f[f"foreground/{ifo}/time"] = all_trig_times[ifo]
     f[f"foreground/{ifo}/trigger_id"] = all_trig_ids[ifo]
 
-ifar_stat = numpy.core.records.fromarrays(
+ifar_stat = np.core.records.fromarrays(
     [f["foreground/ifar"][:], f["foreground/stat"][:]], names="ifar,stat"
 )
 
@@ -149,13 +149,13 @@ all_times = (f[f"foreground/{ifo}/time"][:] for ifo in all_ifos)
 
 
 def argmax(v):
-    return numpy.argsort(v)[-1]
+    return np.argsort(v)[-1]
 
 
 # Currently only clustering zerolag, i.e. foreground, so set all timeslide_ids
 # to zero
 cidx = pycbc.events.cluster_coincs_multiifo(
-    ifar_stat, all_times, numpy.zeros(len(ifar_stat)), 0, args.cluster_window, argmax
+    ifar_stat, all_times, np.zeros(len(ifar_stat)), 0, args.cluster_window, argmax
 )
 
 
@@ -183,8 +183,8 @@ clustered_times = (f[f"foreground/{ifo}/time"][:] for ifo in all_ifos)
 
 # Trials factor is how many possible 2+IFO combinations are 'on'
 #  at the time of the coincidence
-trials_factors = numpy.zeros_like(f["foreground/ifar"][:])
-test_times = numpy.array(
+trials_factors = np.zeros_like(f["foreground/ifar"][:])
+test_times = np.array(
     [
         pycbc.events.mean_if_greater_than_zero(tc)[0]
         for tc in zip(*clustered_times, strict=True)
@@ -195,12 +195,12 @@ test_times = numpy.array(
 for key in f["segments"]:
     if key.startswith(("foreground", "background")):
         continue
-    end_times = numpy.array(f[f"segments/{key}/end"][:])
-    start_times = numpy.array(f[f"segments/{key}/start"][:])
+    end_times = np.array(f[f"segments/{key}/end"][:])
+    start_times = np.array(f[f"segments/{key}/start"][:])
     idx_within_segment = pycbc.events.indices_within_times(
         test_times, start_times, end_times
     )
-    trials_factors[idx_within_segment] += numpy.ones_like(idx_within_segment)
+    trials_factors[idx_within_segment] += np.ones_like(idx_within_segment)
 
 f["foreground/ifar"][:] = f["foreground/ifar"][:] / trials_factors
 f["foreground/ifar_exc"][:] = f["foreground/ifar_exc"][:] / trials_factors

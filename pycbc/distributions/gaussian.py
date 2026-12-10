@@ -18,7 +18,7 @@ This modules provides classes for evaluating Gaussian distributions.
 
 import logging
 
-import numpy
+import numpy as np
 import scipy.stats
 from scipy.special import erf, erfinv
 
@@ -130,9 +130,9 @@ class Gaussian(bounded.BoundedDist):
             invnorm = scipy.stats.norm.cdf(
                 b, loc=mu, scale=sigmasq**0.5
             ) - scipy.stats.norm.cdf(a, loc=mu, scale=sigmasq**0.5)
-            invnorm *= numpy.sqrt(2 * numpy.pi * sigmasq)
+            invnorm *= np.sqrt(2 * np.pi * sigmasq)
             self._norm[p] = 1.0 / invnorm
-            self._lognorm[p] = numpy.log(self._norm[p])
+            self._lognorm[p] = np.log(self._norm[p])
             self._expnorm[p] = -1.0 / (2 * sigmasq)
 
     @property
@@ -152,8 +152,8 @@ class Gaussian(bounded.BoundedDist):
     def cdf(self, param, value):
         """Returns the CDF of the given parameter value."""
         a, b = self._bounds[param]
-        phi_a = self._normalcdf(param, a) if a != -numpy.inf else 0.0
-        phi_b = self._normalcdf(param, b) if b != numpy.inf else 1.0
+        phi_a = self._normalcdf(param, a) if a != -np.inf else 0.0
+        phi_b = self._normalcdf(param, b) if b != np.inf else 1.0
         phi_x = self._normalcdf(param, value)
         return (phi_x - phi_a) / (phi_b - phi_a)
 
@@ -166,8 +166,8 @@ class Gaussian(bounded.BoundedDist):
     def _cdfinv_param(self, param, p):
         """Return inverse of the CDF."""
         a, b = self._bounds[param]
-        phi_a = self._normalcdf(param, a) if a != -numpy.inf else 0.0
-        phi_b = self._normalcdf(param, b) if b != numpy.inf else 1.0
+        phi_a = self._normalcdf(param, a) if a != -np.inf else 0.0
+        phi_b = self._normalcdf(param, b) if b != np.inf else 1.0
         adjusted_p = phi_a + p * (phi_b - phi_a)
         return self._normalcdfinv(param, adjusted_p)
 
@@ -177,7 +177,7 @@ class Gaussian(bounded.BoundedDist):
         contain all of parameters in self's params. Unrecognized arguments are
         ignored.
         """
-        return numpy.exp(self._logpdf(**kwargs))
+        return np.exp(self._logpdf(**kwargs))
 
     def _logpdf(self, **kwargs):
         """

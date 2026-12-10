@@ -20,10 +20,10 @@
 import argparse
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 
 import pycbc.events
 import pycbc.pnutils
@@ -102,7 +102,7 @@ args = parser.parse_args()
 init_logging(args.verbose)
 
 # Make a mask which is just the trigger of interest
-mask = numpy.array([args.trigger_id]) if args.trigger_id is not None else None
+mask = np.array([args.trigger_id]) if args.trigger_id is not None else None
 
 # Get the single-ifo triggers
 sngl_file = hdf.SingleDetTriggers(
@@ -236,7 +236,7 @@ if args.significance_file and not args.n_loudest:
         sngl_pastro = sig_f["foreground/p_astro_exc"][:]
 
     if args.trigger_id in trigger_ids:
-        trig_idx = numpy.nonzero(trigger_ids == args.trigger_id)[0][0]
+        trig_idx = np.nonzero(trigger_ids == args.trigger_id)[0][0]
         headers.append("Single-detector statistic")
         data[0].append(f"{sngl_stat[trig_idx]:.2f}")
         headers.append("Single-detector p_astro")

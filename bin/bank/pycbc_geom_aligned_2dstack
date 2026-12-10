@@ -30,7 +30,7 @@ import argparse
 import copy
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.tmpltbank
 import pycbc.version
@@ -152,7 +152,7 @@ pycbc.tmpltbank.verify_mass_range_options(opts, parser)
 mass_range_params = pycbc.tmpltbank.MassRangeParameters.from_argparse(opts)
 # Set random seed if needed
 if opts.random_seed is not None:
-    numpy.random.seed(opts.random_seed)
+    np.random.seed(opts.random_seed)
 
 
 # f0 supplies the frequency dictionary key; no PSD integrals are needed here.
@@ -166,9 +166,9 @@ v1s = h5file[f"split_banks/split_bank_{opts.split_bank_num:05d}/v1s"][:]
 v2s = h5file[f"split_banks/split_bank_{opts.split_bank_num:05d}/v2s"][:]
 if "v3s" in h5file[f"split_banks/split_bank_{opts.split_bank_num:05d}"]:
     v3s = h5file[f"split_banks/split_bank_{opts.split_bank_num:05d}/v3s"][:]
-    temp_bank = numpy.array([v1s, v2s, v3s]).T
+    temp_bank = np.array([v1s, v2s, v3s]).T
 else:
-    temp_bank = numpy.array([v1s, v2s]).T
+    temp_bank = np.array([v1s, v2s]).T
 
 # Load the files giving the information needed to define the xi_i
 # parameter space
@@ -201,8 +201,8 @@ r_xis = pycbc.tmpltbank.get_cov_params(
     r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params, opts.f0
 )
 
-xis = (numpy.array(r_xis)).T
-phys_masses = numpy.array([r_totmass, r_eta, r_spin1z, r_spin2z])
+xis = (np.array(r_xis)).T
+phys_masses = np.array([r_totmass, r_eta, r_spin1z, r_spin2z])
 phys_masses = phys_masses.T
 f0 = opts.f0
 order = opts.pn_order
@@ -468,7 +468,7 @@ for entry in temp_bank:
                     )
 
 h5outfile = HFile(opts.output_file, "w")
-h5outfile["reject_points"] = numpy.array(reject_info)
-h5outfile["point_depths"] = numpy.array(depths_info)
-h5outfile["accepted_templates"] = numpy.array(points_info)
+h5outfile["reject_points"] = np.array(reject_info)
+h5outfile["point_depths"] = np.array(depths_info)
+h5outfile["accepted_templates"] = np.array(points_info)
 h5outfile.close()

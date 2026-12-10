@@ -29,7 +29,7 @@ cyclic boundaries or reflected boundaries.
 
 import logging
 
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -296,8 +296,8 @@ class Bounds:
 
     def __init__(
         self,
-        min_bound=-numpy.inf,
-        max_bound=numpy.inf,
+        min_bound=-np.inf,
+        max_bound=np.inf,
         btype_min="closed",
         btype_max="open",
         cyclic=False,
@@ -305,7 +305,7 @@ class Bounds:
         # check boundary values
         if min_bound >= max_bound:
             raise ValueError("min_bound must be < max_bound")
-        if cyclic and not (numpy.isfinite(min_bound) and numpy.isfinite(max_bound)):
+        if cyclic and not (np.isfinite(min_bound) and np.isfinite(max_bound)):
             raise ValueError("if using cyclic, min and max bounds must both be finite")
         # store bounds
         try:
@@ -321,13 +321,13 @@ class Bounds:
         # store reflection conditions; we'll vectorize them here so that they
         # can be used with arrays
         if self._min.name == "reflected" and self._max.name == "reflected":
-            self._reflect = numpy.vectorize(self._reflect_well)
+            self._reflect = np.vectorize(self._reflect_well)
             self.reflected = "well"
         elif self._min.name == "reflected":
-            self._reflect = numpy.vectorize(self._min.reflect_right)
+            self._reflect = np.vectorize(self._min.reflect_right)
             self.reflected = "min"
         elif self._max.name == "reflected":
-            self._reflect = numpy.vectorize(self._max.reflect_left)
+            self._reflect = np.vectorize(self._max.reflect_left)
             self.reflected = "max"
         else:
             self._reflect = _pass
@@ -429,7 +429,7 @@ class Bounds:
         if self._cyclic:
             retval = apply_cyclic(value, self)
         retval = self._reflect(retval)
-        if isinstance(retval, numpy.ndarray) and retval.size == 1:
+        if isinstance(retval, np.ndarray) and retval.size == 1:
             try:
                 retval = retval[0]
             except IndexError:

@@ -2,8 +2,7 @@
 
 import logging
 
-import numpy
-import numpy.random
+import numpy as np
 from scipy.special import logsumexp
 from scipy.stats import entropy as sentropy
 from scipy.stats import gaussian_kde
@@ -27,11 +26,11 @@ def call_model(params):
 
 
 def resample_equal(samples, logwt, seed=0):
-    weights = numpy.exp(logwt - logsumexp(logwt))
+    weights = np.exp(logwt - logsumexp(logwt))
     n = len(weights)
-    positions = (numpy.random.random() + numpy.arange(n)) / n
-    idx = numpy.zeros(n, dtype=int)
-    cumulative_sum = numpy.cumsum(weights)
+    positions = (np.random.random() + np.arange(n)) / n
+    idx = np.zeros(n, dtype=int)
+    cumulative_sum = np.cumsum(weights)
     cumulative_sum /= cumulative_sum[-1]
 
     i, j = 0, 0
@@ -42,11 +41,11 @@ def resample_equal(samples, logwt, seed=0):
         else:
             j += 1
     try:
-        rng = numpy.random.default_rng(seed)
+        rng = np.random.default_rng(seed)
     except AttributeError:
         # numpy pre-1.17 uses RandomState
         # Py27: delete this after we drop python 2.7 support
-        rng = numpy.random.RandomState(seed)
+        rng = np.random.RandomState(seed)
     rng.shuffle(idx)
     return {p: samples[p][idx] for p in samples}
 
@@ -134,7 +133,7 @@ class RefineSampler(DummySampler):
         j = 0
         for i, k in enumerate(self.vparam):
             if update_params is not None and k not in update_params:
-                params[k] = numpy.ones(size) * self.fixed_samples[i]
+                params[k] = np.ones(size) * self.fixed_samples[i]
             else:
                 params[k] = ksamples[j, :]
                 j += 1
@@ -142,7 +141,7 @@ class RefineSampler(DummySampler):
         logger.info("checking prior")
         keep = self.model.prior_distribution.contains(params)
         logger.info("done checking")
-        return numpy.array([params[k][keep] for k in self.vparam])
+        return np.array([params[k][keep] for k in self.vparam])
 
     @staticmethod
     def compare_kde(kde1, kde2, size=int(1e4)):
@@ -154,7 +153,7 @@ class RefineSampler(DummySampler):
         """Check that kde is converged by comparing to previous iteration"""
         logger.info("checking convergence")
         if not hasattr(self, "old_logz"):
-            self.old_logz = numpy.inf
+            self.old_logz = np.inf
 
         entropy_diff = -1
         if self.entropy < 1:
@@ -162,15 +161,15 @@ class RefineSampler(DummySampler):
 
         # Compare how the logz changes when adding new samples
         # this is guaranteed to decrease as old samples included
-        logz = logsumexp(factor) - numpy.log(len(factor))
+        logz = logsumexp(factor) - np.log(len(factor))
         dlogz = logz - self.old_logz
         self.old_logz = logz
 
         # compare evidence subsets agree
-        choice2 = numpy.random.choice(factor, len(factor) // 2)
-        logz2 = logsumexp(choice2) - numpy.log(len(choice2))
-        choice3 = numpy.random.choice(factor, len(factor) // 2)
-        logz3 = logsumexp(choice3) - numpy.log(len(choice3))
+        choice2 = np.random.choice(factor, len(factor) // 2)
+        logz2 = logsumexp(choice2) - np.log(len(choice2))
+        choice3 = np.random.choice(factor, len(factor) // 2)
+        logz3 = logsumexp(choice3) - np.log(len(choice3))
         dlogz2 = logz3 - logz2
 
         # If kde matches posterior, the weights should be uniform
@@ -227,7 +226,7 @@ class RefineSampler(DummySampler):
             else:
                 ksamples.append(samples[v])
 
-        self.kde = gaussian_kde(numpy.array(ksamples))
+        self.kde = gaussian_kde(np.array(ksamples))
 
     def run_samples(self, ksamples, update_params=None, iteration=False):
         """Calculate the likelihoods and weights for a set of samples"""
@@ -241,11 +240,11 @@ class RefineSampler(DummySampler):
         result = self.pool.map(call_model, args)
         logger.info("..done with likelihood")
 
-        logp = numpy.array([r[0] for r in result])
-        logl = numpy.array([r[1] for r in result])
+        logp = np.array([r[0] for r in result])
+        logl = np.array([r[1] for r in result])
 
         if update_params is not None:
-            ksamples = numpy.array(
+            ksamples = np.array(
                 [
                     ksamples[i, :]
                     for i, k in enumerate(self.vparam)
@@ -255,7 +254,7 @@ class RefineSampler(DummySampler):
 
         # Weights for iteration
         if iteration:
-            logw = logp - numpy.log(self.kde.pdf(ksamples))
+            logw = logp - np.log(self.kde.pdf(ksamples))
             logw = logw - logsumexp(logw)
 
             # To avoid single samples dominating the weighting kde before
@@ -267,10 +266,10 @@ class RefineSampler(DummySampler):
             logw[logw < low] = low
         else:
             # Weights for monte-carlo selection
-            logw = logp - numpy.log(self.kde.pdf(ksamples))
+            logw = logp - np.log(self.kde.pdf(ksamples))
             logw = logw - logsumexp(logw)
 
-        k = logp != -numpy.inf
+        k = logp != -np.inf
         ksamples = ksamples[:, k]
         logp, logl, logw = logp[k], logl[k], logw[k]
         return ksamples, logp, logl, logw
@@ -288,7 +287,7 @@ class RefineSampler(DummySampler):
             gsample = [
                 gsample[i, :] for i, k in enumerate(self.vparam) if k in param_group
             ]
-            self.kde = gaussian_kde(numpy.array(gsample))
+            self.kde = gaussian_kde(np.array(gsample))
             self.fixed_samples = self.group_kde.resample(1)
 
             logger.info("updating: %s", param_group)
@@ -301,10 +300,10 @@ class RefineSampler(DummySampler):
                 )
 
                 if total_samples is not None:
-                    total_samples = numpy.concatenate([total_samples, ksamples], axis=1)
-                    total_logp = numpy.concatenate([total_logp, logp])
-                    total_logw = numpy.concatenate([total_logw, logw])
-                    total_logl = numpy.concatenate([total_logl, logl])
+                    total_samples = np.concatenate([total_samples, ksamples], axis=1)
+                    total_logp = np.concatenate([total_logp, logp])
+                    total_logw = np.concatenate([total_logw, logw])
+                    total_logl = np.concatenate([total_logl, logl])
                 else:
                     total_samples = ksamples
                     total_logp = logp
@@ -313,7 +312,7 @@ class RefineSampler(DummySampler):
 
                 logger.info("setting up next kde iteration..")
                 ntotal_logw = total_logw - logsumexp(total_logw)
-                kde_new = gaussian_kde(total_samples, weights=numpy.exp(ntotal_logw))
+                kde_new = gaussian_kde(total_samples, weights=np.exp(ntotal_logw))
 
                 if self.converged(r, kde_new, total_logl + total_logw, logp):
                     break
@@ -330,7 +329,7 @@ class RefineSampler(DummySampler):
                 else:
                     full_samples.append(gsample[j])
 
-            self.group_kde = gaussian_kde(numpy.array(full_samples))
+            self.group_kde = gaussian_kde(np.array(full_samples))
 
         logger.info("Drawing final samples")
         ksamples = self.draw_samples(self.num_samples)

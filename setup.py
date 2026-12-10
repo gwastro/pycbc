@@ -74,9 +74,9 @@ def find_files(dirname, relpath=None):
 class CBuildExt(_build_ext):
     def run(self):
         # At this point we can be sure pip has already installed numpy
-        import numpy
+        import numpy as np
 
-        numpy_incl = numpy.get_include()
+        numpy_incl = np.get_include()
 
         for ext in self.extensions:
             if hasattr(ext, "include_dirs") and numpy_incl not in ext.include_dirs:

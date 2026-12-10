@@ -25,10 +25,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 from matplotlib import pyplot as plt
 from matplotlib.colors import LogNorm
 
@@ -79,18 +79,18 @@ flow = f.attrs["low_frequency_cutoff"]
 kmin = int(flow / df)
 
 fac = 1.0 / pycbc.DYN_RANGE_FAC
-freqs = numpy.arange(0, len(psds[0]))[kmin:] * df
+freqs = np.arange(0, len(psds[0]))[kmin:] * df
 start, end = f[ifo + "/start_time"][:], f[ifo + "/end_time"][:]
 
 logger.info("Starting the plot PSD over time")
 
 reduction_function = {
-    "min": numpy.min,
-    "max": numpy.max,
-    "mean": numpy.mean,
-    "median": numpy.median,
+    "min": np.min,
+    "max": np.max,
+    "mean": np.mean,
+    "median": np.median,
 }
-asd_median = numpy.median(psds, axis=0)[kmin:] ** 0.5 * fac
+asd_median = np.median(psds, axis=0)[kmin:] ** 0.5 * fac
 # Select limits for the colorbar
 if opts.normalize:
     asdmin = 0.5
@@ -101,7 +101,7 @@ else:
 
 for psd_segment in range(len(psds)):
     logger.info("Plotting PSD segment number %d", psd_segment)
-    time = numpy.array([start[psd_segment], end[psd_segment]])
+    time = np.array([start[psd_segment], end[psd_segment]])
     if opts.normalize:
         asd = psds[psd_segment][kmin:] ** 0.5 * fac / asd_median
     else:
@@ -109,10 +109,8 @@ for psd_segment in range(len(psds)):
 
     # Get the frequency bins equally spaced in a logarithmic scale and the
     # indices needed for the ASDs
-    freqsegs = numpy.logspace(
-        numpy.log10(flow), numpy.log10(freqs.max()), num=opts.bins
-    )
-    indices = numpy.searchsorted(freqs, freqsegs)
+    freqsegs = np.logspace(np.log10(flow), np.log10(freqs.max()), num=opts.bins)
+    indices = np.searchsorted(freqs, freqsegs)
 
     # Take the ASD of each frequency bin using the method given
     asdless = [
@@ -122,9 +120,9 @@ for psd_segment in range(len(psds)):
         for index in range(1, len(indices))
     ]
 
-    Y, X = numpy.meshgrid(freqsegs[:-1], time)
+    Y, X = np.meshgrid(freqsegs[:-1], time)
     im = ax.pcolormesh(
-        X, Y, numpy.array([asdless]), norm=LogNorm(vmin=asdmin, vmax=asdmax)
+        X, Y, np.array([asdless]), norm=LogNorm(vmin=asdmin, vmax=asdmax)
     )
 
 logger.info("Saving results")
@@ -139,12 +137,12 @@ else:
 cb.set_label(cb_label, fontsize=20)
 ax.set_yscale("log")
 ax.set_xlim(start.min() - 5000, end.max() + 5000)
-ax.set_ylim(numpy.min(freqs), numpy.max(freqs))
+ax.set_ylim(np.min(freqs), np.max(freqs))
 
 ticks = [
     start.min() + 86400 * days for days in range((end.max() - start.min()) // 86400 + 1)
 ]
-ticklabels = numpy.arange((end.max() - start.min()) // 86400 + 1)
+ticklabels = np.arange((end.max() - start.min()) // 86400 + 1)
 ax.set_xticks(ticks)
 ax.set_xticklabels(ticklabels)
 

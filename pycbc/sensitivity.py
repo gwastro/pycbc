@@ -2,7 +2,7 @@
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.conversions import chirp_distance
 
@@ -33,7 +33,7 @@ def compute_search_efficiency_in_bins(
     eff = bin_utils.BinnedArray(bin_utils.NDBins(ndbins), array=bins.ratio())
 
     # compute binomial uncertainties in each bin
-    err_arr = numpy.sqrt(eff.array * (1 - eff.array) / bins.denominator.array)
+    err_arr = np.sqrt(eff.array * (1 - eff.array) / bins.denominator.array)
     err = bin_utils.BinnedArray(bin_utils.NDBins(ndbins), array=err_arr)
 
     return eff, err
@@ -58,12 +58,10 @@ def compute_search_volume_in_bins(found, total, ndbins, sim_to_bins_function):
     errors = bin_utils.BinnedArray(bin_utils.NDBins(ndbins[1:]))
 
     # integrate efficiency to obtain volume
-    vol.array = numpy.trapezoid(eff.array.T * 4.0 * numpy.pi * r**2, r, dx)
+    vol.array = np.trapezoid(eff.array.T * 4.0 * np.pi * r**2, r, dx)
 
     # propagate errors in eff to errors in V
-    errors.array = numpy.sqrt(
-        ((4 * numpy.pi * r**2 * err.array.T * dx) ** 2).sum(axis=-1)
-    )
+    errors.array = np.sqrt(((4 * np.pi * r**2 * err.array.T * dx) ** 2).sum(axis=-1))
 
     return vol, errors
 
@@ -84,10 +82,10 @@ def volume_to_distance_with_errors(vol, vol_err):
     elow: float
 
     """
-    dist = (vol * 3.0 / 4.0 / numpy.pi) ** (1.0 / 3.0)
-    ehigh = ((vol + vol_err) * 3.0 / 4.0 / numpy.pi) ** (1.0 / 3.0) - dist
-    delta = numpy.where(vol >= vol_err, vol - vol_err, 0)
-    elow = dist - (delta * 3.0 / 4.0 / numpy.pi) ** (1.0 / 3.0)
+    dist = (vol * 3.0 / 4.0 / np.pi) ** (1.0 / 3.0)
+    ehigh = ((vol + vol_err) * 3.0 / 4.0 / np.pi) ** (1.0 / 3.0) - dist
+    delta = np.where(vol >= vol_err, vol - vol_err, 0)
+    elow = dist - (delta * 3.0 / 4.0 / np.pi) ** (1.0 / 3.0)
     return dist, ehigh, elow
 
 
@@ -162,7 +160,7 @@ def volume_montecarlo(
     # establish maximum physical distance: first for chirp distance distribution
     if limits_param == "chirp_distance":
         mchirp_standard_bns = 1.4 * 2.0 ** (-1.0 / 5.0)
-        all_mchirp = numpy.concatenate((found_mchirp, missed_mchirp))
+        all_mchirp = np.concatenate((found_mchirp, missed_mchirp))
         max_mchirp = all_mchirp.max()
         if max_param is not None:
             # use largest injected mchirp to convert back to distance
@@ -179,7 +177,7 @@ def volume_montecarlo(
         raise NotImplementedError(f"{limits_param} is not a recognized parameter")
 
     # volume of sphere
-    montecarlo_vtot = (4.0 / 3.0) * numpy.pi * max_distance**3.0
+    montecarlo_vtot = (4.0 / 3.0) * np.pi * max_distance**3.0
 
     # arrays of weights for the MC integral
     if distribution_param == "distance":
@@ -195,12 +193,12 @@ def volume_montecarlo(
             f"{distribution_param} is not a recognized distance parameter"
         )
 
-    all_weights = numpy.concatenate((found_weights, missed_weights))
+    all_weights = np.concatenate((found_weights, missed_weights))
 
     # measured weighted efficiency is w_i for a found inj and 0 for missed
     # MC integral is volume of sphere * (sum of found weights)/(sum of all weights)
     # over injections covering the sphere
-    mc_weight_samples = numpy.concatenate((found_weights, 0 * missed_weights))
+    mc_weight_samples = np.concatenate((found_weights, 0 * missed_weights))
     mc_sum = sum(mc_weight_samples)
 
     if limits_param == "distance":
@@ -224,13 +222,13 @@ def volume_montecarlo(
             # only need minimum distance in this one case
             if min_param is not None:
                 min_distance = min_param * (
-                    numpy.min(all_mchirp) / mchirp_standard_bns
+                    np.min(all_mchirp) / mchirp_standard_bns
                 ) ** (5.0 / 6.0)
             else:
-                min_distance = min(numpy.min(found_d), numpy.min(missed_d))
-            logrange = numpy.log(max_distance / min_distance)
+                min_distance = min(np.min(found_d), np.min(missed_d))
+            logrange = np.log(max_distance / min_distance)
             ninj = len(mc_weight_samples) + (5.0 / 6.0) * sum(
-                numpy.log(max_mchirp / all_mchirp) / logrange
+                np.log(max_mchirp / all_mchirp) / logrange
             )
         else:
             ninj = sum((max_mchirp / all_mchirp) ** mchirp_power)
@@ -299,7 +297,7 @@ def volume_binned_pylal(f_dist, m_dist, bins=15):
     def sims_to_bin(sim):
         return (sim, 0)
 
-    total = numpy.concatenate([f_dist, m_dist])
+    total = np.concatenate([f_dist, m_dist])
     ndbins = bin_utils.NDBins(
         [
             bin_utils.LinearBins(min(total), max(total), bins),
@@ -331,7 +329,7 @@ def volume_shell(f_dist, m_dist):
     """
     f_dist.sort()
     m_dist.sort()
-    distances = numpy.concatenate([f_dist, m_dist])
+    distances = np.concatenate([f_dist, m_dist])
     dist_sorting = distances.argsort()
     distances = distances[dist_sorting]
     low = 0
@@ -345,8 +343,8 @@ def volume_shell(f_dist, m_dist):
         bin_width = high - low
 
         if dist_sorting[i] < len(f_dist):
-            vol += 4 * numpy.pi * distances[i] ** 2.0 * bin_width
-            vol_err += (4 * numpy.pi * distances[i] ** 2.0 * bin_width) ** 2.0
+            vol += 4 * np.pi * distances[i] ** 2.0 * bin_width
+            vol_err += (4 * np.pi * distances[i] ** 2.0 * bin_width) ** 2.0
 
         low = high
     vol_err = vol_err**0.5

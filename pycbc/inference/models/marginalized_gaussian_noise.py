@@ -22,7 +22,7 @@ distance.
 import itertools
 import logging
 
-import numpy
+import numpy as np
 from scipy import special
 
 from pycbc.detector import Detector
@@ -155,13 +155,13 @@ class MarginalizedPhaseGaussianNoise(GaussianNoise):
 
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
-        self._current_stats.loglikelihood = -numpy.inf
+        self._current_stats.loglikelihood = -np.inf
         # maxl phase doesn't exist, so set it to nan
-        self._current_stats.maxl_phase = numpy.nan
+        self._current_stats.maxl_phase = np.nan
         for det in self._data:
             # snr can't be < 0 by definition, so return 0
             setattr(self._current_stats, f"{det}_optimal_snrsq", 0.0)
-        return -numpy.inf
+        return -np.inf
 
     @catch_waveform_error
     def _loglr(self):
@@ -208,7 +208,7 @@ class MarginalizedPhaseGaussianNoise(GaussianNoise):
             setattr(self._current_stats, f"{det}_optimal_snrsq", hh_i)
             hh += hh_i
             hd += hd_i
-        self._current_stats.maxl_phase = numpy.angle(hd)
+        self._current_stats.maxl_phase = np.angle(hd)
         return marginalize_likelihood(hd, hh, phase=True)
 
 
@@ -288,7 +288,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
 
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
-        return -numpy.inf
+        return -np.inf
 
     @catch_waveform_error
     def _loglr(self):
@@ -393,7 +393,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             tc = self.dets[det].arrival_time(ref_tc, ra, dec, refframe)
             if self.precalc_antenna_factors:
                 fp, fc, _ = self.get_precalc_antenna_factors(det)
-                pol_phase = numpy.exp(-2.0j * params["polarization"])
+                pol_phase = np.exp(-2.0j * params["polarization"])
                 f = (fp + 1.0j * fc) * pol_phase
                 fp = f.real
                 fc = f.imag
@@ -449,8 +449,8 @@ class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
         # use a uniform prior over polarization except if user specifies
         # to use a polarization prior
         if "polarization" not in self.marginalized_vector_priors:
-            self.marginalize_vector_params["polarization"] = numpy.linspace(
-                0, 2 * numpy.pi, self.vsamples, endpoint=False
+            self.marginalize_vector_params["polarization"] = np.linspace(
+                0, 2 * np.pi, self.vsamples, endpoint=False
             )
 
         # set up the boiler-plate attributes
@@ -503,13 +503,13 @@ class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
 
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
-        self._current_stats.loglr = -numpy.inf
+        self._current_stats.loglr = -np.inf
         # maxl phase doesn't exist, so set it to nan
-        self._current_stats.maxl_polarization = numpy.nan
+        self._current_stats.maxl_polarization = np.nan
         for det in self._data:
             # snr can't be < 0 by definition, so return 0
             setattr(self._current_stats, f"{det}_optimal_snrsq", 0.0)
-        return -numpy.inf
+        return -np.inf
 
     @catch_waveform_error
     def _loglr(self):
@@ -688,16 +688,16 @@ class MarginalizedHMPolPhase(BaseGaussianNoise):
             gates=self.gates,
             **self.static_params,
         )
-        pol = numpy.linspace(0, 2 * numpy.pi, polarization_samples)
-        phase = numpy.linspace(0, 2 * numpy.pi, coa_phase_samples)
+        pol = np.linspace(0, 2 * np.pi, polarization_samples)
+        phase = np.linspace(0, 2 * np.pi, coa_phase_samples)
         # remap to every combination of the parameters
         # this gets every combination by mappin them to an NxM grid
         # one needs to be transposed so that they run allong opposite
         # dimensions
         n = coa_phase_samples * polarization_samples
         self.nsamples = n
-        self.pol = numpy.resize(pol, n)
-        phase = numpy.resize(phase, n)
+        self.pol = np.resize(pol, n)
+        phase = np.resize(phase, n)
         phase = phase.reshape(coa_phase_samples, polarization_samples)
         self.phase = phase.T.flatten()
         self._phase_fac = {}
@@ -709,7 +709,7 @@ class MarginalizedHMPolPhase(BaseGaussianNoise):
             return self._phase_fac[m]
         except KeyError:
             # hasn't been computed yet, calculate it
-            self._phase_fac[m] = numpy.exp(1.0j * m * self.phase)
+            self._phase_fac[m] = np.exp(1.0j * m * self.phase)
             return self._phase_fac[m]
 
     @property
@@ -723,9 +723,9 @@ class MarginalizedHMPolPhase(BaseGaussianNoise):
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
         # maxl phase doesn't exist, so set it to nan
-        self._current_stats.maxl_polarization = numpy.nan
-        self._current_stats.maxl_phase = numpy.nan
-        return -numpy.inf
+        self._current_stats.maxl_polarization = np.nan
+        self._current_stats.maxl_phase = np.nan
+        return -np.inf
 
     @catch_waveform_error
     def _loglr(self, return_unmarginalized=False):
@@ -902,7 +902,7 @@ class MarginalizedHMPolPhase(BaseGaussianNoise):
         if return_unmarginalized:
             return self.pol, self.phase, lr, hds, hhs
 
-        lr_total = special.logsumexp(lr) - numpy.log(self.nsamples)
+        lr_total = special.logsumexp(lr) - np.log(self.nsamples)
 
         # store the maxl values
         idx = lr.argmax()

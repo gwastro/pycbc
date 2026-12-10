@@ -21,10 +21,10 @@ import itertools
 import logging
 import sys
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 from matplotlib import pyplot as plt
 
 from pycbc import add_common_pycbc_options, init_logging
@@ -186,9 +186,9 @@ if args.shared_color_scale:
         mpdf = marginalise_pdf(hist_vals, dc)
         min_mrg_weight = min(min_mrg_weight, mpdf.min())
         max_weight = max(max_weight, mpdf.max())
-    colnorm = matplotlib.colors.LogNorm(vmin=min_mrg_weight / 10, vmax=max_weight)
+    colnorm = mpl.colors.LogNorm(vmin=min_mrg_weight / 10, vmax=max_weight)
 else:
-    colnorm = matplotlib.colors.LogNorm()
+    colnorm = mpl.colors.LogNorm()
 
 logger.info("Plotting")
 fig, axes = plt.subplots(

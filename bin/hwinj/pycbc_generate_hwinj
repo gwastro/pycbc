@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables, utils
 
 import pycbc
@@ -89,11 +89,11 @@ def pad_timeseries_to_integer_length(timeseries, sample_rate):
     end_pad = int(remainder - start_pad)
 
     # make arrays of zeroes
-    start_array = numpy.zeros(start_pad)
-    end_array = numpy.zeros(end_pad)
+    start_array = np.zeros(start_pad)
+    end_array = np.zeros(end_pad)
 
     # pad waveform with arrays of zeroes
-    initial_array = numpy.concatenate([start_array, timeseries, end_array])
+    initial_array = np.concatenate([start_array, timeseries, end_array])
     return TimeSeries(
         initial_array,
         delta_t=timeseries.delta_t,
@@ -578,7 +578,7 @@ for ifo in opts.instruments:
         opts.low_frequency_cutoff,
         f_high,
         ifo,
-        numpy.sqrt(sigma_squared),
+        np.sqrt(sigma_squared),
     )
 
     # populate IFO end time columns
@@ -604,7 +604,7 @@ for ifo in opts.instruments:
     network_snr += sigma_squared
 
 # distance scaling factor to get target snr
-network_snr = numpy.sqrt(network_snr)
+network_snr = np.sqrt(network_snr)
 scale = network_snr / opts.network_snr
 sim.distance = scale * sim.distance
 for ifo in opts.instruments:
@@ -663,7 +663,7 @@ else:
 # loop over IFOs for writing waveforms to file
 for ifo in opts.instruments:
     # create a time series of zeroes to inject waveform into
-    initial_array = numpy.zeros(num_samples, dtype=strain.dtype)
+    initial_array = np.zeros(num_samples, dtype=strain.dtype)
     output = TimeSeries(
         initial_array, delta_t=1.0 / sample_rate, epoch=start_time, dtype=strain.dtype
     )
@@ -685,7 +685,7 @@ for ifo in opts.instruments:
 
     # save waveform as single-column ASCII for awgstream to use
     logger.info("Writing strain for %s", ifo)
-    numpy.savetxt(txt_filename, output)
+    np.savetxt(txt_filename, output)
 
 # finish
 logger.info("Done")

@@ -20,7 +20,7 @@
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.types
 from pycbc.io import HFile
@@ -66,8 +66,8 @@ for psd_file in args.psd_files:
         inc[ifo] += 1
 
 for ifo, ifo_start in start.items():
-    outf[ifo + "/start_time"] = numpy.array(ifo_start, dtype=numpy.uint32)
-    outf[ifo + "/end_time"] = numpy.array(end[ifo], dtype=numpy.uint32)
+    outf[ifo + "/start_time"] = np.array(ifo_start, dtype=np.uint32)
+    outf[ifo + "/end_time"] = np.array(end[ifo], dtype=np.uint32)
 
 outf.attrs["low_frequency_cutoff"] = f.attrs["low_frequency_cutoff"]
 outf.attrs["dynamic_range_factor"] = pycbc.DYN_RANGE_FAC

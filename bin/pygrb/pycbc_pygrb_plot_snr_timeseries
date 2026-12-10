@@ -29,7 +29,7 @@ import os
 import sys
 
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 from matplotlib import rc
 
 import pycbc.version
@@ -196,10 +196,10 @@ found_after_vetoes, *_ = ppu.apply_vetoes_to_found_injs(
 )
 
 # Obtain times and SNRs
-trig_data_time = numpy.concatenate(
+trig_data_time = np.concatenate(
     [found_trigs[x_key][slide_id][:] for slide_id in slide_dict]
 )
-trig_data_snr = numpy.concatenate(
+trig_data_snr = np.concatenate(
     [found_trigs[y_key][slide_id][:] for slide_id in slide_dict]
 )
 inj_data_time = found_after_vetoes[x_key][:] if inj_file else None

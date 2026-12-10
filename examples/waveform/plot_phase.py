@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc import waveform
 
@@ -11,9 +11,9 @@ for apx in ["SEOBNRv4", "TaylorT4", "IMRPhenomB"]:
     amp = waveform.utils.amplitude_from_polarizations(hp, hc)
     phase = waveform.utils.phase_from_polarizations(hp, hc)
 
-    pp.plot(phase, amp, label=apx)
+    plt.plot(phase, amp, label=apx)
 
-pp.ylabel("GW Strain Amplitude")
-pp.xlabel("GW Phase (radians)")
-pp.legend(loc="upper left")
-pp.show()
+plt.ylabel("GW Strain Amplitude")
+plt.xlabel("GW Phase (radians)")
+plt.legend(loc="upper left")
+plt.show()

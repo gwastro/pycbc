@@ -26,7 +26,7 @@ import copy
 import logging
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc.detector import Detector
@@ -100,7 +100,7 @@ class TestPeakLockSearch(unittest.TestCase):
         return noise
 
     def model(self, mass_offset=0.0, data=None, **kwargs):
-        numpy.random.seed(5)
+        np.random.seed(5)
         prior = JointDistribution(
             list(VARIABLE),
             SinAngle(inclination=None),
@@ -313,8 +313,8 @@ class TestPeakLockSearch(unittest.TestCase):
         peaks = {"H1": 0.02, "L1": 0.08}  # 60 ms apart, H1-L1 is 10
         snrs = {}
         for ifo, at in peaks.items():
-            t = numpy.arange(int(span * rate)) / rate
-            z = 30.0 * numpy.exp(-0.5 * ((t - at) / 2e-4) ** 2.0)
+            t = np.arange(int(span * rate)) / rate
+            z = 30.0 * np.exp(-0.5 * ((t - at) / 2e-4) ** 2.0)
             snrs[ifo] = TimeSeries(z + 0j, delta_t=1.0 / rate, epoch=TC)
 
         class Two(DistMarg):
@@ -349,8 +349,8 @@ class TestPeakLockSearch(unittest.TestCase):
         span = 0.1
         snrs, asked = {}, []
         for ifo, at, amp in (("H1", 0.04, 12.0), ("L1", 0.05, 30.0)):
-            t = numpy.arange(int(span * rate)) / rate
-            z = amp * numpy.exp(-0.5 * ((t - at) / 2e-4) ** 2.0)
+            t = np.arange(int(span * rate)) / rate
+            z = amp * np.exp(-0.5 * ((t - at) / 2e-4) ** 2.0)
             snrs[ifo] = TimeSeries(z + 0j, delta_t=1.0 / rate, epoch=TC)
 
         class Two(DistMarg):
@@ -359,7 +359,7 @@ class TestPeakLockSearch(unittest.TestCase):
 
             def coarse_series(self, ifo, wfs, tstart, delta_t, num_samples):  # noqa: ARG002
                 asked.append(ifo)
-                return numpy.zeros(num_samples)
+                return np.zeros(num_samples)
 
         two = Two()
         two.setup_peak_lock(
@@ -383,8 +383,8 @@ class TestPeakLockSearch(unittest.TestCase):
         """
         rate = 4096.0
         span = 0.1
-        t = numpy.arange(int(span * rate)) / rate
-        z = 30.0 * numpy.exp(-0.5 * ((t - 0.05) / 2e-4) ** 2.0)
+        t = np.arange(int(span * rate)) / rate
+        z = 30.0 * np.exp(-0.5 * ((t - 0.05) / 2e-4) ** 2.0)
         snrs = {"H1": TimeSeries(z + 0j, delta_t=1.0 / rate, epoch=TC)}
 
         class One(DistMarg):
@@ -392,7 +392,7 @@ class TestPeakLockSearch(unittest.TestCase):
             marginalized_vector_priors = {"tc": Uniform(tc=(TC, TC + span))}
 
             def coarse_series(self, ifo, wfs, tstart, delta_t, num_samples):  # noqa: ARG002
-                return numpy.arange(num_samples, dtype=float)
+                return np.arange(num_samples, dtype=float)
 
         one = One()
         one.setup_peak_lock(
@@ -454,7 +454,7 @@ class TestPeakLockSearchNonstationary(TestPeakLockSearch):
     def noise(cls, psd):
         noise = super().noise(psd)
         t = noise.sample_times.numpy() - TC
-        return noise * (1.0 + 0.5 * numpy.cos(2 * numpy.pi * t / 16.0))
+        return noise * (1.0 + 0.5 * np.cos(2 * np.pi * t / 16.0))
 
 
 suite = unittest.TestSuite()
