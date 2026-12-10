@@ -101,7 +101,7 @@ def _url_to_dirname(url):
     if parts[0].lower() in ("http", "https") and parts[1] and parts[2] == "":
         parts[2] = "/"
     normalised = urllib.parse.urlunsplit(parts)
-    return hashlib.md5(normalised.encode("utf-8")).hexdigest()
+    return hashlib.md5(normalised.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def prefetch(url, attempts=5):
@@ -113,10 +113,10 @@ def prefetch(url, attempts=5):
     last_exc = None
     for i in range(1, attempts + 1):
         try:
-            req = urllib.request.Request(
+            req = urllib.request.Request(  # noqa: S310
                 url, headers={"User-Agent": "pycbc-ci-prefetch"}
             )
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
                 data = resp.read()
             tmp = contents + ".tmp"
             with open(tmp, "wb") as fh:
@@ -124,11 +124,12 @@ def prefetch(url, attempts=5):
             os.replace(tmp, contents)
             with open(os.path.join(entry, "url"), "w") as fh:
                 fh.write(url)
-            return "ok"
         except Exception as exc:  # best effort  # noqa: BLE001
             last_exc = exc
             if i < attempts:
                 time.sleep(min(5, 2**i))
+        else:
+            return "ok"
     raise last_exc
 
 

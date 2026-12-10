@@ -373,7 +373,7 @@ class CommonMCMCMetadataIO:
         Writes the number of iterations, effective number of samples,
         autocorrelation times, and burn-in iteration to the history.
         """
-        path = "/".join([self.sampler_group, "checkpoint_history"])
+        path = f"{self.sampler_group}/checkpoint_history"
         # write the current number of iterations
         self.write_data("niterations", self.niterations, path=path, append=True)
         self.write_data(
@@ -520,10 +520,11 @@ class MCMCMetadataIO:
             thin_start[~self.is_burned_in] = int(
                 numpy.ceil(self.niterations / self.thinned_by)
             )
-            return thin_start
         except ValueError:
             # no burn in, just return array of zeros
             return numpy.zeros(self.nchains, dtype=int)
+        else:
+            return thin_start
 
     @property
     def thin_interval(self):

@@ -398,7 +398,7 @@ def required_opts_multi_ifo(opt, parser, ifo, opt_list, required_by=None):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
             err_str = f"{name} is missing "
             if required_by is not None:
@@ -450,7 +450,7 @@ def ensure_one_opt_multi_ifo(opt, parser, ifo, opt_list):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
             pass
         else:
@@ -490,9 +490,11 @@ def convert_to_process_params_dict(opt):
             new_val = []
             for key in val:
                 if isinstance(val[key], list):
-                    for item in val[key]:
-                        if item is not None:
-                            new_val.append(":".join([key, str(item)]))
+                    new_val.extend(
+                        ":".join([key, str(item)])
+                        for item in val[key]
+                        if item is not None
+                    )
                 elif val[key] is not None:
                     new_val.append(":".join([key, str(val[key])]))
             setattr(opt, arg, new_val)
@@ -593,9 +595,10 @@ def angle_as_radians(s):
         warnings.warn(
             f"Angle units not specified for {value}, assuming radians", stacklevel=1
         )
-        return value
     except ValueError:
         pass
+    else:
+        return value
     # looks like we have units, so do some parsing
     rematch = re.match("([0-9.e+-]+) *(deg|rad)", s)
     value = float(rematch.group(1))

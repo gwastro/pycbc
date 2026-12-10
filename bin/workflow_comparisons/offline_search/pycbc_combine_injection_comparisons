@@ -262,11 +262,9 @@ for i, f in enumerate(args.input_files):
     # path of the comparison directories do not change is inadequate.
     if not read_first:
         read_first = True
-        for key in curr_dict:
-            same_dict[key] = curr_dict[key]
+        same_dict.update(curr_dict)
     else:
-        for key in curr_dict:
-            cval = curr_dict[key]
+        for key, cval in curr_dict.items():
             sval = same_dict[key]
             if isinstance(cval, list):  # noqa: SIM108
                 is_same = set(cval) == set(sval)

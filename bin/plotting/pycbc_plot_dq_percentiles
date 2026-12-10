@@ -62,7 +62,7 @@ counts_, bins_, _ = ax.hist(
     bins=len(yvals),
     weights=yvals,
     color=color,
-    label=" ".join([ifo, dq_name, bin_name]),
+    label=f"{ifo} {dq_name} {bin_name}",
     range=(min(xvals), max(xvals)),
 )
 ax.legend(loc="upper left", markerscale=5)

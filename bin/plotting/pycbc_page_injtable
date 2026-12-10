@@ -47,11 +47,8 @@ else:
     idx = found["injection_index"][:]
     detectors = f.attrs["ifos"].split(" ")
     keys = f["found_after_vetoes"].keys()
-    detectors_used = []
     found = f["found_after_vetoes"]
-    for det in detectors:
-        if det in keys:
-            detectors_used.append(det)
+    detectors_used = [det for det in detectors if det in keys]
     det_two_combo = np.array(list(combinations(detectors_used, 2)))
     tdiff = []
     tdiff_str = []
@@ -96,7 +93,7 @@ keys = inj.keys()
 eff_dist_str = []
 eff_distance = []
 eff_dist_format = []
-for dist in eff_dist:
+for dist, dist_str in eff_dist.items():
     ifo = (f"{dist.split('_')[-1]}1").upper()
     d = pycbc.detector.Detector(ifo)
     edist = d.effective_distance(
@@ -108,7 +105,7 @@ for dist in eff_dist:
         inj["inclination"][:][idx],
     )
     eff_distance.append(edist)
-    eff_dist_str.append(eff_dist[dist])
+    eff_dist_str.append(dist_str)
     eff_dist_format.append("##.##")
 
 dec_dist = np.max(eff_distance, 0)

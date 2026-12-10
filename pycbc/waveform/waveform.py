@@ -198,6 +198,15 @@ def _check_lal_pars(p):
         for l, m in p["mode_array"]:  # noqa: E741
             lalsimulation.SimInspiralModeArrayActivateMode(ma, l, m)
         lalsimulation.SimInspiralWaveformParamsInsertModeArray(lal_pars, ma)
+    if p.get("phenomx_prec_version") is not None:
+        # use specified version of XPHM approximants; else use vanilla
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPrecVersion(
+            lal_pars, int(p["phenomx_prec_version"])
+        )
+    if p.get("phenomx_final_spin_mod") is not None:
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPFinalSpinMod(
+            lal_pars, int(p["phenomx_final_spin_mod"])
+        )
     # TestingGR parameters:
     if p["dchi0"] is not None:
         lalsimulation.SimInspiralWaveformParamsInsertNonGRDChi0(lal_pars, p["dchi0"])
@@ -503,7 +512,7 @@ def get_obj_attrs(obj):
                     value = getattr(obj, name)
                     if not name.startswith("__") and not inspect.ismethod(value):
                         pr[name] = value
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001, S112
                     continue
 
     return pr
@@ -569,10 +578,7 @@ def props(obj, **kwargs):
 
 def check_args(args, required_args):
     """Check that required args are given"""
-    missing = []
-    for arg in required_args:
-        if (arg not in args) or (args[arg] is None):
-            missing.append(arg)
+    missing = [arg for arg in required_args if (arg not in args) or (args[arg] is None)]
 
     if len(missing) != 0:
         raise ValueError("Please provide {}".format(", ".join(missing)))
@@ -589,7 +595,7 @@ def props_sgburst(obj, **kwargs):
                 value = getattr(obj, name)
                 if not name.startswith("__") and not inspect.ismethod(value):
                     pr[name] = value
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S112
                 continue
 
     # Get the parameters to generate the waveform
@@ -952,11 +958,10 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
                 spin2z=nparams["spin2z"],
             )
             rwrap = tau_from_final_mass_spin(m_final, spin_final) * 10
-            if rwrap < 5:
-                # Long enough for very massive BBHs in XG detectors,
-                # up to (3000, 3000) solar mass, while still not a
-                # computational burden for 2G cases.
-                rwrap = 5
+            # At least 5: long enough for very massive BBHs in XG detectors,
+            # up to (3000, 3000) solar mass, while still not a
+            # computational burden for 2G cases.
+            rwrap = max(rwrap, 5)
 
     if nparams["approximant"] not in _filter_time_lengths:
         raise ValueError(
@@ -1319,6 +1324,50 @@ cpu_fd["TaylorF2NL"] = nonlinear_tidal_spa
 cpu_fd["PreTaylorF2"] = premerger_taylorf2
 
 cpu_fd["multiband"] = multiband_fd_waveform
+
+# IMRPhenomXPHM with SpinTaylor precession ####################################
+# lalsimulation does not provide a separate approximant for this model; it is
+# IMRPhenomXPHM with the PhenomXPrecVersion option set to one of the SpinTaylor
+# versions (310, 311, 320, 321, 330). The defaults used here match the
+# IMRPhenomXPHM-SpinTaylor analyses in the GWTC-4.0 and GWTC-5.0 parameter
+# estimation data releases: PhenomXPrecVersion = 320 and
+# PhenomXPFinalSpinMod = 2 (PhenomXHMReleaseVersion = 122022 is already the
+# lalsimulation default). Setting ``phenomx_prec_version`` or
+# ``phenomx_final_spin_mod`` explicitly overrides these defaults.
+_PHENOMXPHM_SPINTAYLOR = "IMRPhenomXPHM-SpinTaylor"
+_PHENOMXPHM_SPINTAYLOR_DEFAULTS = {
+    "phenomx_prec_version": 320,
+    "phenomx_final_spin_mod": 2,
+}
+
+
+def _phenomxphm_spintaylor_args(p):
+    """Map the IMRPhenomXPHM-SpinTaylor approximant onto IMRPhenomXPHM."""
+    p = p.copy()
+    p["approximant"] = "IMRPhenomXPHM"
+    for name, value in _PHENOMXPHM_SPINTAYLOR_DEFAULTS.items():
+        if p.get(name) is None:
+            p[name] = value
+    return p
+
+
+def _phenomxphm_spintaylor_fd(**p):
+    return _lalsim_fd_waveform(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd.required = parameters.cbc_fd_required
+
+
+def _phenomxphm_spintaylor_fd_sequence(**p):
+    return _lalsim_fd_sequence(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd_sequence.required = parameters.cbc_fd_required
+
+if "IMRPhenomXPHM" in cpu_fd:
+    cpu_fd[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd
+    fd_sequence[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd_sequence
+    _filter_time_lengths[_PHENOMXPHM_SPINTAYLOR] = _filter_time_lengths["IMRPhenomXPHM"]
 
 # Load external waveforms #####################################################
 if "PYCBC_WAVEFORM" in os.environ:

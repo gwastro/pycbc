@@ -166,9 +166,7 @@ def bank_chisq_from_filters(
     """
     if indices is not None:
         tmplt_snr = Array(tmplt_snr, copy=False)
-        bank_snrs_tmp = []
-        for bank_snr in bank_snrs:
-            bank_snrs_tmp.append(bank_snr.take(indices))
+        bank_snrs_tmp = [bank_snr.take(indices) for bank_snr in bank_snrs]
         bank_snrs = bank_snrs_tmp
 
     # Initialise bank_chisq as 0s everywhere

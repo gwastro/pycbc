@@ -169,8 +169,7 @@ def setup_datafind_workflow(
 
     using_backup_server = False
     if (  # noqa: SIM102
-        datafind_method == "AT_RUNTIME_MULTIPLE_FRAMES"
-        or datafind_method == "AT_RUNTIME_SINGLE_FRAMES"
+        datafind_method in {"AT_RUNTIME_MULTIPLE_FRAMES", "AT_RUNTIME_SINGLE_FRAMES"}
     ):
         if cp.has_option_tags(
             "workflow-datafind", "datafind-backup-datafind-server", tags
@@ -1004,12 +1003,10 @@ def run_datafind_instance(
     # By default ignore missing frames, this case is dealt with outside of here
     df_kwargs["on_gaps"] = "ignore"
     if cp.has_section("datafind"):
-        for item, value in cp.items("datafind"):
-            df_kwargs[item] = value
+        df_kwargs.update(cp.items("datafind"))
     for tag in tags:
         if cp.has_section(f"datafind-{tag}"):
-            for item, value in cp.items(f"datafind-{tag}"):
-                df_kwargs[item] = value
+            df_kwargs.update(cp.items(f"datafind-{tag}"))
 
     # It is useful to print the corresponding command to the logs
     # directory to check if this was expected.

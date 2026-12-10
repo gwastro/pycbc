@@ -23,8 +23,7 @@ escape_table = {
 unescape_table = {
     "&#64;": "@",
 }
-for k, v in escape_table.items():
-    unescape_table[v] = k
+unescape_table.update({v: k for k, v in escape_table.items()})
 
 
 def html_escape(text):
@@ -41,9 +40,7 @@ class MetaParser(HTMLParser):
         pass
 
     def handle_starttag(self, tag, attrs):
-        attr = {}
-        for key, value in attrs:
-            attr[key] = value
+        attr = dict(attrs)
         if tag == "div" and "class" in attr and attr["class"] == "pycbc-meta":
             self.metadata[attr["key"]] = unescape(attr["value"], unescape_table)
 

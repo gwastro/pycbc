@@ -585,10 +585,11 @@ def wf_wrapper(args):
             hp.gen = gen
             hp.checked = hp not in bank
             hp.gen = None
-        return hp
     except Exception as e:  # noqa: BLE001
         logger.warning("Waveform generation failed: %s", e)
         return None
+    else:
+        return hp
 
 
 if len(args.input_file) > 0:

@@ -61,11 +61,7 @@ def mkdir(dir_name):
 
 
 def matches_in_list(slist, match):
-    matches = []
-    for st in slist:
-        if st.startswith(match):
-            matches.append(st)
-    return matches
+    return [st for st in slist if st.startswith(match)]
 
 
 parser = ArgumentParser()
@@ -89,7 +85,8 @@ except configparser.Error:
 
 tempfile.tempdir = log_path
 tempfile.template = "faithsim.dag.log."
-logfile = tempfile.mktemp()
+log_fd, logfile = tempfile.mkstemp()
+os.close(log_fd)
 
 try:
     accounting_group = confs.get("workflow", "accounting-group")
@@ -109,11 +106,11 @@ mkdir("plots")
 
 logger.info("Copying scripts")
 shutil.copy(banksim_prog, "scripts/pycbc_faithsim")
-os.chmod("scripts/pycbc_faithsim", 0o0777)
+os.chmod("scripts/pycbc_faithsim", 0o0755)
 
 logger.info("Creating injection file")
 inj_str = "lalapps_inspinj " + get_ini_opts(confs, "inspinj") + "--output inj.xml"
-os.system(inj_str)
+os.system(inj_str)  # noqa: S605
 
 logger.info("Splitting template bank")
 subprocess.call(
@@ -136,17 +133,16 @@ dag = CondorDAG(logfile)
 dag.set_dag_file("faithsim")
 
 fs_secs = matches_in_list(confs.sections(), "faithsim")
-fsjobs = []
-for sec in fs_secs:
-    fsjobs.append(
-        BaseJob(
-            "log",
-            "scripts/pycbc_faithsim",
-            confs,
-            sec,
-            accounting_group=accounting_group,
-        )
+fsjobs = [
+    BaseJob(
+        "log",
+        "scripts/pycbc_faithsim",
+        confs,
+        sec,
+        accounting_group=accounting_group,
     )
+    for sec in fs_secs
+]
 
 rjob = BaseJob(
     "log",
@@ -232,14 +228,14 @@ if __name__ == "__main__":
             data = np.append(data, pdata)
         savetxt('result-' + tag + '.dat', data)
 """)  # noqa: E501
-os.chmod("scripts/pycbc_faithsim_collect_results", 0o0777)
+os.chmod("scripts/pycbc_faithsim_collect_results", 0o0755)
 
 logger.info("Creating submit script")
 with open("submit.sh", "w") as f:
     f.write("""#!/bin/bash
 condor_submit_dag faithsim.dag
 """)
-os.chmod("submit.sh", 0o0777)
+os.chmod("submit.sh", 0o0755)
 
 dag.write_sub_files()
 dag.write_script()
@@ -431,6 +427,6 @@ for fil in fils:
     name = pname + 'scatter' + v1 + '-' + v2 + '-' + v3
     basic_scatter(name, v1, v2, tag, v1d, v2d, v3d, v3, vmin=None, vmax=None)
  """)  # noqa: E501
-os.chmod("scripts/pycbc_faithsim_plots", 0o0777)
+os.chmod("scripts/pycbc_faithsim_plots", 0o0755)
 
 logger.info("Done")

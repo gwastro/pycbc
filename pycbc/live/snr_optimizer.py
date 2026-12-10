@@ -169,7 +169,7 @@ def compute_network_snr_core(
         duration = 0.095
         half_dur_samples = int(snr.sample_rate * duration / 2)
         onsource_idx = float(coinc_times[ifo] - snr.start_time) * snr.sample_rate
-        onsource_idx = int(round(onsource_idx))
+        onsource_idx = round(onsource_idx)
         onsource_slice = slice(
             onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
         )
@@ -395,10 +395,10 @@ def check_snr_optimizer_options(args, parser):
         parser.error("You need to install pyswarms to use the pso optimizer.")
 
     # Check all the options are suitable for the chosen optimizer
-    for k in options:
+    for k, opt_values in options.items():
         if args.snr_opt_method == k:
             continue
-        if any(options[k]):
+        if any(opt_values):
             parser.error(
                 "Argument has been supplied which is not suitable "
                 f"for the optimizer given ({args.snr_opt_method})"

@@ -178,9 +178,7 @@ for ifo in ifos:
 # Average times of triggers (note that coincs where not all ifos have triggers
 # will contain -1 sentinel values)
 fore_time_zip = zip(*fore_time.values(), strict=True)
-ave_fore_time = []
-for ts in fore_time_zip:
-    ave_fore_time.append(coinc.mean_if_greater_than_zero(ts)[0])
+ave_fore_time = [coinc.mean_if_greater_than_zero(ts)[0] for ts in fore_time_zip]
 ave_fore_time = numpy.array(ave_fore_time)
 
 # Window out start and end time around every average foreground trigger time

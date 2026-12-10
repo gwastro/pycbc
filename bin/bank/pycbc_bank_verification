@@ -182,7 +182,7 @@ logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
 nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
-num_samples = int(round(nyquist_freq / opts.delta_f)) + 1
+num_samples = round(nyquist_freq / opts.delta_f) + 1
 psd = pycbc.psd.from_cli(
     opts,
     length=num_samples,
@@ -297,10 +297,11 @@ if opts.vary_fupper:
     lambdas = tmpltbank.get_chirp_params(
         r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params.f0, metric_params.pn_order
     )
-    mus = []
-    for freq in fs:
-        if freq >= low_eve and freq <= high_eve:
-            mus.append(tmpltbank.get_mu_params(lambdas, metric_params, freq))
+    mus = [
+        tmpltbank.get_mu_params(lambdas, metric_params, freq)
+        for freq in fs
+        if freq >= low_eve and freq <= high_eve
+    ]
     mus = numpy.array(mus)
 else:
     ref_eve = numpy.zeros(100000)

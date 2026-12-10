@@ -35,6 +35,7 @@ import shutil
 import stat
 import subprocess
 import urllib.parse
+from requests import Session
 from shutil import which
 
 from pycbc.types.config import InterpolatingConfigParser
@@ -78,8 +79,8 @@ def hash_compare(filename_1, filename_2, chunk_size=None, max_chunks=None):
 
     with open(filename_1, "rb") as f1, open(filename_2, "rb") as f2:
         for _ in range(max_chunks):
-            h1 = hashlib.sha1(f1.read(chunk_size)).hexdigest()
-            h2 = hashlib.sha1(f2.read(chunk_size)).hexdigest()
+            h1 = hashlib.sha1(f1.read(chunk_size), usedforsecurity=False).hexdigest()
+            h2 = hashlib.sha1(f2.read(chunk_size), usedforsecurity=False).hexdigest()
             if h1 != h2:
                 return False
     return True
@@ -87,11 +88,6 @@ def hash_compare(filename_1, filename_2, chunk_size=None, max_chunks=None):
 
 def resolve_url_http(url, u, filename):
     """Helper function used by `resolve_url()` to handle HTTP and HTTPS URLs."""
-    # Would like to move ciecplib import to top using import_optional, but
-    # it needs to be available when documentation runs in the CI, and I
-    # can't get it to install in the GitHub CI
-    import ciecplib
-
     headers = None
 
     if u.netloc == "git.ligo.org":
@@ -121,7 +117,7 @@ def resolve_url_http(url, u, filename):
         # FIXME This code will break once GitLab changes their mind about the
         # URL format. As a different approach, we could rely on the gitlab
         # Python module to (arguably) make this more robust. For now I prefer
-        # to avoid adding one more dependency, and stick with ciecplib.
+        # to avoid adding one more dependency, and stick with requests.
         url = f"https://git.ligo.org/api/v4/projects/{project}/repository/files/{file_path}/raw?ref={ref}&lfs=true"
         # Get the user's Personal Access Token and pass it as a header
         xdg_config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser(
@@ -130,7 +126,7 @@ def resolve_url_http(url, u, filename):
         with open(f"{xdg_config_home}/pycbc/git-ligo-org.pat", "rb") as pat_fh:
             headers = {"PRIVATE-TOKEN": pat_fh.read().decode("ascii").strip()}
 
-    with ciecplib.Session() as s:
+    with Session() as s:
         r = s.get(url, allow_redirects=True, headers=headers)
         r.raise_for_status()
 
@@ -157,7 +153,7 @@ def resolve_url(
     u = urllib.parse.urlparse(url)
 
     # determine whether the file exists locally
-    islocal = u.scheme == "" or u.scheme == "file"
+    islocal = u.scheme in {"", "file"}
 
     if not islocal or copy_to_cwd:
         # create the name of the destination file

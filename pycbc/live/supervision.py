@@ -45,9 +45,9 @@ def symlink(target, link_name):
     logger.info("Linking %s to %s", target, link_name)
     try:
         subprocess.run(["ln", "-sf", target, link_name], check=True)
-    except subprocess.CalledProcessError as sub_err:
+    except subprocess.CalledProcessError:
         logger.exception("Could not link %s to %s", target, link_name)
-        raise sub_err
+        raise
 
 
 def dict_to_args(opts_dict):
@@ -62,8 +62,7 @@ def dict_to_args(opts_dict):
             continue
         if len(value.split()) > 1:
             # value is a list, append individually
-            for v in value.split():
-                dargs.append(v)
+            dargs.extend(value.split())
         else:
             # Single value option - append once
             dargs.append(value)
@@ -83,9 +82,9 @@ def mail_volunteers_error(controls, mail_body_lines, subject):
     mail_body = "\n".join(mail_body_lines)
     try:
         subprocess.run(mail_command, input=mail_body, text=True, check=True)
-    except subprocess.CalledProcessError as sub_err:
+    except subprocess.CalledProcessError:
         logger.exception("Could not send mail on error")
-        raise sub_err
+        raise
 
 
 def run_and_error(command_arguments, controls):

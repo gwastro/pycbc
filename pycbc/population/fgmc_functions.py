@@ -330,12 +330,11 @@ class EventRate:
     def get_ctypes(self, tdict):
         # tdict is a ifo -> trigger time dictionary
         ifotimes = zip(*[tdict[i] for i in self.ifos], strict=True)
-        cty = []
-        for ts in ifotimes:
-            # if an ifo doesn't participate, time is sentinel value -1
-            cty.append(
-                "".join([i for i, t in zip(self.ifos, ts, strict=True) if t > 0])
-            )
+        # if an ifo doesn't participate, time is sentinel value -1
+        cty = [
+            "".join([i for i, t in zip(self.ifos, ts, strict=True) if t > 0])
+            for ts in ifotimes
+        ]
         # return is array of coinc types strings
         return np.array(cty)
 
@@ -345,12 +344,8 @@ class EventRate:
             ct for ct in self.allctimestring if len(ct) > len(ctstring)
         ]
         # only return those when at least the same ifos are operating
-        ret = []
         ifos = ifos_from_combo(ctstring)
-        for act in allctime_moreifos:
-            if all(i in act for i in ifos):
-                ret.append(act)
-        return ret
+        return [act for act in allctime_moreifos if all(i in act for i in ifos)]
 
     def in_coinc_time_excl(self, f, cstring, test_times):
         """Filter to all times where exactly the ifos in cstring are observing"""

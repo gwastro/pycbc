@@ -326,7 +326,7 @@ for j in range(len(args.bins) - 1):
             logger.info("Thresholding on significance at %5.2f", x_val)
             # Count found inj towards sensitivity if IFAR/stat exceeds threshold
             # or if FAP value is less than threshold
-            if args.sig_type == "ifar" or args.sig_type == "stat":
+            if args.sig_type in {"ifar", "stat"}:
                 loud = binfsig >= x_val
                 quiet = binfsig < x_val
             elif args.sig_type == "fap":
@@ -412,8 +412,8 @@ for j in range(len(args.bins) - 1):
 
 if args.hdf_out:
     outfile = HFile(args.hdf_out, "w")
-    for key in plotdict:
-        outfile.create_dataset(key, data=plotdict[key])
+    for key, values in plotdict.items():
+        outfile.create_dataset(key, data=values)
 
 ax = plt.gca()
 

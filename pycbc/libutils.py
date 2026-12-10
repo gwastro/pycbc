@@ -60,7 +60,7 @@ def pkg_config(pkg_libraries):
 
     # Check that we have the packages
     for pkg in pkg_libraries:
-        if os.system(f"pkg-config --exists {pkg} 2>/dev/null") == 0:
+        if pkg_config_check_exists(pkg):
             pass
         else:
             logger.error("Could not find library %s", pkg)
@@ -70,7 +70,7 @@ def pkg_config(pkg_libraries):
     if len(pkg_libraries) > 0:
         # PKG_CONFIG_ALLOW_SYSTEM_CFLAGS explicitly lists system paths.
         # On system-wide LAL installs, this is needed for swig to find lalswig.i
-        for token in getoutput(
+        for token in getoutput(  # noqa: S605
             "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags "
             f"{' '.join(pkg_libraries)}"
         ).split():
@@ -88,16 +88,18 @@ def pkg_config_header_strings(pkg_libraries):
     """Returns a list of header strings that could be passed to a compiler"""
     _, _, header_dirs = pkg_config(pkg_libraries)
 
-    header_strings = []
-
-    for header_dir in header_dirs:
-        header_strings.append("-I" + header_dir)
-
-    return header_strings
+    return ["-I" + header_dir for header_dir in header_dirs]
 
 
 def pkg_config_check_exists(package):
-    return os.system(f"pkg-config --exists {package} 2>/dev/null") == 0
+    try:
+        result = subprocess.run(
+            ["pkg-config", "--exists", package], stderr=subprocess.DEVNULL, check=False
+        )
+    except OSError:
+        # pkg-config isn't installed
+        return False
+    return result.returncode == 0
 
 
 def pkg_config_libdirs(packages):
@@ -127,13 +129,10 @@ def pkg_config_libdirs(packages):
                 f"Package {pkg} cannot be found on the pkg-config search path"
             )
 
-    libdirs = []
-    for token in getoutput(
+    output = getoutput(  # noqa: S605
         f"PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --libs-only-L {' '.join(packages)}"
-    ).split():
-        if token.startswith("-L"):
-            libdirs.append(token[2:])
-    return libdirs
+    )
+    return [token[2:] for token in output.split() if token.startswith("-L")]
 
 
 def get_libpath_from_dirlist(libname, dirs):
@@ -162,7 +161,7 @@ def get_libpath_from_dirlist(libname, dirs):
                     or fnmatch.fnmatch(libfile, libname + ".dll")
                     or fnmatch.fnmatch(libfile, "cyg" + libname + "-*.dll")
                 ):
-                    possible.append(libfile)
+                    possible.append(libfile)  # noqa: PERF401
         except OSError:
             pass
         # There might be more than one library found, we want the highest-numbered

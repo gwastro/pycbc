@@ -329,7 +329,7 @@ class Executable(pegasus_workflow.Executable):
         """
         for opt in cp.options(sec):
             namespace = opt.split("|")[0]
-            if namespace == "pycbc" or namespace == "container":
+            if namespace in {"pycbc", "container"}:
                 continue
 
             value = cp.get(sec, opt).strip()
@@ -722,8 +722,7 @@ class Workflow(pegasus_workflow.Workflow):
         # Set the ifos to analyse
         ifos = []
         if self.cp.has_section("workflow-ifos"):
-            for ifo in self.cp.options("workflow-ifos"):
-                ifos.append(ifo.upper())
+            ifos.extend(ifo.upper() for ifo in self.cp.options("workflow-ifos"))
 
         self.ifos = ifos
         self.ifos.sort(key=str.lower)
@@ -1438,7 +1437,7 @@ class File(pegasus_workflow.File):
         # Follow the frame convention of using integer filenames,
         # but stretching to cover partially covered seconds.
         start = int(segment[0])
-        end = int(math.ceil(segment[1]))
+        end = math.ceil(segment[1])
         duration = str(end - start)
         start = str(start)
 
@@ -2443,13 +2442,11 @@ def get_full_analysis_chunk(science_segs):
 
     """
     extents = [science_segs[ifo].extent() for ifo in science_segs]
-    min, max = extents[0]
+    start, end = extents[0]
     for lo, hi in extents:
-        if min > lo:
-            min = lo
-        if max < hi:
-            max = hi
-    return segments.segment(min, max)
+        start = min(start, lo)
+        end = max(end, hi)
+    return segments.segment(start, end)
 
 
 def get_random_label():

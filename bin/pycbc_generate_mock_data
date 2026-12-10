@@ -293,4 +293,4 @@ for ifo in opts.ifo_list:
 
     cmd = " ".join(args_opt)
     logger.info("Running: %s", cmd)
-    os.system(cmd)
+    os.system(cmd)  # noqa: S605

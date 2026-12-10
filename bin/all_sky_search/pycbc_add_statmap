@@ -7,6 +7,7 @@ coincs with the highest stat value.
 
 import argparse
 import logging
+import sys
 
 import igwn_segments as segments
 import numpy as np
@@ -491,7 +492,7 @@ del fg_ifar_exc, fg_ifar
 if args.max_hierarchical_removal == 0:
     f.close()
     logger.info("Not performing hierarchical removal. Done!")
-    exit()
+    sys.exit()
 
 logger.info("Performing hierarchical removal")
 
@@ -629,8 +630,8 @@ while True:
     }
 
     logger.info("Maximum IFAR values per combination:")
-    for k in max_ifars:
-        logger.info("%s: %.3g", k, max_ifars[k])
+    for k, combo_max_ifar in max_ifars.items():
+        logger.info("%s: %.3g", k, combo_max_ifar)
     if args.verbose:  # Logging statements
         max_combd = combined_fg_data.data[ifar_key].argmax()
         max_combd_ifar = combined_fg_data.data[ifar_key][max_combd]

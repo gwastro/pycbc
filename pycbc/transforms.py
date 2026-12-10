@@ -140,7 +140,7 @@ class BaseTransform:
         special_args = ["name", *skip_opts, *list(additional_opts.keys())]
         # get any extra arguments to pass to init
         extra_args = {}
-        for opt in cp.options("-".join([section, tag])):
+        for opt in cp.options(f"{section}-{tag}"):
             if opt in special_args:
                 continue
             # check if option can be cast as a float
@@ -316,7 +316,7 @@ class CustomTransform(BaseTransform):
             # check if option can be cast as a float
             func = cp.get_opt_tag(section, var, tag)
             transform_functions[var] = func
-        s = "-".join([section, tag])
+        s = f"{section}-{tag}"
         if cp.has_option(s, "jacobian"):
             jacobian = cp.get_opt_tag(section, "jacobian", tag)
         else:
@@ -412,7 +412,7 @@ class CustomTransformMultiOutputs(CustomTransform):
                 func = cp.get_opt_tag(section, all_vars, tag)
                 output_index = slice(outputs.index(var), outputs.index(var) + 1)
             transform_functions[var] = [func, output_index]
-        s = "-".join([section, tag])
+        s = f"{section}-{tag}"
         if cp.has_option(s, "jacobian"):
             jacobian = cp.get_opt_tag(section, "jacobian", tag)
         else:
@@ -1483,14 +1483,14 @@ class LambdaFromTOVFile(BaseTransform):
             else:
                 try:
                     d = maps["distance"]
-                except KeyError as e:
+                except KeyError:
                     logger.warning(
                         "Either provide distance samples in the "
                         "list of samples to be transformed, or "
                         "provide a fixed distance value as input "
                         "when initializing LambdaFromTOVFile."
                     )
-                    raise e
+                    raise
             shift = 1.0 / (1.0 + cosmology.redshift(abs(d)))
         else:
             shift = 1.0
@@ -1504,7 +1504,7 @@ class LambdaFromTOVFile(BaseTransform):
     @classmethod
     def from_config(cls, cp, section, outputs):
         # see if we're redshifting masses
-        if cp.has_option("-".join([section, outputs]), "do-not-redshift-mass"):
+        if cp.has_option(f"{section}-{outputs}", "do-not-redshift-mass"):
             additional_opts = {"redshift_mass": False}
             skip_opts = ["do-not-redshift-mass"]
         else:
@@ -1635,7 +1635,7 @@ class LambdaFromMultipleTOVFiles(BaseTransform):
     @classmethod
     def from_config(cls, cp, section, outputs):
         # see if we're redshifting masses
-        if cp.has_option("-".join([section, outputs]), "do-not-redshift-mass"):
+        if cp.has_option(f"{section}-{outputs}", "do-not-redshift-mass"):
             additional_opts = {"redshift_mass": False}
             skip_opts = ["do-not-redshift-mass"]
         else:
@@ -1794,9 +1794,9 @@ class GEOToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -1806,9 +1806,7 @@ class GEOToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -1961,9 +1959,9 @@ class LISAToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -1973,9 +1971,7 @@ class LISAToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -2128,9 +2124,9 @@ class LISAToGEO(BaseTransform):
             "latitude-geo": cls.default_params_name["default_latitude_geo"],
             "polarization-geo": cls.default_params_name["default_polarization_geo"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -2140,9 +2136,7 @@ class LISAToGEO(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -2539,7 +2533,7 @@ class Logit(BaseTransform):
         """
         # pull out the minimum, maximum values of the input variable
         inputvar = cp.get_opt_tag(section, "inputvar", outputs)
-        s = "-".join([section, outputs])
+        s = f"{section}-{outputs}"
         opt = f"min-{inputvar}"
         if skip_opts is None:
             skip_opts = []
@@ -3032,7 +3026,7 @@ class Logistic(Logit):
         if skip_opts is None:
             skip_opts = []
         additional_opts = {} if additional_opts is None else additional_opts.copy()
-        s = "-".join([section, outputs])
+        s = f"{section}-{outputs}"
         opt = f"min-{outputvar}"
         if cp.has_option(s, opt):
             a = cp.get_opt_tag(section, opt, outputs)

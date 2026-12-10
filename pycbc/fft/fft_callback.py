@@ -176,7 +176,7 @@ def compile(source, name):
     the static version of cufft for callback support.
     """
     # If we start using this again, we should find a better place for the cache
-    cache = os.path.join("/tmp", name)
+    cache = os.path.join("/tmp", name)  # noqa: S108
     hash_file = cache + ".hash"
     lib_file = cache + ".so"
     obj_file = cache + ".o"

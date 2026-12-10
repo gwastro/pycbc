@@ -2,7 +2,7 @@
 Module to contain time conversions used in pycbc
 """
 
-from datetime import timezone
+from datetime import UTC
 
 from astropy.time import Time
 
@@ -15,8 +15,8 @@ def _ensure_utc_datetime(date):
     - If `date` is timezone-aware, convert it to UTC.
     """
     if date.tzinfo is None:
-        return date.replace(tzinfo=timezone.utc)
-    return date.astimezone(timezone.utc)
+        return date.replace(tzinfo=UTC)
+    return date.astimezone(UTC)
 
 
 def gps_to_utc_datetime(gps):

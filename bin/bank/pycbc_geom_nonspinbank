@@ -108,7 +108,7 @@ logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
 nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
-num_samples = int(round(nyquist_freq / opts.delta_f)) + 1
+num_samples = round(nyquist_freq / opts.delta_f) + 1
 
 psd = pycbc.psd.from_cli(
     opts,
@@ -289,11 +289,11 @@ phys_masses = phys_masses.T
 v1smin = v1s.min()
 v1smax = v1s.max()
 v1sdiff = v1smax - v1smin
-numv1bins = int(math.ceil(v1sdiff / 1.0))
+numv1bins = math.ceil(v1sdiff / 1.0)
 v2smin = v2s.min()
 v2smax = v2s.max()
 v2sdiff = v2smax - v2smin
-numv2bins = int(math.ceil(v2sdiff / 1.0))
+numv2bins = math.ceil(v2sdiff / 1.0)
 
 sorted_bins = {}
 

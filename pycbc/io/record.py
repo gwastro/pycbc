@@ -479,10 +479,10 @@ def add_fields(input_array, arrays, names=None, assubarray=False):
                 groups[key] = [(subkey, arr)]
         # now cycle over the groups, adding all of the fields in each group
         # as a subarray
-        for group_name in groups:
+        for group_name, subfields in groups.items():
             # we'll create a dictionary out of the subarray field names ->
             # subarrays
-            thisdict = dict(groups[group_name])
+            thisdict = dict(subfields)
             # check if the input array has this field; if so, remove it, then
             # add it back with the other new arrays
             if group_name in input_array.fieldnames:
@@ -866,10 +866,10 @@ class FieldArray(numpy.recarray):
         # first try to get the attribute
         try:
             return numpy.ndarray.__getattribute__(self, attr)
-        except AttributeError as e:
+        except AttributeError:
             # don't try getitem, which might get back here
             if no_fallback:
-                raise (e)
+                raise
 
             # might be a field, try to retrive it using getitem
             if attr in self.fields:
@@ -982,7 +982,7 @@ class FieldArray(numpy.recarray):
             if item_dict is not None:
                 item_dict.update(added)
 
-            ans = eval(code, {"__builtins__": None}, item_dict)
+            ans = eval(code, {"__builtins__": None}, item_dict)  # noqa: S307
             for k in added:
                 item_dict.pop(k)
             return ans
@@ -1016,7 +1016,7 @@ class FieldArray(numpy.recarray):
             numpy.recarray.sort(self, axis=axis, kind=kind, order=order)
         except ValueError as err:
             if isinstance(order, list):
-                raise ValueError("Cannot process more than one order field") from err
+                raise ValueError("Cannot process more than one order field") from err  # noqa: TRY004
             self[:] = self[numpy.argsort(self[order])]
 
     def addattr(self, attrname, value=None, persistent=True):
@@ -1606,7 +1606,7 @@ def _isstring(dtype):
     Given a numpy dtype, determines whether it is a string. Returns True
     if the dtype is string or unicode.
     """
-    return dtype.type == numpy.str_ or dtype.type == numpy.bytes_
+    return dtype.type in (numpy.str_, numpy.bytes_)
 
 
 def aliases_from_fields(fields):

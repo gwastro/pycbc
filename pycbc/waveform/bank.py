@@ -410,8 +410,8 @@ class TemplateBank:
             if len(data) > 0:
                 num = root[fileparams[0]].size
                 self.table = pycbc.io.WaveformArray(num, dtype=dtype)
-                for key in data:
-                    self.table[key] = data[key]
+                for key, values in data.items():
+                    self.table[key] = values
             else:
                 # Fallback for empty banks or structure-only reads
                 self.table = pycbc.io.WaveformArray(0, dtype=[])

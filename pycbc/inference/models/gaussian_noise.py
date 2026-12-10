@@ -66,7 +66,7 @@ def catch_waveform_error(method):
             retval = method(self, *args, **kwargs)
         except NoWaveformError:
             retval = self._nowaveform_handler()
-        except (RuntimeError, FailedWaveformError) as e:
+        except (RuntimeError, FailedWaveformError):
             try:
                 ignore_failed = self.ignore_failed_waveforms
             except AttributeError:
@@ -74,7 +74,7 @@ def catch_waveform_error(method):
             if ignore_failed:
                 retval = self._nowaveform_handler()
             else:
-                raise e
+                raise
         return retval
 
     return method_wrapper
@@ -1022,9 +1022,7 @@ class GaussianNoise(BaseGaussianNoise):
     def multi_loglikelihood(self, models):
         """Calculate a multi-model (signal) likelihood"""
         # Generate the waveforms for each submodel
-        wfs = []
-        for m in [*models, self]:
-            wfs.append(m.get_waveforms())
+        wfs = [m.get_waveforms() for m in [*models, self]]
 
         # combine into a single waveform
         combine = {}

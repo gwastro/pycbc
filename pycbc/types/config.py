@@ -762,6 +762,7 @@ class InterpolatingConfigParser(DeepCopyableConfigParser):
         """
         try:
             self.get_opt_tags(section, option, tags)
-            return True
         except configparser.Error:
             return False
+        else:
+            return True

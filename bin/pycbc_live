@@ -194,12 +194,8 @@ class LiveEventManager:
 
         combined = {}
         for ifo in results[0]:
-            # check if any of the results returned invalid
-            try:
-                for r in results:
-                    if r[ifo] is False:
-                        raise ValueError
-            except ValueError:
+            # skip this ifo if any of the results returned invalid
+            if any(r[ifo] is False for r in results):
                 continue
             combined[ifo] = {}
             for key in results[0][ifo]:
@@ -259,13 +255,13 @@ class LiveEventManager:
         # the SNR time series sample rate can vary slightly due to
         # rounding errors, so force all of them to be identical
         fix_delta_t = None
-        for ifo in out:
-            if "snr_series" not in out[ifo]:
+        for ifo_out in out.values():
+            if "snr_series" not in ifo_out:
                 continue
             if fix_delta_t is None:
-                fix_delta_t = out[ifo]["snr_series"]._delta_t
+                fix_delta_t = ifo_out["snr_series"]._delta_t
             else:
-                out[ifo]["snr_series"]._delta_t = fix_delta_t
+                ifo_out["snr_series"]._delta_t = fix_delta_t
 
         return out
 
@@ -465,7 +461,7 @@ class LiveEventManager:
 
         logger.info("running %s with log to %s", cmd, log_fname)
         with open(log_fname, "w") as logfile:
-            subprocess.Popen(cmd, shell=True, stdout=logfile, stderr=logfile)
+            subprocess.Popen(cmd, shell=True, stdout=logfile, stderr=logfile)  # noqa: S602
 
     def create_gdb(self):
         """
@@ -1419,7 +1415,7 @@ with ctx:
             fft.fftw.set_planning_limit(args.fftw_planning_limit)
     except (ValueError, RuntimeError):
         logger.exception("Failed to set up FFTW")
-        exit()
+        sys.exit()
 
     if evnt.rank > 0:
         bank.table.sort(order="mchirp")

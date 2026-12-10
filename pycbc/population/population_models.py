@@ -418,7 +418,7 @@ def total_rate_upto_redshift(z, merger_rate):
                 )[0]
             )
     else:
-        raise ValueError(
+        raise TypeError(
             "'z' must be 'int', 'float', 'tuple', \
                             'numpy.ndarray' or 'list'."
         )

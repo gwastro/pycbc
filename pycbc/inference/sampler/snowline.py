@@ -106,10 +106,10 @@ class SnowlineSampler(BaseSampler):
             "min_ess": int,
             "max_improvement_loops": int,
         }
-        for opt_name in opts:
+        for opt_name, convert in opts.items():
             if cp.has_option("sampler", opt_name):
                 value = cp.get("sampler", opt_name)
-                skeys[opt_name] = opts[opt_name](value)
+                skeys[opt_name] = convert(value)
         inst = cls(model, **skeys)
 
         do_mpi, _, rank = use_mpi()

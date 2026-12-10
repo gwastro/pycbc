@@ -69,7 +69,7 @@ _psd_list = sorted(_psd_list)
 
 # add functions wrapping lalsimulation PSDs
 for _name in _psd_list:
-    exec(
+    exec(  # noqa: S102
         f"""
 def {_name}(length, delta_f, low_freq_cutoff):
     \"\"\"Return a FrequencySeries containing the {_name} PSD from LALSimulation.

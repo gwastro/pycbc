@@ -611,8 +611,8 @@ class MultiSignalModel(HierarchicalModel):
                 support[lbl] = set(model.multi_signal_support)
 
         # pick the primary model if it supports the set of constituent models
-        for lbl in support:
-            if ctypes <= support[lbl]:
+        for lbl, supported in support.items():
+            if ctypes <= supported:
                 self.primary_model = lbl
                 logger.info("MultiSignalModel: PrimaryModel == %s", lbl)
                 break
@@ -787,10 +787,14 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
                 else:
                     margin_params[p] = self.primary_model.current_params[p]
         else:
-            for key, value in self.primary_model.current_params.items():
-                # add marginalize_vector_params
-                if key in self.primary_model.marginalized_params_name:
-                    margin_params[key] = value
+            # add marginalize_vector_params
+            margin_params.update(
+                {
+                    key: value
+                    for key, value in self.primary_model.current_params.items()
+                    if key in self.primary_model.marginalized_params_name
+                }
+            )
 
         # add likelihood contribution from other_models, we
         # calculate sh/hh for each marginalized parameter point

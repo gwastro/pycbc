@@ -493,7 +493,7 @@ class SingleDetPowerChisq:
             Only triggers with an SNR above this have their chisq computed.
 
         """
-        if not (num_bins == "0" or num_bins == 0):
+        if num_bins not in {"0", 0}:
             self.do = True
             self.column_name = "chisq"
             self.table_dof_name = "chisq_dof"

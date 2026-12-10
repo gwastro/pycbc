@@ -302,7 +302,7 @@ def epsie_adaptive_from_config(
         if opts:
             raise ValueError(
                 "unrecognized options {} in section {}".format(
-                    ", ".join(opts.keys()), "-".join([section, tag])
+                    ", ".join(opts.keys()), f"{section}-{tag}"
                 )
             )
     return cls(**args)
@@ -421,7 +421,7 @@ def load_opts(cp, section, tag, skip=None):
         skip = []
     params = tag.split(VARARGS_DELIM)
     # get options
-    readsection = "-".join([section, tag])
+    readsection = f"{section}-{tag}"
     opts = {
         opt.replace("-", "_"): cp.get(readsection, opt)
         for opt in cp.options(readsection)

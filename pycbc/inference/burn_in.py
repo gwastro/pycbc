@@ -235,7 +235,7 @@ def evaluate_tests(burn_in_test, test_is_burned_in, test_burn_in_iter):
             t: (test_is_burned_in[t] & 0 <= test_burn_in_iter[t] <= ii)
             for t in test_is_burned_in
         }
-        is_burned_in = eval(burn_in_test, {"__builtins__": None}, test_results)
+        is_burned_in = eval(burn_in_test, {"__builtins__": None}, test_results)  # noqa: S307
         if is_burned_in:
             break
     if not is_burned_in:
@@ -449,7 +449,7 @@ class BaseBurnInTests(metaclass=ABCMeta):
         testgroup = "burn_in_tests"
         # write individual test data
         for tst in self.do_tests:
-            subpath = "/".join([path, testgroup, tst])
+            subpath = f"{path}/{testgroup}/{tst}"
             fp.write_data("is_burned_in", self.test_is_burned_in[tst], subpath)
             fp.write_data(
                 "burn_in_iteration", self.test_burn_in_iteration[tst], subpath

@@ -27,8 +27,7 @@ _save_params = [
     "end_time",
 ]
 
-for zz in _redshifts:
-    _d_lum.append(WMAP9.luminosity_distance(zz).value)
+_d_lum.extend(WMAP9.luminosity_distance(zz).value for zz in _redshifts)
 _dlum_interp = interp1d(_d_lum, _redshifts)
 
 
@@ -162,7 +161,7 @@ def estimate_vt(injections, mchirp_sampler, model_pdf, **kwargs):
     gps_min, gps_max = 1e15, 0
     keys = injections.keys()
     for key in keys:
-        if key == "z_range" or key == "inj_astro_vol":
+        if key in {"z_range", "inj_astro_vol"}:
             continue
 
         data = injections[key]
@@ -185,7 +184,7 @@ def estimate_vt(injections, mchirp_sampler, model_pdf, **kwargs):
 
         # Sum probability of injections from j-th set for all the strategies
         for key2 in keys:
-            if key2 == "z_range" or key2 == "inj_astro_vol":
+            if key2 in {"z_range", "inj_astro_vol"}:
                 continue
 
             dt_j = injections[key2]

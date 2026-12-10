@@ -1712,10 +1712,10 @@ class GatedGaussianMultimodeMargPhase(BaseGatedGaussian):
         thisgatedmode = {det: gated_wfs[det][mode] for det in self.det_names}
         # get the fiducial network SNR
         fid_snr = 0.0
-        for det in thismode:
+        for det, det_wfs in thismode.items():
             invpsd = self._invpsds[det]
             slc = slice(self._kmin[det], self._kmax[det])
-            hc, _ = deepcopy(thismode[det])
+            hc, _ = deepcopy(det_wfs)
             gated_hc, _ = deepcopy(thisgatedmode[det])
             gated_hc *= 4 * invpsd.delta_f * invpsd
             fid_snr += hc[slc].inner(gated_hc[slc]).real

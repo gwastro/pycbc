@@ -309,7 +309,7 @@ def time_multi_coincidence(times, slide_step=0, slop=0.003, pivot="H1", fixed="L
     ctimes = {fixed: fixed_time, pivot: pivot_time}
     ids = {fixed: fix_id, pivot: pivot_id}
 
-    dep_ifos = [ifo for ifo in times if ifo != fixed and ifo != pivot]
+    dep_ifos = [ifo for ifo in times if ifo not in (fixed, pivot)]
     for ifo1 in dep_ifos:
         # FIXME - make this loop into a function?
 
@@ -448,10 +448,8 @@ def cluster_coincs_multiifo(stat, time_coincs, timeslide_id, slide, window, **kw
         logger.info("No coincident triggers.")
         return numpy.array([])
 
-    time_avg_num = []
     # find number of ifos and mean time over participating ifos for each coinc
-    for tc in time_coinc_zip:
-        time_avg_num.append(mean_if_greater_than_zero(tc))
+    time_avg_num = [mean_if_greater_than_zero(tc) for tc in time_coinc_zip]
 
     time_avg, num_ifos = zip(*time_avg_num, strict=True)
 
