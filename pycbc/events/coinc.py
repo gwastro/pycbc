@@ -1117,7 +1117,7 @@ class LiveCoincTimeslideBackgroundEstimator:
             ifos=ifos,
             coinc_window_pad=args.coinc_window_pad,
             statistic_refresh_rate=args.statistic_refresh_rate,
-            fail_on_thread_error=args.fail_on_thread_error,
+            fail_on_thread_error=getattr(args, "fail_on_thread_error", False),
             ifar_remove_threshold=args.ifar_remove_threshold,
             injection_veto_chunks=injection_veto_chunks,
             **kwargs,

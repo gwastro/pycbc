@@ -304,7 +304,7 @@ class LiveSingle:
             stat_keywords=stat_keywords,
             stat_files=stat_files,
             statistic_refresh_rate=args.statistic_refresh_rate,
-            fail_on_thread_error=args.fail_on_thread_error,
+            fail_on_thread_error=getattr(args, "fail_on_thread_error", False),
         )
 
     def check(self, trigs, data_reader):
