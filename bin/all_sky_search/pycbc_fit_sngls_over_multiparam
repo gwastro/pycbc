@@ -558,9 +558,19 @@ if len(veto_fit) > 0:
 
     nabove_rate = nabove / analysis_time
     nabove_veto_rate = nabove_veto / analysis_time_veto
+    # Indices of templates where rate of triggers above threshold is greater in
+    # veto-removed (clean) times than in vetoed (bad) times
     iidx = nabove_rate >= nabove_veto_rate
+    logger.info(
+        "Number of templates with information replaced from veto-removed times to \
+        vetoed times %s",
+        iidx.sum(),
+    )
 
+    # Replacement of inverse of alpha from veto-removed times to vetoed times
     invalpha_veto[iidx] = invalpha[iidx]
+    # Replacement of number above threshold proportionately from veto-removed times
+    # to vetoed times
     nabove_veto[iidx] = nabove[iidx] * analysis_time_veto / analysis_time
     invalphan_veto = invalpha_veto * nabove_veto
 
