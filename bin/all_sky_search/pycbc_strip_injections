@@ -2,7 +2,7 @@
 import argparse
 import logging
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw
 from igwn_ligolw import utils as ligolw_utils
 
@@ -47,10 +47,10 @@ logger.info("%s Injections in file", len(sim_table))
 if args.veto_file:
     logger.info("Removing injections outside coincident time")
     for ifo in args.ifos:
-        inj_time = numpy.array(
+        inj_time = np.array(
             sim_table.get_column("geocent_end_time")
             + 1e-9 * sim_table.get_column("geocent_end_time_ns"),
-            dtype=numpy.float64,
+            dtype=np.float64,
         )
         idx, segs = veto.indices_outside_segments(
             inj_time, [args.veto_file], ifo, args.segment_name
@@ -61,14 +61,14 @@ if args.veto_file:
 if args.max_effective_chirp_distance:
     logger.info("Removing injections that are quiet in one detector")
     for ifo in args.ifos:
-        eff_distance = numpy.array(sim_table.get_column(effd[ifo]), dtype=numpy.float32)
+        eff_distance = np.array(sim_table.get_column(effd[ifo]), dtype=np.float32)
         m1, m2 = (
-            numpy.array(sim_table.get_column("mass1")),
-            numpy.array(sim_table.get_column("mass2")),
+            np.array(sim_table.get_column("mass1")),
+            np.array(sim_table.get_column("mass2")),
         )
         mchirp, eta = pycbc.pnutils.mass1_mass2_to_mchirp_eta(m1, m2)
         chirp_distance = pycbc.pnutils.chirp_distance(eff_distance, mchirp)
-        idx = numpy.where(chirp_distance > args.max_effective_chirp_distance)[0]
+        idx = np.where(chirp_distance > args.max_effective_chirp_distance)[0]
         remove(sim_table, idx)
     logger.info("We now have %s injections", len(sim_table))
 

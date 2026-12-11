@@ -23,7 +23,7 @@
 #
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc import opt
 
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 l2_cache_size = opt.get_l2_cache_size()
 if l2_cache_size is not None:
-    default_segsize = l2_cache_size // numpy.dtype("complex64").itemsize
+    default_segsize = l2_cache_size // np.dtype("complex64").itemsize
 else:
     # Seems to work for Sandy Bridge/Ivy Bridge/Haswell, for now?
     default_segsize = 32768
@@ -42,7 +42,7 @@ else:
 
 def threshold_numpy(series, value):
     arr = series.data
-    locs = numpy.where(arr.real**2 + arr.imag**2 > value**2)[0]
+    locs = np.where(arr.real**2 + arr.imag**2 > value**2)[0]
     vals = arr[locs]
     return locs, vals
 
@@ -53,12 +53,12 @@ count = None
 
 
 def threshold_inline(series, value):
-    arr = numpy.array(series.data, copy=False, dtype=numpy.complex64)
+    arr = np.array(series.data, copy=False, dtype=np.complex64)
     global outl, outv, count
     if outl is None or len(outl) < len(series):
-        outl = numpy.zeros(len(series), dtype=numpy.uint32)
-        outv = numpy.zeros(len(series), dtype=numpy.complex64)
-        count = numpy.zeros(1, dtype=numpy.uint32)
+        outl = np.zeros(len(series), dtype=np.uint32)
+        outv = np.zeros(len(series), dtype=np.complex64)
+        count = np.zeros(1, dtype=np.uint32)
 
     n = len(series)
     threshold = value**2.0
@@ -66,7 +66,7 @@ def threshold_inline(series, value):
     num = count[0]
     if num > 0:
         return outl[0:num], outv[0:num]
-    return numpy.array([], numpy.uint32), numpy.array([], numpy.float32)
+    return np.array([], np.uint32), np.array([], np.float32)
 
 
 # threshold_numpy can also be used here, but for now we use the inline code
@@ -78,11 +78,11 @@ threshold_only = threshold_inline
 
 class CPUThresholdCluster(_BaseThresholdCluster):
     def __init__(self, series):
-        self.series = numpy.array(series.data, copy=False, dtype=numpy.complex64)
-        self.slen = numpy.uint32(len(series))
-        self.outv = numpy.zeros(self.slen, numpy.complex64)
-        self.outl = numpy.zeros(self.slen, numpy.uint32)
-        self.segsize = numpy.uint32(default_segsize)
+        self.series = np.array(series.data, copy=False, dtype=np.complex64)
+        self.slen = np.uint32(len(series))
+        self.outv = np.zeros(self.slen, np.complex64)
+        self.outl = np.zeros(self.slen, np.uint32)
+        self.segsize = np.uint32(default_segsize)
 
     def threshold_and_cluster(self, threshold, window):
         self.count = parallel_thresh_cluster(
@@ -90,15 +90,13 @@ class CPUThresholdCluster(_BaseThresholdCluster):
             self.slen,
             self.outv,
             self.outl,
-            numpy.float32(threshold),
-            numpy.uint32(window),
+            np.float32(threshold),
+            np.uint32(window),
             self.segsize,
         )
         if self.count > 0:
             return self.outv[0 : self.count], self.outl[0 : self.count]
-        return numpy.array([], dtype=numpy.complex64), numpy.array(
-            [], dtype=numpy.uint32
-        )
+        return np.array([], dtype=np.complex64), np.array([], dtype=np.uint32)
 
 
 def _threshold_cluster_factory(series):  # noqa: ARG001

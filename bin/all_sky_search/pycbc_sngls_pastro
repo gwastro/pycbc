@@ -14,7 +14,7 @@ import argparse
 import copy
 import logging
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
@@ -26,7 +26,7 @@ from pycbc import conversions as conv
 from pycbc.events import veto
 from pycbc.io.ligolw import LIGOLWContentHandler
 
-matplotlib.use("agg")
+mpl.use("agg")
 from matplotlib import pyplot as plt
 from scipy.stats import gaussian_kde as gk
 

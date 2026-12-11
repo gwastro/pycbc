@@ -22,7 +22,7 @@ hdf file."""
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.psd
@@ -54,16 +54,16 @@ def _worker(ii):
             tmplt.template_hash,
         )
 
-    kmin = int(numpy.ceil(fmin / df_val))
+    kmin = int(np.ceil(fmin / df_val))
     htilde[:kmin] = 0  # This ensures proper phase unwrapping
-    if numpy.abs(htilde[kmin]) == 0:
+    if np.abs(htilde[kmin]) == 0:
         raise ValueError(
             "The amplitude of the waveform at the "
             "low_frequency_cutoff is zero. A non-zero value "
             "is required."
         )
 
-    kmax = numpy.nonzero(abs(htilde))[0][-1]
+    kmax = np.nonzero(abs(htilde))[0][-1]
 
     # Get the compressed sample points
     if alg == "mchirp":
@@ -81,7 +81,7 @@ def _worker(ii):
             htilde, fmin, kmax * df_val, min_seglen=t_pad, scale=scale_val
         ).astype(real_same_precision_as(htilde))
     elif alg == "bounds":
-        sample_points = numpy.array([fmin, kmax * df_val])
+        sample_points = np.array([fmin, kmax * df_val])
     else:
         raise ValueError(f"unrecognized compression algorithm {alg}")
 
@@ -238,7 +238,7 @@ if __name__ == "__main__":
     df_val = 1.0 / args.segment_length
     fmax = args.sample_rate / 2.0
     N = args.sample_rate * args.segment_length
-    dtype = numpy.complex128
+    dtype = np.complex128
 
     logger.info("loading bank")
     # we'll do everything in double precision; if single is desired, we'll

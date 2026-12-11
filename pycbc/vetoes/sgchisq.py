@@ -3,7 +3,7 @@ Chisq based on sine-gaussian tiles.
 See https://arxiv.org/abs/1709.08974 for a discussion.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.events import ranking
 from pycbc.filter import sigma
@@ -20,7 +20,7 @@ class SingleDetSGChisq(SingleDetPowerChisq):
     running the sine-Gaussian chisq
     """
 
-    returns = {"sg_chisq": numpy.float32}
+    returns = {"sg_chisq": np.float32}
 
     def __init__(self, bank, num_bins=0, snr_threshold=None, chisq_locations=None):
         """
@@ -128,16 +128,16 @@ class SingleDetSGChisq(SingleDetPowerChisq):
         if not self.do:
             return None
 
-        chisq = numpy.ones(len(snrv))
+        chisq = np.ones(len(snrv))
         if template.params.template_hash not in self.params:
             return chisq
 
         if bchisq is not None and self.snr_threshold is not None:
             # Skip if newsnr too low
-            snr = abs(numpy.array(snrv) * snr_norm)
-            rchisq = numpy.array(bchisq) / numpy.array(bchisq_dof)
+            snr = abs(np.array(snrv) * snr_norm)
+            rchisq = np.array(bchisq) / np.array(bchisq_dof)
             nsnr = ranking.newsnr(snr, rchisq)
-            above = numpy.flatnonzero(nsnr >= self.snr_threshold)
+            above = np.flatnonzero(nsnr >= self.snr_threshold)
             if not len(above):
                 return chisq
         else:

@@ -12,7 +12,7 @@ import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 import pycbc.conversions as conv
 import pycbc.io
@@ -156,7 +156,7 @@ if args.additional_event_times:
         "Removing triggers around times %s",
         " ".join([str(et) for et in args.additional_event_times]),
     )
-    rm_cent_times = numpy.array(args.additional_event_times)
+    rm_cent_times = np.array(args.additional_event_times)
     rm_start_times = rm_cent_times - args.veto_window
     rm_end_times = rm_cent_times + args.veto_window
     manual_rm_idx = []
@@ -179,7 +179,7 @@ for ifo in ifos:
 # will contain -1 sentinel values)
 fore_time_zip = zip(*fore_time.values(), strict=True)
 ave_fore_time = [coinc.mean_if_greater_than_zero(ts)[0] for ts in fore_time_zip]
-ave_fore_time = numpy.array(ave_fore_time)
+ave_fore_time = np.array(ave_fore_time)
 
 # Window out start and end time around every average foreground trigger time
 remove_start_time = ave_fore_time - args.veto_window
@@ -192,7 +192,7 @@ veto_time = abs(
 
 # Veto indices from list of triggers in the windowed times around fg triggers
 # This gives exclusive background triggers
-fg_veto_ids = numpy.concatenate(
+fg_veto_ids = np.concatenate(
     [
         veto.indices_within_times(
             all_trigs.data[f"{ifo}/time"], remove_start_time, remove_end_time
@@ -236,10 +236,10 @@ if fore_locs.sum() > 0:
         f["foreground/" + k] = all_trigs.data[k][fore_locs]
 else:
     # Put SOMETHING in here to avoid failures later
-    f["segments/foreground_veto/start"] = numpy.array([0])
-    f["segments/foreground_veto/end"] = numpy.array([0])
+    f["segments/foreground_veto/start"] = np.array([0])
+    f["segments/foreground_veto/end"] = np.array([0])
     for k in all_trigs.data:
-        f["foreground/" + k] = numpy.array([], dtype=all_trigs.data[k].dtype)
+        f["foreground/" + k] = np.array([], dtype=all_trigs.data[k].dtype)
 
 # If a particular index of all_trigs.timeslide_id isn't 0, evaluate true.
 # List of locations that is background.
@@ -323,22 +323,22 @@ logger.info("calculating ifar/fap values")
 
 if fore_locs.sum() > 0:
     ifar = 1.0 / fg_far
-    fap = 1 - numpy.exp(-coinc_time / ifar)
+    fap = 1 - np.exp(-coinc_time / ifar)
     f["foreground/ifar"] = conv.sec_to_year(ifar)
     f["foreground/fap"] = fap
     for key, value in sig_info.items():
         f["foreground"].attrs[key] = value
     ifar_exc = 1.0 / fg_far_exc
-    fap_exc = 1 - numpy.exp(-coinc_time_exc / ifar_exc)
+    fap_exc = 1 - np.exp(-coinc_time_exc / ifar_exc)
     f["foreground/ifar_exc"] = conv.sec_to_year(ifar_exc)
     f["foreground/fap_exc"] = fap_exc
     for key, value in exc_sig_info.items():
         f["foreground"].attrs[key + "_exc"] = value
 else:
-    f["foreground/ifar"] = ifar = numpy.array([])
-    f["foreground/fap"] = numpy.array([])
-    f["foreground/ifar_exc"] = ifar_exc = numpy.array([])
-    f["foreground/fap_exc"] = numpy.array([])
+    f["foreground/ifar"] = ifar = np.array([])
+    f["foreground/fap"] = np.array([])
+    f["foreground/ifar_exc"] = ifar_exc = np.array([])
+    f["foreground/fap_exc"] = np.array([])
 
 if "name" in all_trigs.attrs:
     f.attrs["name"] = all_trigs.attrs["name"]
@@ -377,9 +377,9 @@ else:
 
 # This is a workaround for the case that we have no foreground, so that the
 # while loop comparison doesnt fail straight away
-ifar_foreground = numpy.append(ifar_foreground, 0)
+ifar_foreground = np.append(ifar_foreground, 0)
 
-while numpy.any(ifar_foreground >= background_time):
+while np.any(ifar_foreground >= background_time):
     # If the user wants to stop doing hierarchical removals after a set
     # number of iterations then break when that happens.
     if h_iterations == args.max_hierarchical_removal:
@@ -416,8 +416,8 @@ while numpy.any(ifar_foreground >= background_time):
 
     # Find the index of the loud foreground trigger to remove next. And find
     # the index in the list of original foreground triggers.
-    rm_trig_idx = numpy.where(all_trigs.stat[:] == fore_stat[max_stat_idx])[0][0]
-    orig_fore_idx = numpy.where(orig_fore_stat == fore_stat[max_stat_idx])[0][0]
+    rm_trig_idx = np.where(all_trigs.stat[:] == fore_stat[max_stat_idx])[0][0]
+    orig_fore_idx = np.where(orig_fore_stat == fore_stat[max_stat_idx])[0][0]
 
     # Store any foreground trigger's information that we want to
     # hierarchically remove.
@@ -443,7 +443,7 @@ while numpy.any(ifar_foreground >= background_time):
         )
     indices_to_rm = []
     for ifo in args.ifos:
-        indices_to_rm = numpy.concatenate([indices_to_rm, ind_to_rm[ifo]])
+        indices_to_rm = np.concatenate([indices_to_rm, ind_to_rm[ifo]])
 
     all_trigs = all_trigs.remove(indices_to_rm.astype(int))
     logger.info("We have %s triggers after hierarchical removal.", len(all_trigs.stat))
@@ -524,7 +524,7 @@ while numpy.any(ifar_foreground >= background_time):
         f[f"foreground_h{h_iterations}/stat"] = fore_stat
 
         ifar = 1.0 / fg_far
-        fap = 1 - numpy.exp(-coinc_time / ifar)
+        fap = 1 - np.exp(-coinc_time / ifar)
         f[f"foreground_h{h_iterations}/ifar"] = conv.sec_to_year(ifar)
         f[f"foreground_h{h_iterations}/fap"] = fap
         for key, value in sig_info.items():
@@ -532,7 +532,7 @@ while numpy.any(ifar_foreground >= background_time):
 
         # Update ifar and fap for other foreground triggers
         for i in range(len(ifar)):
-            orig_fore_idx = numpy.where(orig_fore_stat == fore_stat[i])[0][0]
+            orig_fore_idx = np.where(orig_fore_stat == fore_stat[i])[0][0]
             f["foreground/ifar"][orig_fore_idx] = conv.sec_to_year(ifar[i])
             f["foreground/fap"][orig_fore_idx] = fap[i]
 
@@ -549,13 +549,13 @@ while numpy.any(ifar_foreground >= background_time):
             f[f"foreground_h{h_iterations}/{ifo}/time"] = trig_time
             f[f"foreground_h{h_iterations}/{ifo}/trigger_id"] = trig_id
     else:
-        f[f"foreground_h{h_iterations}/stat"] = numpy.array([])
-        f[f"foreground_h{h_iterations}/ifar"] = numpy.array([])
-        f[f"foreground_h{h_iterations}/fap"] = numpy.array([])
-        f[f"foreground_h{h_iterations}/template_id"] = numpy.array([])
+        f[f"foreground_h{h_iterations}/stat"] = np.array([])
+        f[f"foreground_h{h_iterations}/ifar"] = np.array([])
+        f[f"foreground_h{h_iterations}/fap"] = np.array([])
+        f[f"foreground_h{h_iterations}/template_id"] = np.array([])
         for ifo in args.ifos:
-            f[f"foreground_h{h_iterations}/{ifo}/time"] = numpy.array([])
-            f[f"foreground_h{h_iterations}/{ifo}/trigger_id"] = numpy.array([])
+            f[f"foreground_h{h_iterations}/{ifo}/time"] = np.array([])
+            f[f"foreground_h{h_iterations}/{ifo}/trigger_id"] = np.array([])
 
 # Write to file how many hierarchical removals were implemented.
 f.attrs["hierarchical_removal_iterations"] = h_iterations
@@ -565,6 +565,6 @@ f.attrs["hierarchical_removal_iterations"] = h_iterations
 # numpy.bytes_ datatype.
 if h_iterations != 0:
     hrm_method = args.hierarchical_removal_against
-    f.attrs["hierarchical_removal_method"] = numpy.bytes_(hrm_method)
+    f.attrs["hierarchical_removal_method"] = np.bytes_(hrm_method)
 
 logger.info("Done")

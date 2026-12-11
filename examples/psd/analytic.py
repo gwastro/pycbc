@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.psd
 
@@ -15,7 +15,7 @@ p1 = pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, low_frequency_cutoff)
 # or by using the name as a string.
 p2 = pycbc.psd.from_string("aLIGOZeroDetLowPower", flen, delta_f, low_frequency_cutoff)
 
-pp.plot(p1.sample_frequencies, p1, label="HighPower")
-pp.plot(p2.sample_frequencies, p2, label="LowPower")
-pp.legend()
-pp.show()
+plt.plot(p1.sample_frequencies, p1, label="HighPower")
+plt.plot(p2.sample_frequencies, p2, label="LowPower")
+plt.legend()
+plt.show()

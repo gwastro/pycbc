@@ -21,11 +21,11 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
-from matplotlib import pyplot
+mpl.use("Agg")
+from matplotlib import pyplot as plt
 
 import pycbc
 from pycbc.inference import io
@@ -97,10 +97,10 @@ if opts.plot_act:
         raise ValueError("ACT history was not saved") from err
     if raw_acts.ndim == 2:
         # separate acts for each chain, calculate mean (of finite at each point)
-        acts = numpy.full(raw_acts.shape[1], numpy.inf)
+        acts = np.full(raw_acts.shape[1], np.inf)
         for ii in range(raw_acts.shape[1]):
             aa = raw_acts[:, ii]
-            aa = aa[numpy.isfinite(aa)]
+            aa = aa[np.isfinite(aa)]
             if aa.size > 0:
                 acts[ii] = aa.mean()
     else:
@@ -114,7 +114,7 @@ if opts.plot_nchains_burned_in:
         burn_in_iter = history["burn_in_iteration"][()]
     except KeyError as err:
         raise ValueError("Burn-in history not saved") from err
-    nchains_burned_in = numpy.zeros(iterations.size, dtype=int)
+    nchains_burned_in = np.zeros(iterations.size, dtype=int)
     nchains = fp.nchains
     for ii in range(nchains_burned_in.size):
         if burn_in_iter.ndim == 1:
@@ -126,7 +126,7 @@ fp.close()
 
 # plot
 logger.info("Plotting")
-fig, axes = pyplot.subplots(nrows=nplots, figsize=(8, 3 * nplots))
+fig, axes = plt.subplots(nrows=nplots, figsize=(8, 3 * nplots))
 if nplots == 1:
     axes = [axes]
 pi = -1

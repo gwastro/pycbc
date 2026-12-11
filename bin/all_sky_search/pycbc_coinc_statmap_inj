@@ -8,7 +8,7 @@ with producing the combined foreground and background triggers
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.conversions as conv
 import pycbc.io
@@ -88,7 +88,7 @@ if len(zdata) > 0:
         f[f"foreground/{key}"] = zdata.data[key]
 else:
     for key in zdata.data:
-        f[f"foreground/{key}"] = numpy.array([], dtype=zdata.data[key].dtype)
+        f[f"foreground/{key}"] = np.array([], dtype=zdata.data[key].dtype)
 
 logger.info("calculating statistics excluding zerolag")
 fb = pycbc.io.HFile(args.full_data_background, "r")
@@ -117,14 +117,14 @@ if len(zdata) > 0:
     )
 
     ifar_exc = 1.0 / fg_far_exc
-    fap_exc = 1 - numpy.exp(-coinc_time / ifar_exc)
+    fap_exc = 1 - np.exp(-coinc_time / ifar_exc)
     f["foreground/ifar_exc"] = conv.sec_to_year(ifar_exc)
     f["foreground/fap_exc"] = fap_exc
     for key, value in exc_sig_info.items():
         f["foreground"].attrs[key + "_exc"] = value
 
 else:
-    f["foreground/ifar_exc"] = numpy.array([])
-    f["foreground/fap_exc"] = numpy.array([])
+    f["foreground/ifar_exc"] = np.array([])
+    f["foreground/fap_exc"] = np.array([])
 
 logger.info("Done")

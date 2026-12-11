@@ -25,7 +25,7 @@ import warnings
 from abc import abstractmethod
 from copy import deepcopy
 
-import numpy
+import numpy as np
 import scipy
 from scipy import special
 
@@ -171,7 +171,7 @@ class BaseGatedGaussian(BaseGaussianNoise):
         for det, d in self._data.items():
             if psds is None:
                 # No psd means assume white PSD
-                p = FrequencySeries(numpy.ones(int(self._N / 2 + 1)), delta_f=d.delta_f)
+                p = FrequencySeries(np.ones(int(self._N / 2 + 1)), delta_f=d.delta_f)
             else:
                 # copy for storage
                 p = psds[det].copy()
@@ -230,21 +230,21 @@ class BaseGatedGaussian(BaseGaussianNoise):
             # calculate logdet of the full matrix using circulant eigenvalue
             # approximation
             if i == s:
-                ld = 2 * numpy.log(p / (2 * p.delta_t)).sum()
+                ld = 2 * np.log(p / (2 * p.delta_t)).sum()
                 sample_dets.append(ld)
             # generate three more sample matrices using exact calculations
             else:
                 gate_size = s - i
                 start = (s - gate_size) // 2
                 end = start + gate_size
-                tc = numpy.delete(
-                    numpy.delete(cov, slice(start, end), 0), slice(start, end), 1
+                tc = np.delete(
+                    np.delete(cov, slice(start, end), 0), slice(start, end), 1
                 )
-                ld = numpy.linalg.slogdet(tc)[1]
+                ld = np.linalg.slogdet(tc)[1]
                 sample_dets.append(ld)
         # generate a linear regression using the four points (size, logdet)
-        x = numpy.vstack([sample_sizes, numpy.ones(len(sample_sizes))]).T
-        m, b = numpy.linalg.lstsq(x, sample_dets, rcond=None)[0]
+        x = np.vstack([sample_sizes, np.ones(len(sample_sizes))]).T
+        m, b = np.linalg.lstsq(x, sample_dets, rcond=None)[0]
         return (sample_sizes, sample_dets), (m, b)
 
     @BaseGaussianNoise.normalize.setter
@@ -298,14 +298,14 @@ class BaseGatedGaussian(BaseGaussianNoise):
             # extrapolate from linear fit
             ld = m * trunc_size + b
             # full normalization term:
-            lognorm = -0.5 * (numpy.log(2 * numpy.pi) * trunc_size + ld)
+            lognorm = -0.5 * (np.log(2 * np.pi) * trunc_size + ld)
             # cache the result
             self._lognorm[(det, start_index, end_index)] = lognorm
         return lognorm
 
     def _nowaveform_handler(self):
         """Convenience function to set logl values if no waveform generated."""
-        return -numpy.inf
+        return -np.inf
 
     def _loglr(self):
         r"""
@@ -577,7 +577,7 @@ class BaseGatedGaussian(BaseGaussianNoise):
             ht = h.to_timeseries()
             f_low = int((self._f_lower[det] + 1) / h.delta_f)
             sample_freqs = h.sample_frequencies[f_low:].numpy()
-            f_idx = numpy.where(sample_freqs <= meco_f)[0][-1]
+            f_idx = np.where(sample_freqs <= meco_f)[0][-1]
             # find time corresponding to meco frequency
             t_from_freq = time_from_frequencyseries(
                 h[f_low:], sample_frequencies=sample_freqs
@@ -619,7 +619,7 @@ class BaseGatedGaussian(BaseGaussianNoise):
             invpsd = self._invpsds[det]
             tdfilter = invpsd.astype("complex").to_timeseries() * invpsd.delta_t
             mat = scipy.linalg.toeplitz(tdfilter[: rindex - lindex])
-            rcond = numpy.linalg.cond(mat)
+            rcond = np.linalg.cond(mat)
             # cache the value
             conds[det] = rcond
             self._cond[gate_idx_len] = conds
@@ -873,13 +873,13 @@ class GatedGaussianNoise(BaseGatedGaussian):
 
     def _nowaveform_loglr(self):
         """Convenience function to set loglr values if no waveform generated."""
-        self._current_stats.loglikelihood = -numpy.inf
+        self._current_stats.loglikelihood = -np.inf
         # maxl phase doesn't exist, so set it to nan
-        self._current_stats.maxl_phase = numpy.nan
+        self._current_stats.maxl_phase = np.nan
         for det in self._data:
             # snr can't be < 0 by definition, so return 0
             setattr(self._current_stats, f"{det}_optimal_snrsq", 0.0)
-        return -numpy.inf
+        return -np.inf
 
     @property
     def multi_signal_support(self):
@@ -987,7 +987,7 @@ class GatedGaussianMargPol(BaseGatedGaussian):
         )
         # the polarization parameters
         self.polarization_samples = polarization_samples
-        self.pol = numpy.linspace(0, 2 * numpy.pi, self.polarization_samples)
+        self.pol = np.linspace(0, 2 * np.pi, self.polarization_samples)
         self.dets = {}
         # create the waveform generator
         self.waveform_generator = create_waveform_generator(
@@ -1076,7 +1076,7 @@ class GatedGaussianMargPol(BaseGatedGaussian):
             ht = hp.to_timeseries()
             f_low = int((self._f_lower[det] + 1) / hp.delta_f)
             sample_freqs = hp.sample_frequencies[f_low:].numpy()
-            f_idx = numpy.where(sample_freqs <= meco_f)[0][-1]
+            f_idx = np.where(sample_freqs <= meco_f)[0][-1]
             # find time corresponding to meco frequency
             t_from_freq = time_from_frequencyseries(
                 hp[f_low:], sample_frequencies=sample_freqs
@@ -1174,7 +1174,7 @@ class GatedGaussianMargPol(BaseGatedGaussian):
         self._current_stats.maxl_polarization = self.pol[idx]
         self._current_stats.maxl_logl = loglr[idx] + lognl
         # compute the marginalized log likelihood
-        marglogl = special.logsumexp(loglr) + lognl - numpy.log(len(self.pol))
+        marglogl = special.logsumexp(loglr) + lognl - np.log(len(self.pol))
         return float(marglogl)
 
     @property
@@ -1267,7 +1267,7 @@ class GatedGaussianMargPhase(BaseGatedGaussian):
         self.dets = {}
         # phase marginalization parameters
         self.phase_samples = int(phase_samples)
-        self.phases = numpy.linspace(0, 2 * numpy.pi, self.phase_samples)
+        self.phases = np.linspace(0, 2 * np.pi, self.phase_samples)
         if ref_phase is None:
             raise KeyError(
                 "ref_phase is set to None. Please specify the "
@@ -1416,8 +1416,8 @@ class GatedGaussianMargPhase(BaseGatedGaussian):
                 start_index = end_index = None
             norm += self.det_lognorm(det, start_index, end_index)
         # numerical marginalization over phases
-        cphi = numpy.cos(self.phases)
-        sphi = numpy.sin(self.phases)
+        cphi = np.cos(self.phases)
+        sphi = np.sin(self.phases)
         hh = cphi * cphi * hchc + sphi * sphi * hshs + cphi * sphi * (hchs + hshc)
         dh = cphi * dhc + sphi * dhs
         hd = cphi * hcd + sphi * hsd
@@ -1428,7 +1428,7 @@ class GatedGaussianMargPhase(BaseGatedGaussian):
         self._current_stats.maxl_phase = self.phases[maxlidx]
         self._current_stats.maxl_logl = loglr[maxlidx] + lognl + norm
         # get the marginalized log likelihood ratio
-        return special.logsumexp(loglr) + lognl + norm - numpy.log(self.phase_samples)
+        return special.logsumexp(loglr) + lognl + norm - np.log(self.phase_samples)
 
     @property
     def multi_signal_support(self):
@@ -1533,9 +1533,7 @@ class GatedGaussianMultimodeMargPhase(BaseGatedGaussian):
 
         # phase marginalization parameters
         self.phase_samples = int(phase_samples)
-        self.phases = numpy.linspace(
-            0, 2 * numpy.pi, self.phase_samples, endpoint=False
-        )
+        self.phases = np.linspace(0, 2 * np.pi, self.phase_samples, endpoint=False)
         if ref_phase is None:
             raise KeyError(
                 "ref_phase is set to None. Please specify the "
@@ -1805,8 +1803,8 @@ class GatedGaussianMultimodeMargPhase(BaseGatedGaussian):
                 start_index = end_index = None
             norm += self.det_lognorm(det, start_index, end_index)
         # numerical marginalization over phases
-        cphi = numpy.cos(self.phases)
-        sphi = numpy.sin(self.phases)
+        cphi = np.cos(self.phases)
+        sphi = np.sin(self.phases)
         hh = cphi * cphi * hchc + sphi * sphi * hshs + cphi * sphi * (hchs + hshc)
         dh = cphi * dhc + sphi * dhs
         hd = cphi * hcd + sphi * hsd
@@ -1817,16 +1815,16 @@ class GatedGaussianMultimodeMargPhase(BaseGatedGaussian):
         self._current_stats.maxl_phase = self.phases[maxlidx]
         self._current_stats.maxl_logl = loglr[maxlidx] + lognl + norm
         # get the marginalized log likelihood ratio
-        return special.logsumexp(loglr) + lognl + norm - numpy.log(self.phase_samples)
+        return special.logsumexp(loglr) + lognl + norm - np.log(self.phase_samples)
 
     def _nowaveform_handler(self):
         """Sets the extra stats to nan if no waveform was generated."""
         for stat in ["maxl_phase", "maxl_polarization"]:
-            setattr(self._current_stats, stat, numpy.nan)
+            setattr(self._current_stats, stat, np.nan)
         for mode in self.mode_names:
-            setattr(self._current_stats, f"scale_factor_{mode}", numpy.nan)
-        self._current_stats.maxl_logl = -numpy.inf
-        return -numpy.inf
+            setattr(self._current_stats, f"scale_factor_{mode}", np.nan)
+        self._current_stats.maxl_logl = -np.inf
+        return -np.inf
 
     @property
     def multi_signal_support(self):

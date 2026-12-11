@@ -8,10 +8,10 @@ import argparse
 import glob
 import logging
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import matplotlib.pyplot as plt
 from igwn_ligolw import lsctables, utils
 

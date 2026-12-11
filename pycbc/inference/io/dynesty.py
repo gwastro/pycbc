@@ -25,7 +25,7 @@
 
 import argparse
 
-import numpy
+import numpy as np
 
 from pycbc.io.hdf import dump_state, load_state
 
@@ -173,12 +173,12 @@ class DynestyFile(CommonNestedMetadataIO, BaseNestedSamplerFile):
         ]
         logz = self.attrs.get("log_evidence")
         if not raw_samples:
-            rng = numpy.random.default_rng(seed)
-            weights = numpy.exp(logwt - logz)
+            rng = np.random.default_rng(seed)
+            weights = np.exp(logwt - logz)
             n = len(weights)
-            positions = (rng.random() + numpy.arange(n)) / n
-            idx = numpy.zeros(n, dtype=int)
-            cumulative_sum = numpy.cumsum(weights)
+            positions = (rng.random() + np.arange(n)) / n
+            idx = np.zeros(n, dtype=int)
+            cumulative_sum = np.cumsum(weights)
             cumulative_sum /= cumulative_sum[-1]
             i, j = 0, 0
             while i < n:

@@ -1,7 +1,8 @@
 import ctypes
 import os
 
-import numpy as _np
+# A private name, so that `import *` from this module doesn't export numpy
+import numpy as _np  # noqa: ICN001
 
 import pycbc.scheme as _scheme
 from pycbc.libutils import get_ctypes_library

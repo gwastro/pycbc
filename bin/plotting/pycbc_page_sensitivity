@@ -5,10 +5,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 from matplotlib import pyplot as plt
 
 import pycbc
@@ -155,8 +155,8 @@ logger.info("Read in the data")
 def get_spin(frame, inc, m1, m2, s1x, s1z, s2x, s2z):
     # 'spin' means effective spin along orbital angular momentum
     if frame == "line-of-sight":
-        s1 = s1x * numpy.sin(inc) + s1z * numpy.cos(inc)
-        s2 = s2x * numpy.sin(inc) + s2z * numpy.cos(inc)
+        s1 = s1x * np.sin(inc) + s1z * np.cos(inc)
+        s2 = s2x * np.sin(inc) + s2z * np.cos(inc)
     elif frame == "orbit":
         s1, s2 = s1z, s2z
     else:
@@ -167,16 +167,16 @@ def get_spin(frame, inc, m1, m2, s1x, s1z, s2x, s2z):
 # initialize injection arrays and duration
 # mchirp is required for Monte-Carlo method for dchirp distributed inj
 missed = {
-    "dist": numpy.array([]),
-    "param": numpy.array([]),
-    "mchirp": numpy.array([]),
+    "dist": np.array([]),
+    "param": np.array([]),
+    "mchirp": np.array([]),
 }
 found = {
-    "dist": numpy.array([]),
-    "param": numpy.array([]),
-    "mchirp": numpy.array([]),
-    "sig": numpy.array([]),
-    "sig_exc": numpy.array([]),
+    "dist": np.array([]),
+    "param": np.array([]),
+    "mchirp": np.array([]),
+    "sig": np.array([]),
+    "sig_exc": np.array([]),
 }
 t = 0.0
 
@@ -203,7 +203,7 @@ for fi in args.injection_file:
         elif args.bin_type == "total_mass":
             pvals = m1 + m2
         elif args.bin_type == "max_mass":
-            pvals = numpy.maximum(m1, m2)
+            pvals = np.maximum(m1, m2)
         elif args.bin_type == "spin":
             pvals = get_spin(args.spin_frame, inc, m1, m2, s1x, s1z, s2x, s2z)
         elif args.bin_type == "template_duration":
@@ -221,25 +221,25 @@ for fi in args.injection_file:
             try:
                 sig = f["found_after_vetoes/ifar"][:]
             except KeyError:  # multiifo inj files may not have inclusive FAR
-                sig = numpy.array([])
+                sig = np.array([])
         elif args.sig_type == "fap":
             sig_exc = f["found_after_vetoes/fap_exc"][:]
             try:
                 sig = f["found_after_vetoes/fap"][:]
             except KeyError:  # multiifo inj files may not have inclusive FAP
-                sig = numpy.array([])
+                sig = np.array([])
         else:
             raise RuntimeError("Unrecognized --sig-type value!")
 
         # Add the current values to the arrays
-        missed["dist"] = numpy.append(missed["dist"], dist[missedi])
-        missed["param"] = numpy.append(missed["param"], pvals[missedi])
-        missed["mchirp"] = numpy.append(missed["mchirp"], mchirp[missedi])
-        found["dist"] = numpy.append(found["dist"], dist[foundi])
-        found["param"] = numpy.append(found["param"], pvals[foundi])
-        found["mchirp"] = numpy.append(found["mchirp"], mchirp[foundi])
-        found["sig"] = numpy.append(found["sig"], sig)
-        found["sig_exc"] = numpy.append(found["sig_exc"], sig_exc)
+        missed["dist"] = np.append(missed["dist"], dist[missedi])
+        missed["param"] = np.append(missed["param"], pvals[missedi])
+        missed["mchirp"] = np.append(missed["mchirp"], mchirp[missedi])
+        found["dist"] = np.append(found["dist"], dist[foundi])
+        found["param"] = np.append(found["param"], pvals[foundi])
+        found["mchirp"] = np.append(found["mchirp"], mchirp[foundi])
+        found["sig"] = np.append(found["sig"], sig)
+        found["sig_exc"] = np.append(found["sig_exc"], sig_exc)
 
         # Time in years
         if args.dist_type == "vt":
@@ -263,26 +263,26 @@ if args.sig_type == "stat":
     if args.sig_bins:
         x_values = [float(v) for v in args.sig_bins]
     else:
-        x_values = numpy.arange(9, 14, 0.05)
+        x_values = np.arange(9, 14, 0.05)
 elif args.sig_type == "ifar":
     xlabel = "Inverse False Alarm Rate (years)"
     if args.sig_bins:
         x_values = [float(v) for v in args.sig_bins]
     else:  # From approx 2 per day to 1 per 10,000yr
-        x_values = 10.0 ** (numpy.arange(-3, 4, 0.1))
+        x_values = 10.0 ** (np.arange(-3, 4, 0.1))
 elif args.sig_type == "fap":
     xlabel = "False Alarm Probability"
     if args.sig_bins:
         x_values = [float(v) for v in args.sig_bins]
     else:  # From ~0.3 down to 1e-6
-        x_values = 10.0 ** numpy.arange(-0.5, -6, -0.5)
+        x_values = 10.0 ** np.arange(-0.5, -6, -0.5)
 
 if args.hdf_out:
     plotdict = {}
     plotdict["xvals"] = x_values
 
 # Switches for plotting inclusive/exclusive significance
-color = iter(plt.cm.rainbow(numpy.linspace(0, 1, len(args.bins) - 1)))
+color = iter(plt.cm.rainbow(np.linspace(0, 1, len(args.bins) - 1)))
 if not args.exclusive_sig:
     fvalues = [found["sig"], found["sig_exc"]]
     do_labels = [True, False]
@@ -308,7 +308,7 @@ for j in range(len(args.bins) - 1):
         logger.info("Injections between param values %5.2f and %5.2f", left, right)
 
         # Get distance of missed injections within parameter bin
-        binm = numpy.logical_and(missed["param"] >= left, missed["param"] < right)
+        binm = np.logical_and(missed["param"] >= left, missed["param"] < right)
         m_dist = missed["dist"][binm]
 
         # Abort if the bin has too few triggers
@@ -318,7 +318,7 @@ for j in range(len(args.bins) - 1):
         vols, vol_errors = [], []
 
         # Slice up found injections in parameter bin
-        binf = numpy.logical_and(found["param"] >= left, found["param"] < right)
+        binf = np.logical_and(found["param"] >= left, found["param"] < right)
         binfsig = sig_val[binf]
 
         # Calculate each sensitive distance at a given significance threshold
@@ -339,7 +339,7 @@ for j in range(len(args.bins) - 1):
             fm_dist = found["dist"][binf][quiet]
 
             # Add distances of 'quiet' found injections to the missed list
-            m_dist_full = numpy.append(m_dist, fm_dist)
+            m_dist_full = np.append(m_dist, fm_dist)
 
             # Choose the volume estimation method
             if args.integration_method == "shell":
@@ -350,7 +350,7 @@ for j in range(len(args.bins) - 1):
                 )
             elif args.integration_method in ["mc", "vchirp_mc"]:
                 found_mchirp = found["mchirp"][binf][loud]
-                missed_mchirp = numpy.append(
+                missed_mchirp = np.append(
                     missed["mchirp"][binm], found["mchirp"][binf][quiet]
                 )
 
@@ -382,8 +382,8 @@ for j in range(len(args.bins) - 1):
             vols.append(vol)
             vol_errors.append(vol_err)
 
-        vols = numpy.array(vols)
-        vol_errors = numpy.array(vol_errors)
+        vols = np.array(vols)
+        vol_errors = np.array(vol_errors)
 
         if args.dist_type == "distance":
             ylabel = "Sensitive Distance (Mpc)"

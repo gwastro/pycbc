@@ -30,8 +30,8 @@ import itertools
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 from matplotlib import patches, use
 
 import pycbc
@@ -196,7 +196,7 @@ else:
 # if no plotting options selected, then the default options are based
 # on the number of parameters
 plot_options = [opts.plot_marginal, opts.plot_scatter, opts.plot_density]
-if not numpy.any(plot_options):
+if not np.any(plot_options):
     if len(parameters) == 1:
         opts.plot_marginal = True
     else:
@@ -243,9 +243,9 @@ mins, maxs = option_utils.plot_ranges_from_cli(opts)
 # add any missing parameters
 for p in parameters:
     if p not in mins:
-        mins[p] = numpy.array([s[p].min() for s in samples]).min()
+        mins[p] = np.array([s[p].min() for s in samples]).min()
     if p not in maxs:
-        maxs[p] = numpy.array([s[p].max() for s in samples]).max()
+        maxs[p] = np.array([s[p].max() for s in samples]).max()
 
 # get injection values if desired
 expected_parameters = {}
@@ -283,7 +283,7 @@ if opts.plot_injection_parameters:
             expected_parameters[p] = injections[p][pick]
         else:
             # check that all of the injections are the same
-            unique_vals = numpy.unique(vals)
+            unique_vals = np.unique(vals)
             if unique_vals.size != 1:
                 raise ValueError(
                     "More than one injection found! To use "
@@ -303,7 +303,7 @@ for fp in fps:
 expected_parameters.update(option_utils.expected_parameters_from_cli(opts))
 
 # get the color cycle to use
-color_cycle = [c["color"] for c in matplotlib.rcParams["axes.prop_cycle"]]
+color_cycle = [c["color"] for c in mpl.rcParams["axes.prop_cycle"]]
 if opts.colors_multi_run is not None:
     colors = itertools.cycle(opts.colors_multi_run)
 else:

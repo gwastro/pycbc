@@ -22,7 +22,7 @@
 
 from math import acos, atan2, cos, log, pow, sin
 
-import numpy
+import numpy as np
 from numpy import complex128, double, sqrt
 from pycuda.elementwise import ElementwiseKernel
 
@@ -300,7 +300,7 @@ def spintaylorf2(**kwds):
     f_max = ceilpow2(fISCO)
     n = int(f_max / delta_f + 1)
     kmax = int(fISCO / delta_f)
-    kmin = int(numpy.ceil(f_lower / delta_f))
+    kmin = int(np.ceil(f_lower / delta_f))
     kmax = min(n, kmax)
 
     #####Calculate the Orientation#####

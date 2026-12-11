@@ -25,10 +25,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 from matplotlib import mlab
 from matplotlib import pyplot as plt
 from matplotlib.colors import LogNorm

@@ -22,7 +22,7 @@ import logging
 import os
 import sys
 
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc import fft, inference, opt, pool, scheme
@@ -113,12 +113,12 @@ if os.path.exists(opts.output_file) and not opts.force:
 
 
 # set seed
-numpy.random.seed(opts.seed)
+np.random.seed(opts.seed)
 logger.info("Using seed %i", opts.seed)
 
 # we'll silence numpy warnings since they are benign and make for confusing
 # logging output
-numpy.seterr(divide="ignore", invalid="ignore")
+np.seterr(divide="ignore", invalid="ignore")
 
 # get scheme
 ctx = scheme.from_cli(opts)

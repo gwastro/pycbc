@@ -31,7 +31,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-import numpy
+import numpy as np
 from utils import parse_args_all_schemes, simple_exit
 
 import pycbc
@@ -58,16 +58,16 @@ class TestPSD(unittest.TestCase):
         noise_size = 524288
         sample_freq = 4096.0
         delta_f = sample_freq / noise_size
-        numpy.random.seed(132435)
+        np.random.seed(132435)
         fd_size = noise_size // 2 + 1
-        noise = numpy.random.normal(
+        noise = np.random.normal(loc=0, scale=1, size=fd_size) + 1j * np.random.normal(
             loc=0, scale=1, size=fd_size
-        ) + 1j * numpy.random.normal(loc=0, scale=1, size=fd_size)
-        noise_model = 1.0 / numpy.linspace(1.0, 100.0, fd_size)
-        noise *= noise_model / numpy.sqrt(delta_f) / 2
+        )
+        noise_model = 1.0 / np.linspace(1.0, 100.0, fd_size)
+        noise *= noise_model / np.sqrt(delta_f) / 2
         noise[0] = noise[0].real
         noise_fs = FrequencySeries(noise, delta_f=delta_f)
-        self.noise = TimeSeries(numpy.zeros(noise_size), delta_t=1.0 / sample_freq)
+        self.noise = TimeSeries(np.zeros(noise_size), delta_t=1.0 / sample_freq)
         ifft(noise_fs, self.noise)
 
     def test_analytical(self):
@@ -87,14 +87,14 @@ class TestPSD(unittest.TestCase):
 
     def test_read(self):
         """Test reading PSDs from text files"""
-        test_data = numpy.zeros((self.psd_len, 2))
-        test_data[:, 0] = numpy.linspace(
+        test_data = np.zeros((self.psd_len, 2))
+        test_data[:, 0] = np.linspace(
             0.0, (self.psd_len - 1) * self.psd_delta_f, self.psd_len
         )
-        test_data[:, 1] = numpy.sqrt(test_data[:, 0])
+        test_data[:, 1] = np.sqrt(test_data[:, 0])
         file_desc, file_name = tempfile.mkstemp()
         os.close(file_desc)
-        numpy.savetxt(file_name, test_data)
+        np.savetxt(file_name, test_data)
         test_data[test_data[:, 0] < self.psd_low_freq_cutoff, 1] = 0.0
         with self.context:
             psd = pycbc.psd.read.from_txt(
@@ -110,7 +110,7 @@ class TestPSD(unittest.TestCase):
     def test_estimate_welch(self):
         """Test estimating PSDs from data using Welch's method"""
         for seg_len in (2048, 4096, 8192):
-            noise_model = (numpy.linspace(1.0, 100.0, seg_len // 2 + 1)) ** (-2)
+            noise_model = (np.linspace(1.0, 100.0, seg_len // 2 + 1)) ** (-2)
             for seg_stride in (seg_len, seg_len // 2):
                 for method in ("mean", "median", "median-mean"):
                     with self.context:
@@ -121,7 +121,7 @@ class TestPSD(unittest.TestCase):
                             avg_method=method,
                         )
                         error = (psd.numpy() - noise_model) / noise_model
-                    err_rms = numpy.sqrt(numpy.mean(error**2))
+                    err_rms = np.sqrt(np.mean(error**2))
                     self.assertTrue(
                         err_rms < 0.2,
                         msg=f"seg_len={int(seg_len)} seg_stride={int(seg_stride)} "
@@ -131,7 +131,7 @@ class TestPSD(unittest.TestCase):
     def test_truncation(self):
         """Test inverse PSD truncation"""
         for seg_len in (2048, 4096, 8192):
-            noise_model = (numpy.linspace(1.0, 100.0, seg_len // 2 + 1)) ** (-2)
+            noise_model = (np.linspace(1.0, 100.0, seg_len // 2 + 1)) ** (-2)
             for max_len in (1024, 512, 256):
                 with self.context:
                     psd = pycbc.psd.welch(
@@ -146,7 +146,7 @@ class TestPSD(unittest.TestCase):
                     freq = psd.sample_frequencies.numpy()
                     error = (psd.numpy() - noise_model) / noise_model
                 error = error[freq > self.psd_low_freq_cutoff]
-                err_rms = numpy.sqrt(numpy.mean(error**2))
+                err_rms = np.sqrt(np.mean(error**2))
                 self.assertTrue(
                     err_rms < 0.1,
                     msg=f"seg_len={int(seg_len)} max_len={int(max_len)} -> "
@@ -163,15 +163,13 @@ class TestPSDSegmentPlacement(unittest.TestCase):
         self.psd_low_freq_cutoff = 10.0
 
     def _white_noise(self, size, sample_freq=1.0):
-        numpy.random.seed(132435)
+        np.random.seed(132435)
         fd_size = size // 2 + 1
         delta_f = sample_freq / size
-        noise = numpy.random.normal(size=fd_size) + 1j * numpy.random.normal(
-            size=fd_size
-        )
-        noise /= numpy.sqrt(delta_f) * 2
+        noise = np.random.normal(size=fd_size) + 1j * np.random.normal(size=fd_size)
+        noise /= np.sqrt(delta_f) * 2
         noise[0] = noise[0].real
-        out = TimeSeries(numpy.zeros(size), delta_t=1.0 / sample_freq)
+        out = TimeSeries(np.zeros(size), delta_t=1.0 / sample_freq)
         ifft(FrequencySeries(noise, delta_f=delta_f), out)
         return out
 

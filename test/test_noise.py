@@ -27,7 +27,7 @@ These are the unittests for noise generation
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 import pycbc.psd
@@ -82,7 +82,7 @@ class TestGaussianNoise(unittest.TestCase):
         delta_t = 1.0 / 4096
         delta_f = 1.0 / (length * delta_t)
         psd = FrequencySeries(
-            numpy.ones(length // 2 + 1),
+            np.ones(length // 2 + 1),
             delta_f=delta_f,
         )
 

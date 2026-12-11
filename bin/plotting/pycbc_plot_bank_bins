@@ -5,10 +5,10 @@ import argparse
 import sys
 
 import h5py
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import inspect
 from itertools import cycle
 
@@ -143,7 +143,7 @@ if args.background_bins:
     }
     locs_dict = pycbc.events.background_bin_from_string(args.background_bins, data)
 else:
-    locs_dict = {"Template Bank": numpy.arange(0, len(bank), 1)}
+    locs_dict = {"Template Bank": np.arange(0, len(bank), 1)}
 
 color = cycle(["red", "green", "blue", "purple"])
 

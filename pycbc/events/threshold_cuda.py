@@ -24,7 +24,7 @@
 import logging
 
 import mako.template
-import numpy
+import numpy as np
 import pycuda.driver as drv
 from pycuda.compiler import SourceModule
 from pycuda.elementwise import ElementwiseKernel
@@ -50,9 +50,9 @@ threshold_op = """
 """
 
 threshold_kernel = ElementwiseKernel(
-    f" {dtype_to_ctype(numpy.complex64)} *in, {dtype_to_ctype(numpy.complex64)} *outv, "
-    f"{dtype_to_ctype(numpy.uint32)} *outl, {dtype_to_ctype(numpy.float32)} threshold, "
-    f"{dtype_to_ctype(numpy.uint32)} *bn",
+    f" {dtype_to_ctype(np.complex64)} *in, {dtype_to_ctype(np.complex64)} *outv, "
+    f"{dtype_to_ctype(np.uint32)} *outl, {dtype_to_ctype(np.float32)} threshold, "
+    f"{dtype_to_ctype(np.uint32)} *bn",
     threshold_op,
     "getstuff",
 )
@@ -69,20 +69,18 @@ tl = T()
 # This avoids this code running if in the documentation build process,
 # and we don't have pycuda installed
 if type(drv).__name__ not in ("MagicMock", "_MockModule"):
-    n = drv.pagelocked_empty(
-        (1), numpy.uint32, mem_flags=drv.host_alloc_flags.DEVICEMAP
-    )
-    nptr = numpy.intp(n.base.get_device_pointer())
+    n = drv.pagelocked_empty((1), np.uint32, mem_flags=drv.host_alloc_flags.DEVICEMAP)
+    nptr = np.intp(n.base.get_device_pointer())
 
     val = drv.pagelocked_empty(
-        (4096 * 256), numpy.complex64, mem_flags=drv.host_alloc_flags.DEVICEMAP
+        (4096 * 256), np.complex64, mem_flags=drv.host_alloc_flags.DEVICEMAP
     )
-    vptr = numpy.intp(val.base.get_device_pointer())
+    vptr = np.intp(val.base.get_device_pointer())
 
     loc = drv.pagelocked_empty(
-        (4096 * 256), numpy.int32, mem_flags=drv.host_alloc_flags.DEVICEMAP
+        (4096 * 256), np.int32, mem_flags=drv.host_alloc_flags.DEVICEMAP
     )
-    lptr = numpy.intp(loc.base.get_device_pointer())
+    lptr = np.intp(loc.base.get_device_pointer())
 
     tn.gpudata = nptr
     tv.gpudata = vptr
@@ -242,7 +240,7 @@ def get_tkernel(slen, window):
     else:
         nt = 1024
 
-    nb = int(numpy.ceil(slen / float(window)))
+    nb = int(np.ceil(slen / float(window)))
 
     if nb > 1024:
         raise ValueError("More than 1024 blocks not supported yet")
@@ -266,8 +264,8 @@ def threshold_and_cluster(series, threshold, window):
     slen = len(series)
     series = series.data.gpudata
     (fn, fn2), nt, nb = get_tkernel(slen, window)
-    threshold = numpy.float32(threshold * threshold)
-    window = numpy.int32(window)
+    threshold = np.float32(threshold * threshold)
+    window = np.int32(window)
 
     cl = loc[0:nb]
     cv = val[0:nb]
@@ -296,8 +294,8 @@ class CUDAThresholdCluster(_BaseThresholdCluster):
         self.slen = len(series)
 
     def threshold_and_cluster(self, threshold, window):
-        threshold = numpy.float32(threshold * threshold)
-        window = numpy.int32(window)
+        threshold = np.float32(threshold * threshold)
+        window = np.int32(window)
 
         (fn, fn2), nt, nb = get_tkernel(self.slen, window)
         fn = fn.prepared_call

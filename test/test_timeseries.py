@@ -29,7 +29,7 @@ import os
 import tempfile
 import unittest
 
-import numpy
+import numpy as np
 from utils import ArrayBase, parse_args_all_schemes, simple_exit
 
 from pycbc.scheme import DefaultScheme
@@ -44,9 +44,9 @@ if _scheme == "cuda":
     import pycuda.gpuarray
     from pycuda.gpuarray import GPUArray as SchemeArray
 elif _scheme == "cpu":
-    SchemeArray = numpy.ndarray
+    SchemeArray = np.ndarray
 
-CPUArray = numpy.ndarray
+CPUArray = np.ndarray
 
 
 class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
@@ -59,14 +59,14 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
         # and errors from incorrect operations so the other precision of
         # odtype needs to be available as well
         self.other_precision = {
-            numpy.complex64: numpy.complex128,
-            numpy.complex128: numpy.complex64,
-            numpy.float32: numpy.float64,
-            numpy.float64: numpy.float32,
+            np.complex64: np.complex128,
+            np.complex128: np.complex64,
+            np.float32: np.float64,
+            np.float64: np.float32,
         }
 
         # Number of decimal places to compare for single precision
-        if self.dtype in (numpy.float32, numpy.complex64):
+        if self.dtype in (np.float32, np.complex64):
             self.places = 5
             self.tol = 1e-5
         # Number of decimal places to compare for double precision
@@ -76,11 +76,11 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
 
         # We will also need to check whether dtype and odtype are real or complex,
         # so that we can test non-zero imaginary parts.
-        if self.dtype in (numpy.float32, numpy.float64):
+        if self.dtype in (np.float32, np.float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype in (numpy.float32, numpy.float64):
+        if self.odtype in (np.float32, np.float64):
             self.okind = "real"
         else:
             self.okind = "complex"
@@ -125,8 +125,8 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
 
     def test_numpy_init(self):
         with self.context:
-            in1 = numpy.array([5, 3, 1], dtype=self.odtype)
-            in2 = numpy.array([5, 3, 1], dtype=self.other_precision[self.odtype])
+            in1 = np.array([5, 3, 1], dtype=self.odtype)
+            in2 = np.array([5, 3, 1], dtype=self.other_precision[self.odtype])
 
             # We don't want to cast complex as real
             if not (self.kind == "real" and self.okind == "complex"):
@@ -171,7 +171,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
 
             # Check for copy=false
             # On the CPU, this should be possible
-            in3 = numpy.array([5, 3, 1], dtype=self.dtype)
+            in3 = np.array([5, 3, 1], dtype=self.dtype)
             if self.scheme == "cpu":
                 out4 = TimeSeries(in3, 0.1, epoch=self.epoch, copy=False)
                 in3 += 1
@@ -204,7 +204,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
                 self.assertEqual(out4.start_time, self.epoch)
 
             # We should be able to create an array from the wrong dtype
-            in5 = numpy.array([1, 2, 3], dtype=numpy.int32)
+            in5 = np.array([1, 2, 3], dtype=np.int32)
             out5 = TimeSeries(in5, 0.1, epoch=self.epoch)
             in5 += 1
             self.assertTrue(type(out5._scheme) is type(self.context))
@@ -216,7 +216,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out5.start_time, self.epoch)
 
             # Finally, just checking a few things specific to timeseries
-            inbad = numpy.array([], dtype=float64)
+            inbad = np.array([], dtype=float64)
             self.assertRaises(ValueError, TimeSeries, in1, -1)
             self.assertRaises(ValueError, TimeSeries, inbad, 0.1)
             self.assertRaises(TypeError, TimeSeries, in1, 0.1, epoch=(5, 1))
@@ -250,16 +250,16 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
                 self.assertEqual(out1.delta_t, 0.1)
                 self.assertEqual(out1.start_time, self.epoch)
 
-                if out1.dtype == numpy.float32:
+                if out1.dtype == np.float32:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.float64:
+                if out1.dtype == np.float64:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.complex64:
+                if out1.dtype == np.complex64:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "complex")
-                if out1.dtype == numpy.complex128:
+                if out1.dtype == np.complex128:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "complex")
 
@@ -321,7 +321,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             if self.scheme != "cpu":
                 self.assertRaises(TypeError, TimeSeries, 0.1, cpuarray, copy=False)
             # Things specific to timeseries
-            inbad = Array(numpy.array([], dtype=float64))
+            inbad = Array(np.array([], dtype=float64))
             self.assertRaises(ValueError, TimeSeries, in1, -1)
             self.assertRaises(ValueError, TimeSeries, inbad, 0.1)
             self.assertRaises(TypeError, TimeSeries, in1, 0.1, epoch=(5, 1))
@@ -356,16 +356,16 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out1.delta_t, 0.1)
             self.assertEqual(out1.start_time, self.epoch)
 
-            if out1.dtype == numpy.float32:
+            if out1.dtype == np.float32:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.float64:
+            if out1.dtype == np.float64:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.complex64:
+            if out1.dtype == np.complex64:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "complex")
-            if out1.dtype == numpy.complex128:
+            if out1.dtype == np.complex128:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "complex")
 
@@ -400,7 +400,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
             self.assertEqual(out3[2], 1)
-            self.assertTrue(out3.dtype == numpy.float64)
+            self.assertTrue(out3.dtype == np.float64)
             self.assertEqual(out3.delta_t, 0.1)
             self.assertEqual(out3.start_time, self.epoch)
 
@@ -411,7 +411,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out4[0], 5)
             self.assertEqual(out4[1], 3)
             self.assertEqual(out4[2], 1)
-            self.assertTrue(out4.dtype == numpy.complex128)
+            self.assertTrue(out4.dtype == np.complex128)
             self.assertEqual(out4.delta_t, 0.1)
             self.assertEqual(out4.start_time, self.epoch)
 
@@ -506,31 +506,31 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
         self.assertAlmostEqual(a.at_time([2.5], interpolate="quadratic"), 2.5)
         self.assertAlmostEqual(a.at_time(2.1), 2.0)
 
-        i = numpy.array([-0.2, 0.5, 1.5, 7.0])
+        i = np.array([-0.2, 0.5, 1.5, 7.0])
 
         x = a.at_time(i, extrapolate=0)
-        n = numpy.array([0, 0.0, 1.0, 7.0])
+        n = np.array([0, 0.0, 1.0, 7.0])
         self.assertAlmostEqual((x - n).sum(), 0)
 
         x = a.at_time(i, extrapolate=0, nearest_sample=True)
-        n = numpy.array([0, 1.0, 2.0, 7.0])
+        n = np.array([0, 1.0, 2.0, 7.0])
         self.assertAlmostEqual((x - n).sum(), 0)
 
         x = a.at_time(i, extrapolate=0, interpolate="linear")
-        n = numpy.array([0, 0.5, 1.5, 0.0])
+        n = np.array([0, 0.5, 1.5, 0.0])
         self.assertAlmostEqual((x - n).sum(), 0)
 
         x = a.at_time(i, extrapolate=0, interpolate="quadratic")
-        n = numpy.array([0, 0.0, 1.5, 0.0])
+        n = np.array([0, 0.0, 1.5, 0.0])
         self.assertAlmostEqual((x - n).sum(), 0)
 
         # Check that the output corresponds to input being scalar/array.
-        self.assertEqual(numpy.ndim(a.at_time(0.5)), 0)
-        self.assertEqual(numpy.ndim(a.at_time(2.1)), 0)
-        self.assertEqual(numpy.ndim(a.at_time(i)), 1)
+        self.assertEqual(np.ndim(a.at_time(0.5)), 0)
+        self.assertEqual(np.ndim(a.at_time(2.1)), 0)
+        self.assertEqual(np.ndim(a.at_time(i)), 1)
 
     def test_inject(self):
-        a = TimeSeries(numpy.zeros(2**20, dtype=numpy.float32), delta_t=1.0)
+        a = TimeSeries(np.zeros(2**20, dtype=np.float32), delta_t=1.0)
         a[2**19] = 1
 
         # Check that the obvious case reduces to an add operation
@@ -572,32 +572,32 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             temp_path_npy = temp_file.name + ".npy"
             temp_path_txt = temp_file.name + ".txt"
             # make a test time series
-            a_numpy = numpy.arange(100, dtype=self.dtype)
+            a_numpy = np.arange(100, dtype=self.dtype)
             a = TimeSeries(a_numpy, delta_t=0.1)
             # test saving to Numpy array
             a.save(temp_path_npy)
-            b = numpy.load(temp_path_npy)
+            b = np.load(temp_path_npy)
             self.assertEqual(b.shape, (a_numpy.shape[0], 2))
-            self.assertEqual(numpy.abs(b[:, 0] - a.sample_times.numpy()).max(), 0)
-            self.assertEqual(numpy.abs(b[:, 1] - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b[:, 0] - a.sample_times.numpy()).max(), 0)
+            self.assertEqual(np.abs(b[:, 1] - a_numpy).max(), 0)
             os.remove(temp_path_npy)
             # test saving to text file
             a.save(temp_path_txt)
-            b = numpy.loadtxt(temp_path_txt)
+            b = np.loadtxt(temp_path_txt)
             if a.kind == "complex":
                 self.assertEqual(b.shape, (a_numpy.shape[0], 3))
-                b = numpy.vstack((b[:, 0], b[:, 1] + 1j * b[:, 2])).T
+                b = np.vstack((b[:, 0], b[:, 1] + 1j * b[:, 2])).T
             elif a.kind == "real":
                 self.assertEqual(b.shape, (a_numpy.shape[0], 2))
-            self.assertEqual(numpy.abs(b[:, 0] - a.sample_times.numpy()).max(), 0)
-            self.assertEqual(numpy.abs(b[:, 1] - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b[:, 0] - a.sample_times.numpy()).max(), 0)
+            self.assertEqual(np.abs(b[:, 1] - a_numpy).max(), 0)
             os.remove(temp_path_txt)
 
     def test_taper_constant(self):
         if self.scheme != "cpu" or self.dtype not in (float32, float64):
             self.skipTest("constant tapering needs real data on the CPU")
         # 2 s of ones, with 1 s of zeros on either side
-        data = numpy.zeros(4096)
+        data = np.zeros(4096)
         data[1024:3072] = 1.0
         for location, start, end in [
             ("start", True, False),
@@ -617,7 +617,7 @@ class TestTimeSeriesBase(ArrayBase, unittest.TestCase):
             # at the requested ends, and the middle is unchanged
             self.assertEqual(tapered[1024] < 1e-2, start, location)
             self.assertEqual(tapered[3071] < 1e-2, end, location)
-            numpy.testing.assert_array_equal(tapered[1536:2560], 1.0)
+            np.testing.assert_array_equal(tapered[1536:2560], 1.0)
 
 
 def ts_test_maker(dtype, odtype, epoch):

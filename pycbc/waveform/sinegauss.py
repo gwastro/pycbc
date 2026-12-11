@@ -2,14 +2,14 @@
 
 import functools
 
-import numpy
+import numpy as np
 
 import pycbc.types
 
 
 @functools.lru_cache(maxsize=128)
 def cached_arange(kmax, delta_f):
-    return numpy.arange(0, kmax) * delta_f
+    return np.arange(0, kmax) * delta_f
 
 
 def fd_sine_gaussian(amp, quality, central_frequency, fmin, fmax, delta_f):
@@ -45,7 +45,7 @@ def fd_sine_gaussian(amp, quality, central_frequency, fmin, fmax, delta_f):
     kmin = round(fmin / delta_f)
     kmax = round(fmax / delta_f)
 
-    pi = numpy.pi
+    pi = np.pi
     tau = quality / (2 * pi * central_frequency)
     quality_sq = quality**2
 
@@ -61,8 +61,8 @@ def fd_sine_gaussian(amp, quality, central_frequency, fmin, fmax, delta_f):
     # We first figure out which points we need to compute amplitudes for
     exp_term_cutoff = -50
 
-    v = numpy.zeros(kmax, dtype=numpy.complex128)
-    indices = numpy.zeros(kmax, dtype=bool)
+    v = np.zeros(kmax, dtype=np.complex128)
+    indices = np.zeros(kmax, dtype=bool)
     # Only consider points larger than kmin
     indices[kmin:] = 1
     # Find frequencies at which first term is equal to exp_term_cutoff
@@ -82,11 +82,11 @@ def fd_sine_gaussian(amp, quality, central_frequency, fmin, fmax, delta_f):
 
     a_term = amp * (pi**0.5) / 2 * tau
 
-    v[low_freq_first_idx:high_freq_first_idx] = a_term * numpy.exp(exp_term_1)
+    v[low_freq_first_idx:high_freq_first_idx] = a_term * np.exp(exp_term_1)
     # If the first term is already less than e**50 don't need the second
     # term at all ... It's often the case that the second term is not needed.
     if high_freq_second_idx > kmin:
         exp_term_2 = -quality_sq * f[kmin:high_freq_second_idx] / central_frequency
-        v[kmin:high_freq_second_idx] *= 1 + numpy.exp(exp_term_2)
+        v[kmin:high_freq_second_idx] *= 1 + np.exp(exp_term_2)
 
     return pycbc.types.FrequencySeries(v, delta_f=delta_f, copy=False)

@@ -22,10 +22,10 @@ point-source files.
 import argparse
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import matplotlib.pyplot as plt
 
 import pycbc.version
@@ -86,9 +86,9 @@ for file_name in opt.input_files:
     curr_fp.close()
 
 if opt.filter_injections:
-    eff_ff = numpy.array(eff_ff)
-    m1 = numpy.array(m1)
-    m2 = numpy.array(m2)
+    eff_ff = np.array(eff_ff)
+    m1 = np.array(m1)
+    m2 = np.array(m2)
     bool_arr = eff_ff > -0.5
     opp_arr = eff_ff < -0.5
     m1_empty = m1[opp_arr]
@@ -114,7 +114,7 @@ else:
     sctr = ax.scatter(
         m1,
         m2,
-        c=numpy.log10(1 - numpy.array(eff_ff)),
+        c=np.log10(1 - np.array(eff_ff)),
         cmap=cmap,
         edgecolors="none",
         marker="o",

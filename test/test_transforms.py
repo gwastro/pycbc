@@ -16,7 +16,7 @@
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_cpu_only, simple_exit
 
 from pycbc import transforms
@@ -31,25 +31,25 @@ RANGES = {
     "mchirp": (1.0, 20.0),
     "q": (1.0, 10.0),
     "spin1_a": (0.0, 1.0),
-    "spin1_polar": (0, numpy.pi),
-    "spin1_azimuthal": (0.0, 2 * numpy.pi),
+    "spin1_polar": (0, np.pi),
+    "spin1_azimuthal": (0.0, 2 * np.pi),
     "spin2_a": (0.0, 1.0),
-    "spin2_polar": (0, numpy.pi),
-    "spin2_azimuthal": (0.0, 2 * numpy.pi),
+    "spin2_polar": (0, np.pi),
+    "spin2_azimuthal": (0.0, 2 * np.pi),
     "chi_eff": (-1.0, 1.0),
     "chi_a": (0.0, 1.0),
     "chi_p": (0.0, 1.0),
-    "phi_s": (0.0, 2 * numpy.pi),
-    "phi_a": (0.0, 2 * numpy.pi),
+    "phi_s": (0.0, 2 * np.pi),
+    "phi_a": (0.0, 2 * np.pi),
     "xi1": (0.0, 1.0),
     "xi2": (0.0, 1.0),
     "chirp_distance": (2.0, 10.0),
     "tc": (1126259462.43, 1526259462.43),
-    "ra": (0.0, 2 * numpy.pi),
-    "dec": (-numpy.pi / 2, numpy.pi / 2),
-    "eclipticlongitude": (0.0, 2 * numpy.pi),
-    "eclipticlatitude": (-numpy.pi / 2, numpy.pi / 2),
-    "polarization": (0.0, 2 * numpy.pi),
+    "ra": (0.0, 2 * np.pi),
+    "dec": (-np.pi / 2, np.pi / 2),
+    "eclipticlongitude": (0.0, 2 * np.pi),
+    "eclipticlatitude": (-np.pi / 2, np.pi / 2),
+    "polarization": (0.0, 2 * np.pi),
 }
 
 # tests only need to happen on the CPU
@@ -60,7 +60,7 @@ class TestTransforms(unittest.TestCase):
     def setUp(self):
 
         # set random seed
-        numpy.random.seed(1024)
+        np.random.seed(1024)
 
     def test_inverse(self):
 
@@ -81,16 +81,16 @@ class TestTransforms(unittest.TestCase):
                 inv = trans.inverse()
 
             # generate some random points
-            in_map = {p: numpy.random.uniform(*RANGES[p]) for p in trans.inputs}
+            in_map = {p: np.random.uniform(*RANGES[p]) for p in trans.inputs}
 
             # transforms to and back from inverse transform
             intermediate_map = trans.transform(in_map)
             out_map = inv.transform(intermediate_map)
 
             # check that input equals outputs to some threshold
-            in_arr = numpy.array([in_map[p] for p in trans.inputs])
-            out_arr = numpy.array([out_map[p] for p in trans.inputs])
-            if not numpy.all(1.0 - in_arr / out_arr < threshold):
+            in_arr = np.array([in_map[p] for p in trans.inputs])
+            out_arr = np.array([out_map[p] for p in trans.inputs])
+            if not np.all(1.0 - in_arr / out_arr < threshold):
                 raise ValueError(f"Transform {trans.name} does not map back to itself.")
 
     def test_logit_arrays(self):
@@ -102,11 +102,11 @@ class TestTransforms(unittest.TestCase):
         it fell through to could not evaluate an array of booleans.
         """
         trans = transforms.Logit("x", "logitx", domain=(0.0, 1.0))
-        values = numpy.linspace(0.01, 0.99, 5)
+        values = np.linspace(0.01, 0.99, 5)
         for name in ("transform", "jacobian"):
             func = getattr(trans, name)
-            array = numpy.atleast_1d(
-                numpy.asarray(
+            array = np.atleast_1d(
+                np.asarray(
                     func({"x": values})["logitx"]
                     if name == "transform"
                     else func({"x": values})
@@ -120,7 +120,7 @@ class TestTransforms(unittest.TestCase):
                     else func({"x": value})
                 )
                 self.assertEqual(array[i], one)
-        for bad in ({"x": numpy.array([0.5, 1.5])}, {"x": 1.5}):
+        for bad in ({"x": np.array([0.5, 1.5])}, {"x": 1.5}):
             self.assertRaises(ValueError, trans.transform, bad)
             self.assertRaises(ValueError, trans.jacobian, bad)
 

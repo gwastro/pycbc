@@ -20,7 +20,7 @@ Unit tests for PyCBC's thresholding code.
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_all_schemes, simple_exit
 
 from pycbc.events import threshold
@@ -34,8 +34,8 @@ class TestThreshold(unittest.TestCase):
     def setUp(self, *args):
         self.context = _context
         self.scheme = _scheme
-        r = numpy.random.uniform(low=-1, high=1.0, size=2**20)
-        i = numpy.random.uniform(low=-1, high=1.0, size=2**20)
+        r = np.random.uniform(low=-1, high=1.0, size=2**20)
+        i = np.random.uniform(low=-1, high=1.0, size=2**20)
         v = r + i * 1.0j
         self.series = Array(v, dtype=complex64)
         self.threshold = 1.3

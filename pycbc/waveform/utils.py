@@ -26,7 +26,7 @@
 
 from math import frexp
 
-import numpy
+import numpy as np
 from scipy import signal
 
 from pycbc.constants import PI
@@ -173,7 +173,7 @@ def phase_from_frequencyseries(htilde, remove_start_phase=True):
         The phase of the waveform as a function of frequency.
 
     """
-    p = numpy.unwrap(numpy.angle(htilde.data)).astype(real_same_precision_as(htilde))
+    p = np.unwrap(np.angle(htilde.data)).astype(real_same_precision_as(htilde))
     if remove_start_phase:
         p += -p[0]
     return FrequencySeries(p, delta_f=htilde.delta_f, epoch=htilde.epoch, copy=False)
@@ -200,7 +200,7 @@ def amplitude_from_frequencyseries(htilde):
 
 
 def time_from_frequencyseries(
-    htilde, sample_frequencies=None, discont_threshold=0.99 * numpy.pi
+    htilde, sample_frequencies=None, discont_threshold=0.99 * np.pi
 ):
     """
     Computes time as a function of frequency from the given
@@ -240,12 +240,12 @@ def time_from_frequencyseries(
     if sample_frequencies is None:
         sample_frequencies = htilde.sample_frequencies.numpy()
     phase = phase_from_frequencyseries(htilde).data
-    dphi = numpy.diff(phase)
-    time = -dphi / (2.0 * numpy.pi * numpy.diff(sample_frequencies))
-    nzidx = numpy.nonzero(abs(htilde.data))[0]
+    dphi = np.diff(phase)
+    time = -dphi / (2.0 * np.pi * np.diff(sample_frequencies))
+    nzidx = np.nonzero(abs(htilde.data))[0]
     kmin, kmax = nzidx[0], nzidx[-2]
     # exclude everything after a discontinuity
-    discont_idx = numpy.where(abs(dphi[kmin:]) >= discont_threshold)[0]
+    discont_idx = np.where(abs(dphi[kmin:]) >= discont_threshold)[0]
     if discont_idx.size != 0:
         kmax = min(kmax, kmin + discont_idx[0] - 1)
     time[:kmin] = time[kmin]
@@ -288,7 +288,7 @@ def phase_from_polarizations(h_plus, h_cross, remove_start_phase=True):
     >>> phase = phase_from_polarizations(hp, hc)
 
     """
-    p = numpy.unwrap(numpy.arctan2(h_cross.data, h_plus.data)).astype(
+    p = np.unwrap(np.arctan2(h_cross.data, h_plus.data)).astype(
         real_same_precision_as(h_plus)
     )
     if remove_start_phase:
@@ -362,7 +362,7 @@ def frequency_from_polarizations(h_plus, h_cross):
 
     """
     phase = phase_from_polarizations(h_plus, h_cross)
-    freq = numpy.diff(phase) / (2 * PI * phase.delta_t)
+    freq = np.diff(phase) / (2 * PI * phase.delta_t)
     start_time = phase.start_time + phase.delta_t / 2
     return TimeSeries(
         freq.astype(real_same_precision_as(h_plus)),
@@ -419,7 +419,7 @@ def apply_fd_time_shift(htilde, shifttime, kmin=0, fseries=None, copy=True):
         if fseries is None:
             fseries = htilde.sample_frequencies.numpy()
         shift = Array(
-            numpy.exp(-2j * numpy.pi * dt * fseries),
+            np.exp(-2j * np.pi * dt * fseries),
             dtype=complex_same_precision_as(htilde),
         )
         if copy:

@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.noise
 import pycbc.psd
@@ -13,10 +13,10 @@ psd = pycbc.psd.aLIGOZeroDetHighPower(flen, delta_f, flow)
 # the parameters of the PSD you give.
 fs = pycbc.noise.frequency_noise_from_psd(psd, seed=127)
 
-pp.loglog(fs.sample_frequencies, abs(fs**2.0), label="Magnitude")
-pp.loglog(fs.sample_frequencies, abs(psd), label="Magnitude")
-pp.xlim(flow, psd.sample_frequencies[-1])
-pp.legend()
-pp.ylabel("Strain^2 / Hz")
-pp.xlabel("Frequency (Hz)")
-pp.show()
+plt.loglog(fs.sample_frequencies, abs(fs**2.0), label="Magnitude")
+plt.loglog(fs.sample_frequencies, abs(psd), label="Magnitude")
+plt.xlim(flow, psd.sample_frequencies[-1])
+plt.legend()
+plt.ylabel("Strain^2 / Hz")
+plt.xlabel("Frequency (Hz)")
+plt.show()

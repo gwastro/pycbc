@@ -35,7 +35,7 @@ import argparse
 import os
 import subprocess
 
-import numpy
+import numpy as np
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc.inference import io
@@ -95,14 +95,14 @@ fp = io.loadfile(opts.input_file, "r")
 samples = fp.read_samples([opts.ra, opts.dec, opts.distance, opts.tc])
 fp.close()
 
-out = numpy.zeros((samples.size, 4))
+out = np.zeros((samples.size, 4))
 out[:, 0] = samples[opts.ra]
 out[:, 1] = samples[opts.dec]
 out[:, 2] = samples[opts.distance]
 out[:, 3] = samples[opts.tc]
 basename = opts.output_file.replace(".fits", "")
 txtfile = f"{basename}.dat"
-numpy.savetxt(txtfile, out, header="ra dec distance time")
+np.savetxt(txtfile, out, header="ra dec distance time")
 
 maxptsarg = f"--maxpts {opts.maxpts} " if opts.maxpts is not None else " "
 cmd = f"ligo-skymap-from-samples {maxptsarg}{txtfile} --fitsoutname {opts.output_file}"

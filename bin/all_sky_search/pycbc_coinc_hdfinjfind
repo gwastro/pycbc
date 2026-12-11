@@ -10,7 +10,7 @@ import os.path
 import types
 
 import igwn_segments as segments
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 def hdf_append(f, key, value):
     if key in f:
-        tmp = numpy.concatenate([f[key][:], value])
+        tmp = np.concatenate([f[key][:], value])
         del f[key]
         f[key] = tmp
     else:
@@ -41,13 +41,13 @@ def keep_ind(times, start, end):
     """Return the list of indices within the list of start and end times"""
     time_sorting = times.argsort()
     times = times[time_sorting]
-    indices = numpy.array([], dtype=numpy.uint32)
-    leftidx = numpy.searchsorted(times, start, side="left")
-    rightidx = numpy.searchsorted(times, end, side="right")
+    indices = np.array([], dtype=np.uint32)
+    leftidx = np.searchsorted(times, start, side="left")
+    rightidx = np.searchsorted(times, end, side="right")
 
     for li, ri in zip(leftidx, rightidx, strict=True):
-        seg_indices = numpy.arange(li, ri, 1).astype(numpy.uint32)
-        indices = numpy.union1d(seg_indices, indices)
+        seg_indices = np.arange(li, ri, 1).astype(np.uint32)
+        indices = np.union1d(seg_indices, indices)
     return time_sorting[indices]
 
 
@@ -64,7 +64,7 @@ def xml_to_hdf(table, hdf_file, hdf_key, columns):
             new_col = col
         key = os.path.join(hdf_key, new_col)
         hdf_append(
-            hdf_file, key, numpy.array(table.getColumnByName(col), dtype=numpy.float32)
+            hdf_file, key, np.array(table.getColumnByName(col), dtype=np.float32)
         )
 
 
@@ -143,7 +143,7 @@ for trigger_file, injection_file in zip(
         ifo_times += (f[f"foreground/{ifo}/time"][:],)
         time_dict[ifo] = f[f"foreground/{ifo}/time"][:]
         trig_dict[ifo] = f[f"foreground/{ifo}/trigger_id"][:]
-    time = numpy.array(
+    time = np.array(
         [
             events.mean_if_greater_than_zero(vals)[0]
             for vals in zip(*ifo_times, strict=True)
@@ -170,10 +170,10 @@ for trigger_file, injection_file in zip(
             injection_file, False, contenthandler=LIGOLWContentHandler
         )
         sim_table = lsctables.SimInspiralTable.get_table(indoc)
-        inj_time = numpy.array(
+        inj_time = np.array(
             sim_table.getColumnByName("geocent_end_time").asarray()
             + 1e-9 * sim_table.getColumnByName("geocent_end_time_ns").asarray(),
-            dtype=numpy.float64,
+            dtype=np.float64,
         )
     else:
         inj_file = CBCHDFInjectionSet(injection_file)
@@ -181,29 +181,29 @@ for trigger_file, injection_file in zip(
         inj_time = inj_data["tc"][:]
 
     logger.info("Determined the found injections by time")
-    left = numpy.searchsorted(
+    left = np.searchsorted(
         time[time_sorting], inj_time - args.injection_window, side="left"
     )
-    right = numpy.searchsorted(
+    right = np.searchsorted(
         time[time_sorting], inj_time + args.injection_window, side="right"
     )
-    found = numpy.where((right - left) == 1)[0]
-    missed = numpy.where((right - left) == 0)[0]
-    ambiguous = numpy.where((right - left) > 1)[0]
-    missed = numpy.concatenate([missed, ambiguous])
+    found = np.where((right - left) == 1)[0]
+    missed = np.where((right - left) == 0)[0]
+    ambiguous = np.where((right - left) > 1)[0]
+    missed = np.concatenate([missed, ambiguous])
     logger.info(
         "Found: %s, Missed: %s Ambiguous: %s", len(found), len(missed), len(ambiguous)
     )
 
     if len(ambiguous) > 0:
         logger.warning("More than one coinc trigger found associated with injection")
-        am = numpy.arange(0, len(inj_time), 1)[left[ambiguous]]
-        bm = numpy.arange(0, len(inj_time), 1)[right[ambiguous]]
+        am = np.arange(0, len(inj_time), 1)[left[ambiguous]]
+        bm = np.arange(0, len(inj_time), 1)[right[ambiguous]]
 
     logger.info("Removing injections outside of analyzed time")
     ki = keep_ind(inj_time, ana_start, ana_end)
-    found_within_time = numpy.intersect1d(ki, found)
-    missed_within_time = numpy.intersect1d(ki, missed)
+    found_within_time = np.intersect1d(ki, found)
+    missed_within_time = np.intersect1d(ki, missed)
     logger.info(
         "Found: %s, Missed: %s", len(found_within_time), len(missed_within_time)
     )
@@ -213,28 +213,28 @@ for trigger_file, injection_file in zip(
 
         # Put individual detector vetoes into list of all vetoed indices, if an
         # injection is vetoed in N ifos then its index will appear N times
-        vetoid = numpy.array([])
+        vetoid = np.array([])
         veto_dict = {}
         for ifo in ifo_list:
             vi, _ = indices_within_segments(
                 inj_time, [args.veto_file], ifo=ifo, segment_name=args.segment_name
             )
-            vetoid = numpy.append(vetoid, vi)
+            vetoid = np.append(vetoid, vi)
             veto_dict[ifo] = vi
 
         # Find out which of these indices are unique, and how many times each
         # vetoed index occurs - this is how many detectors it is vetoed in
-        vetoid_unique, count_vetoid = numpy.unique(vetoid, return_counts=True)
+        vetoid_unique, count_vetoid = np.unique(vetoid, return_counts=True)
 
         # remove injections where the number of unvetoed ifos is less than the
         # minimum specified by the user
         vetoed_all = vetoid_unique[
             (len(ifo_list) - count_vetoid) < args.min_required_ifos
         ]
-        found_after_vetoes = numpy.array(
+        found_after_vetoes = np.array(
             [i for i in found_within_time if i not in vetoed_all]
         )
-        missed_after_vetoes = numpy.array(
+        missed_after_vetoes = np.array(
             [i for i in missed_within_time if i not in vetoed_all]
         ).astype(int)
         logger.info(
@@ -245,8 +245,8 @@ for trigger_file, injection_file in zip(
         found_after_vetoes = found_within_time
         missed_after_vetoes = missed_within_time.astype(int)
 
-    found_fore = numpy.arange(0, len(stat), 1)[left[found]]
-    found_fore_v = numpy.arange(0, len(stat), 1)[left[found_after_vetoes]]
+    found_fore = np.arange(0, len(stat), 1)[left[found]]
+    found_fore_v = np.arange(0, len(stat), 1)[left[found_after_vetoes]]
 
     logger.info("Saving injection information")
     if ".xml" in injection_file or ".xml.gz" in injection_file:
@@ -275,7 +275,7 @@ for trigger_file, injection_file in zip(
             # As a single detector being vetoed won't veto all combinations,
             # need to set optimal_snr of a vetoed ifo to zero in order
             # to later calculate decisive optimal snr
-            optimal_snr_all = numpy.array(sim_table.getColumnByName(column))
+            optimal_snr_all = np.array(sim_table.getColumnByName(column))
             optimal_snr_all[veto_dict[ifo]] = 0
             hdf_append(fo, f"injections/optimal_snr_{ifo}", optimal_snr_all)
 
@@ -294,7 +294,7 @@ for trigger_file, injection_file in zip(
         # if we go this far) as they are commonly used for plots
         for k in ["spin1x", "spin1y", "spin1z", "spin2x", "spin2y", "spin2z"]:
             if k not in inj_data.dtype.names:
-                inj_data = inj_data.add_fields(numpy.zeros(ninj), k)
+                inj_data = inj_data.add_fields(np.zeros(ninj), k)
 
         for k in inj_data.dtype.names:
             data = inj_data[k][:]

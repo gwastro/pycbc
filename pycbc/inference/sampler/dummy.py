@@ -3,7 +3,7 @@ Dummy class when no actual sampling is needed, but we may want to do
 some reconstruction supported by the likelihood model.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.inference import models
 from pycbc.inference.io import PosteriorFile
@@ -69,7 +69,7 @@ class DummySampler(BaseSampler):
 
     def run(self):
         samples = self.pool.map(call_reconstruct, range(self.num_samples))
-        self._samples = {k: numpy.array([x[k] for x in samples]) for k in samples[0]}
+        self._samples = {k: np.array([x[k] for x in samples]) for k in samples[0]}
 
     def finalize(self):
         with self.io(self.checkpoint_file, "a") as fp:

@@ -25,9 +25,9 @@ import logging
 import os
 import sys
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("agg")
+mpl.use("agg")
 
 from igwn_segments import segment, segmentlist, segmentlistdict
 

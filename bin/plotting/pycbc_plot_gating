@@ -5,10 +5,10 @@
 import argparse
 import logging
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 import mpld3
 import mpld3.plugins
 from matplotlib import pyplot as plt

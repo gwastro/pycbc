@@ -11,11 +11,11 @@ the m1 & m2 plane when given a central mchirp value and uncertainty.
 
 import argparse
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("Agg")
-from matplotlib import pyplot
+from matplotlib import pyplot as plt
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc.conversions import mass2_from_mchirp_mass1 as m2mcm1
@@ -83,32 +83,32 @@ mib = (2**0.2) * mcb
 mis = (2**0.2) * mcs
 
 lim_m1b = min(m1_max, m2mcm1(mcb, m2_min))
-m1b = numpy.linspace(mib, lim_m1b, num=100)
+m1b = np.linspace(mib, lim_m1b, num=100)
 m2b = m2mcm1(mcb, m1b)
 
 lim_m1s = min(m1_max, m2mcm1(mcs, m2_min))
-m1s = numpy.linspace(mis, lim_m1s, num=100)
+m1s = np.linspace(mis, lim_m1s, num=100)
 m2s = m2mcm1(mcs, m1s)
 
 if mib > m1_max:
-    pyplot.plot((m1_max, m1_max), (m2mcm1(mcs, lim_m1s), m1_max), "b")
+    plt.plot((m1_max, m1_max), (m2mcm1(mcs, lim_m1s), m1_max), "b")
 else:
-    pyplot.plot(m1b, m2b, "b")
-    pyplot.plot((m1_max, m1_max), (m2mcm1(mcs, lim_m1s), m2mcm1(mcb, lim_m1b)), "b")
+    plt.plot(m1b, m2b, "b")
+    plt.plot((m1_max, m1_max), (m2mcm1(mcs, lim_m1s), m2mcm1(mcb, lim_m1b)), "b")
 
 if mis >= m2_min:
-    pyplot.plot(m1s, m2s, "b")
-    pyplot.plot((lim_m1s, lim_m1b), (m2_min, m2_min), "b")
+    plt.plot(m1s, m2s, "b")
+    plt.plot((lim_m1s, lim_m1b), (m2_min, m2_min), "b")
 else:
-    pyplot.plot((m2_min, lim_m1b), (m2_min, m2_min), "b")
+    plt.plot((m2_min, lim_m1b), (m2_min, m2_min), "b")
 
-pyplot.plot((m2_min, m1_max), (m2_min, m1_max), "k--")
-pyplot.plot((ns_max, ns_max), (m2_min, ns_max), "k:")
-pyplot.plot((gap_max, gap_max), (m2_min, gap_max), "k:")
-pyplot.plot((ns_max, m1_max), (ns_max, ns_max), "k:")
-pyplot.plot((gap_max, m1_max), (gap_max, gap_max), "k:")
+plt.plot((m2_min, m1_max), (m2_min, m1_max), "k--")
+plt.plot((ns_max, ns_max), (m2_min, ns_max), "k:")
+plt.plot((gap_max, gap_max), (m2_min, gap_max), "k:")
+plt.plot((ns_max, m1_max), (ns_max, ns_max), "k:")
+plt.plot((gap_max, m1_max), (gap_max, gap_max), "k:")
 
-pyplot.xlabel("M1")
-pyplot.ylabel("M2")
-pyplot.title("MChirp = " + str(0.5 * (mcb + mcs)) + " +/- " + str((mcb - mcs) * 0.5))
-pyplot.savefig("mass_plot.png")
+plt.xlabel("M1")
+plt.ylabel("M2")
+plt.title("MChirp = " + str(0.5 * (mcb + mcs)) + " +/- " + str((mcb - mcs) * 0.5))
+plt.savefig("mass_plot.png")

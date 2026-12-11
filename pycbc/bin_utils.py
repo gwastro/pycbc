@@ -10,7 +10,7 @@ import itertools
 import logging
 import math
 
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -156,10 +156,10 @@ class IrregularBins(Bins):
         raise IndexError(x)
 
     def lower(self):
-        return numpy.array(self.boundaries[:-1])
+        return np.array(self.boundaries[:-1])
 
     def upper(self):
-        return numpy.array(self.boundaries[1:])
+        return np.array(self.boundaries[1:])
 
     def centres(self):
         return (self.lower() + self.upper()) / 2.0
@@ -219,15 +219,15 @@ class LinearBins(Bins):
         raise IndexError(x)
 
     def lower(self):
-        return numpy.linspace(self.minv, self.maxv - self.delta, len(self))
+        return np.linspace(self.minv, self.maxv - self.delta, len(self))
 
     def centres(self):
-        return numpy.linspace(
+        return np.linspace(
             self.minv + self.delta / 2.0, self.maxv - self.delta / 2.0, len(self)
         )
 
     def upper(self):
-        return numpy.linspace(self.minv + self.delta, self.maxv, len(self))
+        return np.linspace(self.minv + self.delta, self.maxv, len(self))
 
 
 class LinearPlusOverflowBins(Bins):
@@ -290,29 +290,29 @@ class LinearPlusOverflowBins(Bins):
         raise IndexError(x)
 
     def lower(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.array([NegInf]),
-                self.minv + self.delta * numpy.arange(len(self) - 2),
-                numpy.array([self.maxv]),
+                np.array([NegInf]),
+                self.minv + self.delta * np.arange(len(self) - 2),
+                np.array([self.maxv]),
             )
         )
 
     def centres(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.array([NegInf]),
-                self.minv + self.delta * (numpy.arange(len(self) - 2) + 0.5),
-                numpy.array([PosInf]),
+                np.array([NegInf]),
+                self.minv + self.delta * (np.arange(len(self) - 2) + 0.5),
+                np.array([PosInf]),
             )
         )
 
     def upper(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.array([self.minv]),
-                self.minv + self.delta * (numpy.arange(len(self) - 2) + 1),
-                numpy.array([PosInf]),
+                np.array([self.minv]),
+                self.minv + self.delta * (np.arange(len(self) - 2) + 1),
+                np.array([PosInf]),
             )
         )
 
@@ -351,23 +351,23 @@ class LogarithmicBins(Bins):
         raise IndexError(x)
 
     def lower(self):
-        return numpy.exp(
-            numpy.linspace(
+        return np.exp(
+            np.linspace(
                 math.log(self.minv), math.log(self.maxv) - self.delta, len(self)
             )
         )
 
     def centres(self):
-        return numpy.exp(
-            numpy.linspace(
+        return np.exp(
+            np.linspace(
                 math.log(self.minv), math.log(self.maxv) - self.delta, len(self)
             )
             + self.delta / 2.0
         )
 
     def upper(self):
-        return numpy.exp(
-            numpy.linspace(
+        return np.exp(
+            np.linspace(
                 math.log(self.minv) + self.delta, math.log(self.maxv), len(self)
             )
         )
@@ -426,42 +426,38 @@ class LogarithmicPlusOverflowBins(Bins):
         raise IndexError(x)
 
     def lower(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.array([0.0]),
-                numpy.exp(
-                    numpy.linspace(
-                        math.log(self.minv), math.log(self.maxv), len(self) - 1
-                    )
+                np.array([0.0]),
+                np.exp(
+                    np.linspace(math.log(self.minv), math.log(self.maxv), len(self) - 1)
                 ),
             )
         )
 
     def centres(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.array([0.0]),
-                numpy.exp(
-                    numpy.linspace(
+                np.array([0.0]),
+                np.exp(
+                    np.linspace(
                         math.log(self.minv),
                         math.log(self.maxv) - self.delta,
                         len(self) - 2,
                     )
                     + self.delta / 2.0
                 ),
-                numpy.array([PosInf]),
+                np.array([PosInf]),
             )
         )
 
     def upper(self):
-        return numpy.concatenate(
+        return np.concatenate(
             (
-                numpy.exp(
-                    numpy.linspace(
-                        math.log(self.minv), math.log(self.maxv), len(self) - 1
-                    )
+                np.exp(
+                    np.linspace(math.log(self.minv), math.log(self.maxv), len(self) - 1)
                 ),
-                numpy.array([PosInf]),
+                np.array([PosInf]),
             )
         )
 
@@ -612,7 +608,7 @@ class BinnedArray:
     def __init__(self, bins, array=None, dtype="double"):
         self.bins = bins
         if array is None:
-            self.array = numpy.zeros(bins.shape, dtype=dtype)
+            self.array = np.zeros(bins.shape, dtype=dtype)
         else:
             if array.shape != bins.shape:
                 raise ValueError("input array and input bins must have the same shape")
@@ -651,7 +647,7 @@ class BinnedArray:
             centres[index]
             for centres, index in zip(
                 self.centres(),
-                numpy.unravel_index(self.array.argmin(), self.array.shape),
+                np.unravel_index(self.array.argmin(), self.array.shape),
                 strict=True,
             )
         )
@@ -666,7 +662,7 @@ class BinnedArray:
             centres[index]
             for centres, index in zip(
                 self.centres(),
-                numpy.unravel_index(self.array.argmax(), self.array.shape),
+                np.unravel_index(self.array.argmax(), self.array.shape),
                 strict=True,
             )
         )

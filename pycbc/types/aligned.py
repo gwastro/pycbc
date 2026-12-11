@@ -28,7 +28,8 @@ whether or not its memory is aligned.  It further provides functions for
 creating zeros and empty (unitialized) arrays with this class.
 """
 
-import numpy as _np
+# A private name, so that `import *` from this module doesn't export numpy
+import numpy as _np  # noqa: ICN001
 
 from pycbc import PYCBC_ALIGNMENT
 

@@ -21,7 +21,7 @@ import itertools
 import sys
 
 import igwn_segments as segments
-import numpy
+import numpy as np
 
 import pycbc.results
 from pycbc.events.veto import get_segment_definer_comments
@@ -179,8 +179,8 @@ for segment_name in opts.segment_names:
         counter += 1
 
 # cast columns into arrays
-keys = [numpy.array(key, dtype=type(key[0])) for key, _ in columns]
-vals = [numpy.array(val, dtype=type(val[0])) for _, val in columns]
+keys = [np.array(key, dtype=type(key[0])) for key, _ in columns]
+vals = [np.array(val, dtype=type(val[0])) for _, val in columns]
 
 # write HTML table
 title = "Segment Summary"

@@ -16,7 +16,7 @@
 import logging
 import re
 
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc import boundaries, conversions
@@ -126,7 +126,7 @@ class UniformF0Tau(uniform.Uniform):
         parent_args = {rdfreq: f0, damping_time: tau}
         super().__init__(**parent_args)
         if final_mass is None:
-            final_mass = (0.0, numpy.inf)
+            final_mass = (0.0, np.inf)
         if final_spin is None:
             final_spin = (-0.996, 0.996)
         self.final_mass_bounds = boundaries.Bounds(
@@ -139,12 +139,12 @@ class UniformF0Tau(uniform.Uniform):
         # a large number of spaces f0 taus, and seeing how many are in the
         # desired range.
         # perseve the current random state
-        s = numpy.random.get_state()
-        numpy.random.seed(norm_seed)
+        s = np.random.get_state()
+        np.random.seed(norm_seed)
         nsamples = int(1.0 / norm_tolerance**2)
         draws = super().rvs(size=nsamples)
         # reset the random state
-        numpy.random.set_state(s)
+        np.random.set_state(s)
         num_in = self._constraints(draws).sum()
         # if num_in is 0, than the requested tolerance is too large
         if num_in == 0:
@@ -152,8 +152,8 @@ class UniformF0Tau(uniform.Uniform):
                 "the normalization is < then the norm_tolerance; "
                 "try again with a smaller nrom_tolerance"
             )
-        self._lognorm += numpy.log(num_in) - numpy.log(nsamples)
-        self._norm = numpy.exp(self._lognorm)
+        self._lognorm += np.log(num_in) - np.log(nsamples)
+        self._norm = np.exp(self._lognorm)
 
     def contains(self, params):
         isin = super().contains(params)
@@ -174,7 +174,7 @@ class UniformF0Tau(uniform.Uniform):
             l, m = 2, 2  # noqa: E741
         # temporarily silence invalid warnings... these will just be ruled out
         # automatically
-        with numpy.errstate(invalid="ignore"):
+        with np.errstate(invalid="ignore"):
             mf = conversions.final_mass_from_f0_tau(f0, tau, l=l, m=m)
             sf = conversions.final_spin_from_f0_tau(f0, tau, l=l, m=m)
             return self.final_mass_bounds.contains(
@@ -198,7 +198,7 @@ class UniformF0Tau(uniform.Uniform):
         """
         size = int(size)
         dtype = [(p, float) for p in self.params]
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         remaining = size
         keepidx = 0
         while remaining:

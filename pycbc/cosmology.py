@@ -32,7 +32,7 @@ Any other distance measure is explicitly named; e.g., ``comoving_distance``.
 import logging
 
 import astropy.cosmology
-import numpy
+import numpy as np
 from astropy import units
 from astropy.cosmology import CosmologyError, parameters
 from scipy import interpolate
@@ -143,7 +143,7 @@ def z_at_value(func, fval, unit, zmax=1000.0, **kwargs):
     # make sure fval is atleast 1D
     if fval.size == 1 and fval.ndim == 0:
         fval = fval.reshape(1)
-    zs = numpy.zeros(fval.shape, dtype=float)  # the output array
+    zs = np.zeros(fval.shape, dtype=float)  # the output array
     if "method" not in kwargs:
         # workaround for https://github.com/astropy/astropy/issues/14249
         # FIXME remove when fixed in astropy/scipy
@@ -164,9 +164,9 @@ def z_at_value(func, fval, unit, zmax=1000.0, **kwargs):
             else:
                 # we'll get this if the z was larger than zmax; in that
                 # case we'll try bumping up zmax later to get a value
-                zs[ii] = numpy.inf
+                zs[ii] = np.inf
     # check if there were any zs > zmax
-    replacemask = numpy.isinf(zs)
+    replacemask = np.isinf(zs)
     # try bumping up zmax to get a result
     if replacemask.any():
         # we'll keep bumping up the maxz until we can get a result
@@ -174,7 +174,7 @@ def z_at_value(func, fval, unit, zmax=1000.0, **kwargs):
         while replacemask.any():
             kwargs["zmin"] = zmax
             zmax = 10 * zmax
-            idx = numpy.where(replacemask)
+            idx = np.where(replacemask)
             for ii in idx:
                 val = fval[ii]
                 try:
@@ -269,13 +269,13 @@ class DistToZ:
     def setup_interpolant(self):
         """Initializes the z(d) interpolation."""
         # for computing nearby (z < 1) redshifts
-        zs = numpy.linspace(0.0, 1.0, num=self.numpoints)
+        zs = np.linspace(0.0, 1.0, num=self.numpoints)
         ds = self.cosmology.luminosity_distance(zs).value
         self.nearby_d2z = interpolate.interp1d(
             ds, zs, kind="linear", bounds_error=False
         )
         # for computing far away (z > 1) redshifts
-        zs = numpy.logspace(0, numpy.log10(self.default_maxz), num=self.numpoints)
+        zs = np.logspace(0, np.log10(self.default_maxz), num=self.numpoints)
         ds = self.cosmology.luminosity_distance(zs).value
         self.faraway_d2z = interpolate.interp1d(
             ds, zs, kind="linear", bounds_error=False
@@ -294,15 +294,15 @@ class DistToZ:
             zs = self.nearby_d2z(dist)
         # if any points had red shifts beyond the nearby, will have nans;
         # replace using the faraway interpolation
-        replacemask = numpy.isnan(zs)
+        replacemask = np.isnan(zs)
         if replacemask.any():
             zs[replacemask] = self.faraway_d2z(dist[replacemask])
-            replacemask = numpy.isnan(zs)
+            replacemask = np.isnan(zs)
         # if we still have nans, means that some distances are beyond our
         # furthest default; fall back to using astropy
         if replacemask.any():
             # well... check that the distance is positive and finite first
-            if not (dist > 0.0).all() and numpy.isfinite(dist).all():
+            if not (dist > 0.0).all() and np.isfinite(dist).all():
                 raise ValueError("distance must be finite and > 0")
             zs[replacemask] = _redshift(dist[replacemask], cosmology=self.cosmology)
         return pycbc.conversions.formatreturn(zs, input_is_array)
@@ -404,11 +404,11 @@ class ComovingVolInterpolator:
         self.vol_units = self.vol_func(0.5).unit
 
     def _create_interpolant(self, minz, maxz):
-        minlogv = numpy.log(self.vol_func(minz).value)
-        maxlogv = numpy.log(self.vol_func(maxz).value)
-        logvs = numpy.linspace(minlogv, maxlogv, num=self.numpoints)
+        minlogv = np.log(self.vol_func(minz).value)
+        maxlogv = np.log(self.vol_func(maxz).value)
+        logvs = np.linspace(minlogv, maxlogv, num=self.numpoints)
 
-        zs = z_at_value(self.vol_func, numpy.exp(logvs), self.vol_units, maxz)
+        zs = z_at_value(self.vol_func, np.exp(logvs), self.vol_units, maxz)
 
         if self.parameter != "redshift":
             ys = cosmological_quantity_from_redshift(zs, self.parameter)
@@ -429,7 +429,7 @@ class ComovingVolInterpolator:
         maxz = self.default_maxz
         self.faraway_interp = self._create_interpolant(minz, maxz)
         # store the default maximum volume
-        self.default_maxvol = numpy.log(self.vol_func(maxz).value)
+        self.default_maxvol = np.log(self.vol_func(maxz).value)
 
     def get_value_from_logv(self, logv):
         """Returns the redshift for the given distance."""
@@ -442,17 +442,17 @@ class ComovingVolInterpolator:
             vals = self.nearby_interp(logv)
         # if any points had red shifts beyond the nearby, will have nans;
         # replace using the faraway interpolation
-        replacemask = numpy.isnan(vals)
+        replacemask = np.isnan(vals)
         if replacemask.any():
             vals[replacemask] = self.faraway_interp(logv[replacemask])
-            replacemask = numpy.isnan(vals)
+            replacemask = np.isnan(vals)
         # if we still have nans, means that some distances are beyond our
         # furthest default; fall back to using astropy
         if replacemask.any():
             # well... check that the logv is finite first
-            if not numpy.isfinite(logv).all():
+            if not np.isfinite(logv).all():
                 raise ValueError("comoving volume must be finite and > 0")
-            zs = z_at_value(self.vol_func, numpy.exp(logv[replacemask]), self.vol_units)
+            zs = z_at_value(self.vol_func, np.exp(logv[replacemask]), self.vol_units)
             if self.parameter == "redshift":
                 vals[replacemask] = zs
             else:
@@ -460,7 +460,7 @@ class ComovingVolInterpolator:
         return pycbc.conversions.formatreturn(vals, input_is_array)
 
     def get_value(self, volume):
-        return self.get_value_from_logv(numpy.log(volume))
+        return self.get_value_from_logv(np.log(volume))
 
     def __call__(self, volume):
         return self.get_value(volume)

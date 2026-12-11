@@ -23,10 +23,10 @@ Plot PyCBC's single-detector triggers over the search parameter space.
 import argparse
 import logging
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 import sys
 
 from matplotlib import pyplot as plt
@@ -178,7 +178,7 @@ hexbin_style = {"gridsize": opts.grid_size, "linewidths": 0.03}
 
 # In earlier versions mpl will try to take the max over bins with 0 triggers
 # and fail, unless we tell it to leave these blank by setting mincnt
-if Version(matplotlib.__version__) < Version("3.8.1"):
+if Version(mpl.__version__) < Version("3.8.1"):
     hexbin_style["mincnt"] = 0
 
 if opts.log_x:

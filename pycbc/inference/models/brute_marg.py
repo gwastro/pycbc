@@ -21,7 +21,7 @@ using at the likelihood level.
 import logging
 import math
 
-import numpy
+import numpy as np
 from scipy.special import logsumexp
 
 from pycbc.conversions import mass1_from_mtotal_q, mass2_from_mtotal_q
@@ -171,11 +171,11 @@ class BruteTotalMassMarginalize(BaseGaussianNoise, DistMarg):
                     raise ValueError(
                         "Must specify mtotal_grid_num if mtotal_grid is not given"
                     )
-                self.mtotal_grid = numpy.linspace(
+                self.mtotal_grid = np.linspace(
                     min_mtotal, max_mtotal, int(mtotal_grid_num)
                 )
             elif mtotal_grid is not None:
-                self.mtotal_grid = numpy.array([float(m) for m in mtotal_grid])
+                self.mtotal_grid = np.array([float(m) for m in mtotal_grid])
             else:
                 raise ValueError(
                     "Either provide 'mtotal_grid' (a list or array) or "
@@ -268,26 +268,26 @@ class BruteTotalMassMarginalize(BaseGaussianNoise, DistMarg):
         out = htilde.copy()
         out.data[:] = 0
 
-        nonzero = numpy.flatnonzero(data)
+        nonzero = np.flatnonzero(data)
         if len(nonzero) < 2:
             return out
         kmin, kmax = nonzero[0], nonzero[-1]
 
-        f = numpy.arange(kmin, kmax + 1) * htilde.delta_f
+        f = np.arange(kmin, kmax + 1) * htilde.delta_f
         band = data[kmin : kmax + 1]
-        amp = numpy.abs(band)
+        amp = np.abs(band)
 
-        phase = numpy.angle(band)
-        increments = numpy.diff(phase)
-        increments = (increments + numpy.pi) % (2 * numpy.pi) - numpy.pi
-        increments = numpy.unwrap(increments)
-        phase = phase[0] + numpy.concatenate(([0.0], numpy.cumsum(increments)))
+        phase = np.angle(band)
+        increments = np.diff(phase)
+        increments = (increments + np.pi) % (2 * np.pi) - np.pi
+        increments = np.unwrap(increments)
+        phase = phase[0] + np.concatenate(([0.0], np.cumsum(increments)))
 
-        target = kappa * numpy.arange(len(out)) * htilde.delta_f
+        target = kappa * np.arange(len(out)) * htilde.delta_f
         inband = (target >= f[0]) & (target <= f[-1])
         out.data[inband] = kappa**2 * (
-            numpy.interp(target[inband], f, amp)
-            * numpy.exp(1j * numpy.interp(target[inband], f, phase))
+            np.interp(target[inband], f, amp)
+            * np.exp(1j * np.interp(target[inband], f, phase))
         )
         return out
 
@@ -341,7 +341,7 @@ class BruteTotalMassMarginalize(BaseGaussianNoise, DistMarg):
             params.append(pmod)
 
         vals = list(self.mapfunc(self.call, params))
-        loglr = numpy.array([v[0] for v in vals])
+        loglr = np.array([v[0] for v in vals])
 
         # kept so that reconstruct() can draw a total mass from the grid
         self._grid_params = params
@@ -361,7 +361,7 @@ class BruteTotalMassMarginalize(BaseGaussianNoise, DistMarg):
         self._current_stats.maxl_mtotal = self.mtotal_grid[maxidx]
         self._current_stats.maxl_loglr = loglr[maxidx]
 
-        return logsumexp(loglr) - numpy.log(len(self.mtotal_grid))
+        return logsumexp(loglr) - np.log(len(self.mtotal_grid))
 
     def reconstruct(self, rec=None, seed=None):
         """Reconstruct the marginalized parameters.
@@ -371,7 +371,7 @@ class BruteTotalMassMarginalize(BaseGaussianNoise, DistMarg):
         marginalized over, holding that total mass.
         """
         if seed is not None:
-            numpy.random.seed(seed)
+            np.random.seed(seed)
         if rec is None:
             rec = {}
 
@@ -413,7 +413,7 @@ class BruteParallelGaussianMarginalize(BaseGaussianNoise):
         self.phase = None
         if marginalize_phase:
             samples = int(marginalize_phase)
-            self.phase = numpy.linspace(0, 2.0 * numpy.pi, samples)
+            self.phase = np.linspace(0, 2.0 * np.pi, samples)
 
     @property
     def _extra_stats(self):
@@ -431,12 +431,12 @@ class BruteParallelGaussianMarginalize(BaseGaussianNoise):
                 pref["coa_phase"] = p
                 params.append(pref)
             vals = list(self.pool.map(self.call, params))
-            loglr = numpy.array([v[0] for v in vals])
+            loglr = np.array([v[0] for v in vals])
             # get the maxl values
             if "maxl_loglr" not in self.model._extra_stats:
                 maxl_loglrs = loglr
             else:
-                maxl_loglrs = numpy.array([v[1]["maxl_loglr"] for v in vals])
+                maxl_loglrs = np.array([v[1]["maxl_loglr"] for v in vals])
             maxidx = maxl_loglrs.argmax()
             maxstats = vals[maxidx][1]
             maxphase = self.phase[maxidx]
@@ -446,7 +446,7 @@ class BruteParallelGaussianMarginalize(BaseGaussianNoise):
             self._current_stats.maxl_phase = maxphase
             self._current_stats.maxl_loglr = maxl_loglrs[maxidx]
             # calculate the marginal loglr and return
-            return logsumexp(loglr) - numpy.log(len(self.phase))
+            return logsumexp(loglr) - np.log(len(self.phase))
         return None
 
 
@@ -500,7 +500,7 @@ class BruteLISASkyModesMarginalize(BaseGaussianNoise):
             params.append(pref)
 
         vals = list(self.mapfunc(self.call, params))
-        loglr = numpy.array([v[0] for v in vals])
+        loglr = np.array([v[0] for v in vals])
 
         if self.reconstruct_sky_points:
             return loglr
@@ -531,12 +531,12 @@ class BruteLISASkyModesMarginalize(BaseGaussianNoise):
         # Apply latitude symmetry mode
         if lat_num:
             beta = -beta
-            inc = numpy.pi - inc
-            psi = numpy.pi - psi
+            inc = np.pi - inc
+            psi = np.pi - psi
 
         # Apply longitudonal symmetry mode
-        lambdal = (lambdal + long_num * 0.5 * numpy.pi) % (2 * numpy.pi)
-        psi = (psi + long_num * 0.5 * numpy.pi) % (2 * numpy.pi)
+        lambdal = (lambdal + long_num * 0.5 * np.pi) % (2 * np.pi)
+        psi = (psi + long_num * 0.5 * np.pi) % (2 * np.pi)
 
         # Apply additional polarization mode (shouldn't be needed)
         if pol_num:
@@ -555,7 +555,7 @@ class BruteLISASkyModesMarginalize(BaseGaussianNoise):
     def reconstruct(self, seed=None):
         """Reconstruct a point from unwrapping the 8-fold sky symmetry"""
         if seed is not None:
-            numpy.random.seed(seed)
+            np.random.seed(seed)
         rec = {}
 
         logger.info("Reconstruct LISA sky mode symmetry")

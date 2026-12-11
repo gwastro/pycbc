@@ -20,10 +20,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
-import numpy
+mpl.use("Agg")
+import numpy as np
 
 import pycbc.pnutils
 import pycbc.results
@@ -168,13 +168,13 @@ table = list(table)
 if args.include_gracedb_link:
     # Get the time from the single detectors
     times = [d[f"{ifo}/time"][n] for ifo in f.attrs["ifos"].split(" ")]
-    times = numpy.array(times)
-    time = numpy.mean(times[times > 0])
+    times = np.array(times)
+    time = np.mean(times[times > 0])
     gdb_search_link = followup.get_gracedb_search_link(time)
     headers.append("GraceDB Search Link")
     table.append(gdb_search_link)
 
-table = numpy.array([table], dtype=str)
+table = np.array([table], dtype=str)
 
 html = pycbc.results.dq.redirect_javascript + str(
     pycbc.results.static_table(table, headers)
@@ -221,7 +221,7 @@ for ifo, d in files.items():
     utc = gps_to_utc_datetime(time)
 
     trig_dict = {
-        k: numpy.array([d[k][i]])
+        k: np.array([d[k][i]])
         for k in d
         if not k.endswith("_template")
         and k not in ["gating", "search", "template_boundaries"]

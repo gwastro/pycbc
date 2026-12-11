@@ -27,7 +27,7 @@ import os
 import sys
 
 import h5py
-import numpy
+import numpy as np
 from matplotlib import colors, rc
 from matplotlib import pyplot as plt
 from matplotlib.ticker import MaxNLocator
@@ -51,14 +51,14 @@ __program__ = "pycbc_pygrb_plot_skygrid"
 
 
 def define_rows_cols_subplot(nplots):
-    cols = int(numpy.ceil(numpy.sqrt(nplots)))
-    rows = int(numpy.ceil(nplots / cols))
+    cols = int(np.ceil(np.sqrt(nplots)))
+    rows = int(np.ceil(nplots / cols))
     return cols, rows
 
 
 def ra_to_ra_mollweide(ra):
-    mollweide_ra = numpy.remainder(ra + 2 * numpy.pi, 2 * numpy.pi)
-    mollweide_ra[mollweide_ra > numpy.pi] -= 2 * numpy.pi
+    mollweide_ra = np.remainder(ra + 2 * np.pi, 2 * np.pi)
+    mollweide_ra[mollweide_ra > np.pi] -= 2 * np.pi
     return mollweide_ra
 
 
@@ -125,11 +125,11 @@ grb_ra = ra_to_ra_mollweide(ra)
 num_points = len(grb_ra)
 
 # Generation of the input density for the mollweide plot
-input_density, ra_edge, dec_edge = numpy.histogram2d(
+input_density, ra_edge, dec_edge = np.histogram2d(
     in_ra,
     input_dec,
     bins=opts.num_density_bins,
-    range=[[-numpy.pi, numpy.pi], [-numpy.pi / 2, numpy.pi / 2]],
+    range=[[-np.pi, np.pi], [-np.pi / 2, np.pi / 2]],
 )
 
 cols, rows = define_rows_cols_subplot(len(detectors) + 2)
@@ -164,16 +164,16 @@ ax[0, 1].axis("Off")
 
 # Zoomed in plot
 ax[0, 1] = plt.subplot(rows, cols, 2, projection="rectilinear")
-ax[0, 1].set_xlim(numpy.degrees(grb_ra.min()) - 5, numpy.degrees(grb_ra.max()) + 5)
-ax[0, 1].set_ylim(numpy.degrees(dec.min()) - 5, numpy.degrees(dec.max()) + 5)
+ax[0, 1].set_xlim(np.degrees(grb_ra.min()) - 5, np.degrees(grb_ra.max()) + 5)
+ax[0, 1].set_ylim(np.degrees(dec.min()) - 5, np.degrees(dec.max()) + 5)
 ax[0, 1].contourf(
-    numpy.degrees(ra_edge[:-1]),
-    numpy.degrees(dec_edge[:-1]),
+    np.degrees(ra_edge[:-1]),
+    np.degrees(dec_edge[:-1]),
     input_density.T,
     levels=levels,
     cmap=cmap,
 )
-ax[0, 1].plot(numpy.degrees(grb_ra), numpy.degrees(dec), "x", c=skygrid_color)
+ax[0, 1].plot(np.degrees(grb_ra), np.degrees(dec), "x", c=skygrid_color)
 ax[0, 1].set_xlabel(xlabel)
 ax[0, 1].set_ylabel(ylabel)
 ax[0, 1].set_title(f"Sky grid ({num_points} points) over input distribution (zoom)")
@@ -192,7 +192,7 @@ for det in detectors:
     ant_pat = det.antenna_pattern(
         uni_points["ra"], uni_points["dec"], 0, t_gps=gps_time
     )
-    quad_ant = numpy.sqrt(ant_pat[0] ** 2 + ant_pat[1] ** 2)
+    quad_ant = np.sqrt(ant_pat[0] ** 2 + ant_pat[1] ** 2)
     logger.info("Plotting %s", os.path.basename(outfile))
     sc = ax[idx_row, idx_col].scatter(
         uni_ra, uni_dec, c=quad_ant, marker=".", cmap=cmap

@@ -23,7 +23,7 @@ an html table.
 import logging
 import sys
 
-import numpy
+import numpy as np
 from scipy import stats
 
 import pycbc
@@ -75,16 +75,14 @@ for input_file, input_samples in zip(opts.input_file, samples, strict=True):
             measured_percentiles[p].append(measured)
 
 logger.info("Performing percentile-percentile test")
-p_values = numpy.zeros(len(parameters))
+p_values = np.zeros(len(parameters))
 table = []
 fmt = "{:.3f}"
 for ii, param in enumerate(parameters):
     row = [labels[param]]
-    meas = numpy.array(measured_percentiles[param])
+    meas = np.array(measured_percentiles[param])
     meas.sort()
-    expected = numpy.array(
-        [stats.percentileofscore(meas, x, kind="weak") for x in meas]
-    )
+    expected = np.array([stats.percentileofscore(meas, x, kind="weak") for x in meas])
     # perform ks test
     ks, p = stats.kstest(meas / 100.0, "uniform")
     p_values[ii] = p

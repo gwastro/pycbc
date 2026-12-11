@@ -17,7 +17,7 @@ This modules provides functions for evaluating the Gelman-Rubin convergence
 diagnostic statistic.
 """
 
-import numpy
+import numpy as np
 
 
 def walk(chains, start, end, step):
@@ -50,15 +50,15 @@ def walk(chains, start, end, step):
 
     """
     # get number of chains, parameters, and iterations
-    chains = numpy.array(chains)
+    chains = np.array(chains)
     _, nparameters, _ = chains.shape
 
     # get end index of blocks
-    ends = numpy.arange(start, end, step)
-    stats = numpy.zeros((nparameters, len(ends)))
+    ends = np.arange(start, end, step)
+    stats = np.zeros((nparameters, len(ends)))
 
     # get start index of blocks
-    starts = numpy.array(len(ends) * [start])
+    starts = np.array(len(ends) * [start])
 
     # loop over end indexes and calculate statistic
     for i, e in enumerate(ends):
@@ -96,55 +96,55 @@ def gelman_rubin(chains, auto_burn_in=True):
     # remove first half of samples
     # this will have shape (nchains, nparameters, niterations)
     if auto_burn_in:
-        _, _, niterations = numpy.array(chains).shape
-        chains = numpy.array([chain[:, niterations // 2 + 1 :] for chain in chains])
+        _, _, niterations = np.array(chains).shape
+        chains = np.array([chain[:, niterations // 2 + 1 :] for chain in chains])
 
     # get number of chains, parameters, and iterations
-    chains = numpy.array(chains)
+    chains = np.array(chains)
     nchains, nparameters, niterations = chains.shape
 
     # calculate the covariance matrix for each chain
     # this will have shape (nchains, nparameters, nparameters)
-    chains_covs = numpy.array([numpy.cov(chain) for chain in chains])
+    chains_covs = np.array([np.cov(chain) for chain in chains])
     if nparameters == 1:
         chains_covs = chains_covs.reshape((nchains, 1, 1))
 
     # calculate W the within-chain variance
     # this will have shape (nparameters, nparameters)
-    w = numpy.zeros(chains_covs[0].shape)
+    w = np.zeros(chains_covs[0].shape)
     for i, row in enumerate(chains_covs[0]):
         for j, _ in enumerate(row):
-            w[i, j] = numpy.mean(chains_covs[:, i, j])
+            w[i, j] = np.mean(chains_covs[:, i, j])
     if nparameters == 1:
         w = w.reshape((1, 1))
 
     # calculate B the between-chain variance
     # this will have shape (nparameters, nparameters)
-    means = numpy.zeros((nparameters, nchains))
+    means = np.zeros((nparameters, nchains))
     for i, chain in enumerate(chains):
-        means[:, i] = numpy.mean(chain, axis=1).transpose()
-    b = niterations * numpy.cov(means)
+        means[:, i] = np.mean(chain, axis=1).transpose()
+    b = niterations * np.cov(means)
     if nparameters == 1:
         b = b.reshape((1, 1))
 
     # get diagonal elements of W and B
     # these will have shape (nparameters)
-    w_diag = numpy.diag(w)
-    b_diag = numpy.diag(b)
+    w_diag = np.diag(w)
+    b_diag = np.diag(b)
 
     # get variance for each chain
     # this will have shape (nparameters, nchains)
-    var = numpy.zeros((nparameters, nchains))
+    var = np.zeros((nparameters, nchains))
     for i, chain_cov in enumerate(chains_covs):
-        var[:, i] = numpy.diag(chain_cov)
+        var[:, i] = np.diag(chain_cov)
 
     # get mean of means
     # this will have shape (nparameters)
-    mu_hat = numpy.mean(means, axis=1)
+    mu_hat = np.mean(means, axis=1)
 
     # get variance of variances
     # this will have shape (nparameters)
-    s = numpy.var(var, axis=1)
+    s = np.var(var, axis=1)
 
     # get V the combined variance of all chains
     # this will have shape (nparameters)
@@ -155,9 +155,9 @@ def gelman_rubin(chains, auto_burn_in=True):
     # get factors in variance of V calculation
     # this will have shape (nparameters)
     k = 2 * b_diag**2 / (nchains - 1)
-    mid_term = numpy.cov(var, means**2)[nparameters : 2 * nparameters, 0:nparameters].T
-    end_term = numpy.cov(var, means)[nparameters : 2 * nparameters, 0:nparameters].T
-    wb = niterations / nchains * numpy.diag(mid_term - 2 * mu_hat * end_term)
+    mid_term = np.cov(var, means**2)[nparameters : 2 * nparameters, 0:nparameters].T
+    end_term = np.cov(var, means)[nparameters : 2 * nparameters, 0:nparameters].T
+    wb = niterations / nchains * np.diag(mid_term - 2 * mu_hat * end_term)
 
     # get variance of V
     # this will have shape (nparameters)
@@ -183,4 +183,4 @@ def gelman_rubin(chains, auto_burn_in=True):
 
     # calculate PSRF the potential scale reduction factor
     # this will have shape (nparameters)
-    return numpy.sqrt(r2_estimate * df_adj)
+    return np.sqrt(r2_estimate * df_adj)

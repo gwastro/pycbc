@@ -19,7 +19,7 @@ import logging
 import os
 import textwrap
 
-import numpy
+import numpy as np
 
 from pycbc import pnutils
 from pycbc.neutron_stars import load_ns_sequence
@@ -373,7 +373,7 @@ class MetricParameters:
     def evals(self, in_evals):
         if self.write_metric:
             for frequency in in_evals:
-                numpy.savetxt(f"metric_evals_{int(frequency)}.dat", in_evals[frequency])
+                np.savetxt(f"metric_evals_{int(frequency)}.dat", in_evals[frequency])
         self._evals = in_evals
 
     @property
@@ -396,7 +396,7 @@ class MetricParameters:
     def evecs(self, in_evecs):
         if self.write_metric:
             for frequency in in_evecs:
-                numpy.savetxt(f"metric_evecs_{int(frequency)}.dat", in_evecs[frequency])
+                np.savetxt(f"metric_evecs_{int(frequency)}.dat", in_evecs[frequency])
         self._evecs = in_evecs
 
     @property
@@ -418,7 +418,7 @@ class MetricParameters:
     def metric(self, in_metric):
         if self.write_metric:
             for frequency in in_metric:
-                numpy.savetxt(
+                np.savetxt(
                     f"metric_components_{int(frequency)}.dat", in_metric[frequency]
                 )
         self._metric = in_metric
@@ -443,7 +443,7 @@ class MetricParameters:
     def time_unprojected_metric(self, in_metric):
         if self.write_metric:
             for frequency in in_metric:
-                numpy.savetxt(
+                np.savetxt(
                     f"metric_timeunprojected_{int(frequency)}.dat", in_metric[frequency]
                 )
         self._time_unprojected_metric = in_metric
@@ -468,7 +468,7 @@ class MetricParameters:
     def evecs_cv(self, in_evecs):
         if self.write_metric:
             for frequency in in_evecs:
-                numpy.savetxt(
+                np.savetxt(
                     f"covariance_evecs_{int(frequency)}.dat", in_evecs[frequency]
                 )
         self._evecs_cv = in_evecs

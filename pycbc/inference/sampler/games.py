@@ -6,8 +6,7 @@ encode the intrinsic parameter space.
 import logging
 
 import h5py
-import numpy
-import numpy.random
+import numpy as np
 import tqdm
 from scipy.special import logsumexp
 
@@ -84,12 +83,12 @@ class GameSampler(DummySampler):
     def draw_samples_from_bin(self, i, size):
         """Get samples from the binned prior space"""
         if i not in self.draw:
-            self.draw[i] = numpy.arange(0, len(self.dmap[i]))
+            self.draw[i] = np.arange(0, len(self.dmap[i]))
 
         if size > len(self.draw[i]):
             raise OutOfSamplesError
 
-        numpy.random.shuffle(self.draw[i])
+        np.random.shuffle(self.draw[i])
         selected = self.draw[i][:size]
         self.draw[i] = self.draw[i][size:]
 
@@ -133,13 +132,13 @@ class GameSampler(DummySampler):
 
         logger.info("...drawn random points within bins")
         psamp = FieldArray(total_draw, dtype=self.dtype)
-        pweight = numpy.zeros(total_draw, dtype=float)
-        bin_id = numpy.zeros(total_draw, dtype=int)
+        pweight = np.zeros(total_draw, dtype=float)
+        bin_id = np.zeros(total_draw, dtype=int)
         j = 0
         for i, (c, w) in enumerate(zip(drawcount, drawweight, strict=True)):
             bdraw = self.draw_samples_from_bin(node_idx[i], c)
             psamp[j : j + len(bdraw)] = FieldArray.from_records(bdraw, dtype=self.dtype)
-            pweight[j : j + len(bdraw)] = numpy.log(bin_weight[i]) - numpy.log(w)
+            pweight[j : j + len(bdraw)] = np.log(bin_weight[i]) - np.log(w)
             bin_id[j : j + len(bdraw)] = i
             j += len(bdraw)
 
@@ -157,13 +156,13 @@ class GameSampler(DummySampler):
         loglr_samp = list(
             tqdm.tqdm(self.pool.imap(call_likelihood, args), total=len(args))
         )
-        loglr_samp = numpy.array(loglr_samp)
+        loglr_samp = np.array(loglr_samp)
 
         # Calculate the weights from the actual likelihood relative to the
         # initial weights
-        logw3 = loglr_samp + numpy.log(lengths[bin_id]) - pweight
+        logw3 = loglr_samp + np.log(lengths[bin_id]) - pweight
         logw3 -= logsumexp(logw3)
-        weight2 = numpy.exp(logw3)
+        weight2 = np.exp(logw3)
         return psamp, loglr_samp, weight2, bin_id
 
     def run(self):
@@ -172,9 +171,7 @@ class GameSampler(DummySampler):
         with h5py.File(self.mapfile, "r") as mapfile:
             bparams = {p: mapfile["bank"][p][:] for p in self.variable_params}
             num_nodes = len(bparams[next(iter(bparams.keys()))])
-            lengths = numpy.array(
-                [len(mapfile["map"][str(x)]) for x in range(num_nodes)]
-            )
+            lengths = np.array([len(mapfile["map"][str(x)]) for x in range(num_nodes)])
             self.dtype = mapfile["map"]["0"].dtype
 
         logger.info("Calculating likelihood at nodes")
@@ -186,17 +183,17 @@ class GameSampler(DummySampler):
         node_loglrs = list(
             tqdm.tqdm(self.pool.imap(call_likelihood, args), total=len(args))
         )
-        node_loglrs = numpy.array(node_loglrs)
-        loglr_bound = node_loglrs[~numpy.isnan(node_loglrs)].max()
+        node_loglrs = np.array(node_loglrs)
+        loglr_bound = node_loglrs[~np.isnan(node_loglrs)].max()
         loglr_bound -= self.loglr_region
 
         logger.info("Drawing proposal samples from node regions")
-        logw = node_loglrs + numpy.log(lengths)
-        passed = (node_loglrs > loglr_bound) & ~numpy.isnan(node_loglrs)
-        passed = numpy.where(passed)[0]
+        logw = node_loglrs + np.log(lengths)
+        passed = (node_loglrs > loglr_bound) & ~np.isnan(node_loglrs)
+        passed = np.where(passed)[0]
         logw2 = logw[passed]
         logw2 -= logsumexp(logw2)
-        weight = numpy.exp(logw2)
+        weight = np.exp(logw2)
 
         logger.info("...reading template bins")
         with h5py.File(self.mapfile, "r") as mapfile:
@@ -229,10 +226,10 @@ class GameSampler(DummySampler):
                 weight2 = weight2_v
                 bin_ids = bin_id
             else:
-                psamp = numpy.concatenate([psamp_v, psamp])
-                loglr_samp = numpy.concatenate([loglr_samp_v, loglr_samp])
-                weight2 = numpy.concatenate([weight2_v, weight2])
-                bin_ids = numpy.concatenate([bin_id, bin_ids])
+                psamp = np.concatenate([psamp_v, psamp])
+                loglr_samp = np.concatenate([loglr_samp_v, loglr_samp])
+                weight2 = np.concatenate([weight2_v, weight2])
+                bin_ids = np.concatenate([bin_id, bin_ids])
 
             ess = 1.0 / ((weight2 / weight2.sum()) ** 2.0).sum()
             logger.info("ESS = %s", ess)
@@ -242,10 +239,8 @@ class GameSampler(DummySampler):
         self.meta["ess"] = ess
 
         weight2 /= weight2.sum()
-        draw2 = numpy.random.choice(
-            len(psamp), size=int(ess * 1), replace=True, p=weight2
-        )
-        logger.info("Unique values second draw %s", len(numpy.unique(psamp[draw2])))
+        draw2 = np.random.choice(len(psamp), size=int(ess * 1), replace=True, p=weight2)
+        logger.info("Unique values second draw %s", len(np.unique(psamp[draw2])))
 
         fsamp = FieldArray(len(draw2), dtype=self.dtype)
         for i, v in enumerate(draw2):

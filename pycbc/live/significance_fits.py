@@ -5,7 +5,7 @@ Functions for defining the live significance fits
 import logging
 
 import h5py
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +138,7 @@ def duration_bins_from_cli(args):
     """Create the duration bins from CLI options."""
     if args.duration_bin_edges:
         # direct bin specification
-        return numpy.array(args.duration_bin_edges)
+        return np.array(args.duration_bin_edges)
     # calculate bins from min/max and number
     min_dur = args.duration_bin_start
     max_dur = args.duration_bin_end
@@ -148,11 +148,11 @@ def duration_bins_from_cli(args):
             temp_durs = bank_file["template_duration"][:]
         min_dur, max_dur = min(temp_durs), max(temp_durs)
     if args.duration_bin_spacing == "log":
-        return numpy.logspace(
-            numpy.log10(min_dur), numpy.log10(max_dur), args.num_duration_bins + 1
+        return np.logspace(
+            np.log10(min_dur), np.log10(max_dur), args.num_duration_bins + 1
         )
     if args.duration_bin_spacing == "linear":
-        return numpy.linspace(min_dur, max_dur, args.num_duration_bins + 1)
+        return np.linspace(min_dur, max_dur, args.num_duration_bins + 1)
     raise RuntimeError("Invalid duration bin specification")
 
 

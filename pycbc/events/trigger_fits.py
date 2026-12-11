@@ -51,7 +51,7 @@ ks_stat, ks_pval = ks_test('exponential', snrs, alpha, thresh)
 
 import logging
 
-import numpy
+import numpy as np
 from scipy.stats import kstest
 
 logger = logging.getLogger(__name__)
@@ -62,7 +62,7 @@ def exponential_fitalpha(vals, thresh, w):
     Maximum likelihood estimator for the fit factor for
     an exponential decrease model
     """
-    return 1.0 / (numpy.average(vals, weights=w) - thresh)
+    return 1.0 / (np.average(vals, weights=w) - thresh)
 
 
 def rayleigh_fitalpha(vals, thresh, w):
@@ -70,7 +70,7 @@ def rayleigh_fitalpha(vals, thresh, w):
     Maximum likelihood estimator for the fit factor for
     a Rayleigh distribution of events
     """
-    return 2.0 / (numpy.average(vals**2.0, weights=w) - thresh**2.0)
+    return 2.0 / (np.average(vals**2.0, weights=w) - thresh**2.0)
 
 
 def power_fitalpha(vals, thresh, w):
@@ -78,7 +78,7 @@ def power_fitalpha(vals, thresh, w):
     Maximum likelihood estimator for the fit factor for
     a power law model
     """
-    return numpy.average(numpy.log(vals / thresh), weights=w) ** -1.0 + 1.0
+    return np.average(np.log(vals / thresh), weights=w) ** -1.0 + 1.0
 
 
 fitalpha_dict = {
@@ -126,13 +126,13 @@ def fit_above_thresh(distr, vals, thresh=None, weights=None):
         Standard error in fitted value
 
     """
-    vals = numpy.array(vals)
+    vals = np.array(vals)
     if thresh is None:
         thresh = min(vals)
-        above_thresh = numpy.ones_like(vals, dtype=bool)
+        above_thresh = np.ones_like(vals, dtype=bool)
     else:
         above_thresh = vals >= thresh
-        if numpy.count_nonzero(above_thresh) == 0:
+        if np.count_nonzero(above_thresh) == 0:
             # Nothing is above threshold - warn and return -1
             logger.warning(
                 "No values are above the threshold, %.2f, maximum is %.2f.",
@@ -145,10 +145,10 @@ def fit_above_thresh(distr, vals, thresh=None, weights=None):
 
     # Set up the weights
     if weights is not None:
-        weights = numpy.array(weights)
+        weights = np.array(weights)
         w = weights[above_thresh]
     else:
-        w = numpy.ones_like(vals)
+        w = np.ones_like(vals)
 
     alpha = fitalpha_dict[distr](vals, thresh, w)
     return alpha, fitstd_dict[distr](w, alpha)
@@ -159,8 +159,8 @@ def fit_above_thresh(distr, vals, thresh=None, weights=None):
 # a: slope parameter of the fit
 # t: lower threshold stat value
 fitfn_dict = {
-    "exponential": lambda x, a, t: a * numpy.exp(-a * (x - t)),
-    "rayleigh": lambda x, a, t: a * x * numpy.exp(-a * (x**2 - t**2) / 2.0),
+    "exponential": lambda x, a, t: a * np.exp(-a * (x - t)),
+    "rayleigh": lambda x, a, t: a * x * np.exp(-a * (x**2 - t**2) / 2.0),
     "power": lambda x, a, t: (a - 1.0) * x ** (-a) * t ** (a - 1.0),
 }
 
@@ -186,16 +186,16 @@ def fit_fn(distr, xvals, alpha, thresh):
         Fitted function at the requested xvals
 
     """
-    xvals = numpy.array(xvals)
+    xvals = np.array(xvals)
     fit = fitfn_dict[distr](xvals, alpha, thresh)
     # set fitted values below threshold to 0
-    numpy.putmask(fit, xvals < thresh, 0.0)
+    np.putmask(fit, xvals < thresh, 0.0)
     return fit
 
 
 cum_fndict = {
-    "exponential": lambda x, alpha, t: numpy.exp(-alpha * (x - t)),
-    "rayleigh": lambda x, alpha, t: numpy.exp(-alpha * (x**2.0 - t**2.0) / 2.0),
+    "exponential": lambda x, alpha, t: np.exp(-alpha * (x - t)),
+    "rayleigh": lambda x, alpha, t: np.exp(-alpha * (x**2.0 - t**2.0) / 2.0),
     "power": lambda x, alpha, t: x ** (1.0 - alpha) * t ** (alpha - 1.0),
 }
 
@@ -221,16 +221,16 @@ def cum_fit(distr, xvals, alpha, thresh):
         Reverse CDF of fitted function at the requested xvals
 
     """
-    xvals = numpy.array(xvals)
+    xvals = np.array(xvals)
     cum_fit = cum_fndict[distr](xvals, alpha, thresh)
     # set fitted values below threshold to 0
-    numpy.putmask(cum_fit, xvals < thresh, 0.0)
+    np.putmask(cum_fit, xvals < thresh, 0.0)
     return cum_fit
 
 
 def tail_threshold(vals, n=1000):
     """Determine a threshold above which there are n louder values"""
-    vals = numpy.array(vals)
+    vals = np.array(vals)
     if len(vals) < n:
         raise RuntimeError("Not enough input values to determine threshold")
     vals.sort()
@@ -266,7 +266,7 @@ def ks_test(distr, vals, alpha, thresh=None):
         p-value, assumed to be two-tailed
 
     """
-    vals = numpy.array(vals)
+    vals = np.array(vals)
     if thresh is None:
         thresh = min(vals)
     else:
@@ -307,7 +307,7 @@ def which_bin(par, minpar, maxpar, nbins, log=False):
     assert par >= minpar
     assert par <= maxpar
     if log:
-        par, minpar, maxpar = numpy.log(par), numpy.log(minpar), numpy.log(maxpar)
+        par, minpar, maxpar = np.log(par), np.log(minpar), np.log(maxpar)
     # par lies some fraction of the way between min and max
     # if they are equal there is only one size 0 bin
     # must be in that bin

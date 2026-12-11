@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 """Plot variation in PSD"""
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import pyplot as plt
 
 import pycbc
@@ -111,13 +111,13 @@ for psd_file in args.psd_files:
         # Assuming 16 bytes memory usage per PSD point read. That number was
         # determined empirically using top on a 16GB machine
         max_points_read = args.memory_limit * (1e9 / 16.0)
-        num_splits = int(numpy.ceil(num_points / max_points_read))
+        num_splits = int(np.ceil(num_points / max_points_read))
         num_points_to_read = int((klen) / num_splits)
 
-        high = numpy.zeros(klen)
-        low = numpy.zeros(klen)
-        middle = numpy.zeros(klen)
-        samples = numpy.arange(kmin, kmax) * df
+        high = np.zeros(klen)
+        low = np.zeros(klen)
+        middle = np.zeros(klen)
+        samples = np.arange(kmin, kmax) * df
 
         for split_idx in range(num_splits):
             curr_kmin = kmin + split_idx * num_points_to_read
@@ -128,16 +128,16 @@ for psd_file in args.psd_files:
 
             psds = [f[ifo + "/psds/" + key][curr_kmin:curr_kmax] for key in keys]
             high[curr_kmin - kmin : curr_kmax - kmin] = (
-                numpy.percentile(psds, 95, axis=0) ** 0.5 * fac
+                np.percentile(psds, 95, axis=0) ** 0.5 * fac
             )
             low[curr_kmin - kmin : curr_kmax - kmin] = (
-                numpy.percentile(psds, 5, axis=0) ** 0.5 * fac
+                np.percentile(psds, 5, axis=0) ** 0.5 * fac
             )
             middle[curr_kmin - kmin : curr_kmax - kmin] = (
-                numpy.percentile(psds, 50, axis=0) ** 0.5 * fac
+                np.percentile(psds, 50, axis=0) ** 0.5 * fac
             )
 
-        valid = low[numpy.isfinite(low) & (low > 0)]
+        valid = low[np.isfinite(low) & (low > 0)]
         if len(valid) and (y_min is None or y_min > valid.min()):
             y_min = valid.min()
 

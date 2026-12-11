@@ -24,7 +24,7 @@ or the caller marginalizes it a second time over nothing.
 import logging
 import unittest
 
-import numpy
+import numpy as np
 from scipy.special import i0
 from utils import simple_exit
 
@@ -36,8 +36,8 @@ from pycbc.inference.models.tools import (
 # a stand-in for dist_ref/dist_locs and its weights; the interpolant does
 # not care where the distance grid came from
 SAMPLES = 500
-RESCALE = numpy.linspace(1.0, 0.2, SAMPLES)
-DIST_MARG = (RESCALE, numpy.ones(SAMPLES) / SAMPLES)
+RESCALE = np.linspace(1.0, 0.2, SAMPLES)
+DIST_MARG = (RESCALE, np.ones(SAMPLES) / SAMPLES)
 # narrow enough that a small grid resolves it, so the test measures the
 # evaluation rather than the density
 SNR_RANGE = (5, 15)
@@ -59,10 +59,10 @@ def integrate_over_distance(sh, hh, phase):
     """
     r = RESCALE
     if phase:
-        lr = i0(r * abs(sh)) * numpy.exp(-0.5 * r * r * hh)
+        lr = i0(r * abs(sh)) * np.exp(-0.5 * r * r * hh)
     else:
-        lr = numpy.exp(r * sh.real - 0.5 * r * r * hh)
-    return float(numpy.log((DIST_MARG[1] * lr).sum()))
+        lr = np.exp(r * sh.real - 0.5 * r * r * hh)
+    return float(np.log((DIST_MARG[1] * lr).sum()))
 
 
 class TestMargDistanceInterp(unittest.TestCase):
@@ -78,17 +78,13 @@ class TestMargDistanceInterp(unittest.TestCase):
         smin, smax = RESCALE.min(), RESCALE.max()
         lo = SNR_RANGE[0] ** 2.0 / smax
         hi = SNR_RANGE[1] ** 2.0 / smin
-        numpy.random.seed(11)
+        np.random.seed(11)
         # inside the grid, which is where the wrapper returns a number
-        cls.sh = numpy.exp(
-            numpy.random.uniform(numpy.log(lo * 1.2), numpy.log(hi * 0.8), 200)
+        cls.sh = np.exp(np.random.uniform(np.log(lo * 1.2), np.log(hi * 0.8), 200))
+        cls.hh = np.exp(
+            np.random.uniform(np.log(lo / smax * 1.2), np.log(hi / smin * 0.8), 200)
         )
-        cls.hh = numpy.exp(
-            numpy.random.uniform(
-                numpy.log(lo / smax * 1.2), numpy.log(hi / smin * 0.8), 200
-            )
-        )
-        cls.truth = numpy.array(
+        cls.truth = np.array(
             [
                 marginalize_likelihood(a, b, distance=DIST_MARG, phase=True)
                 for a, b in zip(cls.sh, cls.hh, strict=True)
@@ -110,9 +106,9 @@ class TestMargDistanceInterp(unittest.TestCase):
         """
         for sh, hh in PLAIN:
             for phase in (True, False):
-                want = integrate_over_distance(numpy.complex128(sh), hh, phase)
+                want = integrate_over_distance(np.complex128(sh), hh, phase)
                 brute = marginalize_likelihood(
-                    numpy.complex128(sh), hh, distance=DIST_MARG, phase=phase
+                    np.complex128(sh), hh, distance=DIST_MARG, phase=phase
                 )
                 self.assertAlmostEqual(
                     brute,
@@ -134,7 +130,7 @@ class TestMargDistanceInterp(unittest.TestCase):
         A tenth of a nat is far inside what a 100x100 grid resolves and
         far outside what a wrong index would move it by.
         """
-        worst = numpy.abs(self.interp(self.sh, self.hh) - self.truth).max()
+        worst = np.abs(self.interp(self.sh, self.hh) - self.truth).max()
         self.assertLess(worst, 0.1, f"off the marginalized likelihood by {worst} nats")
 
     def test_it_is_as_good_at_the_edge_of_its_range(self):
@@ -146,15 +142,15 @@ class TestMargDistanceInterp(unittest.TestCase):
         past the range.
         """
         smin, smax = RESCALE.min(), RESCALE.max()
-        sh = numpy.geomspace(
+        sh = np.geomspace(
             SNR_RANGE[0] ** 2 / smax, SNR_RANGE[1] ** 2 / smin, DENSITY[0]
         )
-        hh = numpy.geomspace(
+        hh = np.geomspace(
             SNR_RANGE[0] ** 2 / smax**2, SNR_RANGE[1] ** 2 / smin**2, DENSITY[1]
         )
-        rng = numpy.random.RandomState(12)
-        a = numpy.exp(rng.uniform(numpy.log(sh[0]), numpy.log(sh[-1]), 50))
-        b = numpy.exp(rng.uniform(numpy.log(hh[0]), numpy.log(hh[-1]), 50))
+        rng = np.random.RandomState(12)
+        a = np.exp(rng.uniform(np.log(sh[0]), np.log(sh[-1]), 50))
+        b = np.exp(rng.uniform(np.log(hh[0]), np.log(hh[-1]), 50))
         u = rng.uniform(0.0, 1.0, 50)
         points = [
             (sh[0] * (sh[1] / sh[0]) ** u, b),
@@ -163,13 +159,13 @@ class TestMargDistanceInterp(unittest.TestCase):
             (a, hh[-1] / (hh[1] / hh[0]) ** u),
         ]
         for x, y in points:
-            truth = numpy.array(
+            truth = np.array(
                 [
                     marginalize_likelihood(p, q, distance=DIST_MARG, phase=True)
                     for p, q in zip(x, y, strict=True)
                 ]
             )
-            worst = numpy.abs(self.interp(x, y) - truth).max()
+            worst = np.abs(self.interp(x, y) - truth).max()
             self.assertLess(worst, 0.1, f"off by {worst} nats next to the edge")
 
     def test_a_single_point_is_not_marginalized_a_second_time(self):
@@ -186,14 +182,14 @@ class TestMargDistanceInterp(unittest.TestCase):
         # numpy.asarray(5.0) is one point too, and is not a float. The
         # type is the assertion: a length-one array compares equal to the
         # float it holds, so only assertIsInstance catches this one.
-        zerod = self.interp(numpy.asarray(self.sh[0]), numpy.asarray(self.hh[0]))
+        zerod = self.interp(np.asarray(self.sh[0]), np.asarray(self.hh[0]))
         self.assertIsInstance(zerod, float)
         self.assertEqual(one, zerod)
         self.assertEqual(
             marginalize_likelihood(
                 float(self.sh[0]),
                 float(self.hh[0]),
-                logw=-numpy.log(VSAMPLES),
+                logw=-np.log(VSAMPLES),
                 interpolator=self.interp,
                 distance=True,
                 phase=True,
@@ -204,7 +200,7 @@ class TestMargDistanceInterp(unittest.TestCase):
         # point has to be the value the array route gives for it -- the
         # scalar case is a different return, not a different calculation
         many = self.interp(self.sh[:3], self.hh[:3])
-        self.assertEqual(numpy.shape(many), (3,))
+        self.assertEqual(np.shape(many), (3,))
         self.assertEqual(one, many[0])
 
     def test_out_of_range_is_minus_inf_and_said_once(self):
@@ -221,13 +217,13 @@ class TestMargDistanceInterp(unittest.TestCase):
             interp(float(self.sh[0]), float(self.hh[0]))
 
         with self.assertLogs(level="WARNING") as caught:
-            self.assertEqual(interp(1e9, 1e12), -numpy.inf)
-            v = interp(numpy.array([self.sh[0], 1e9]), numpy.array([self.hh[0], 1e12]))
+            self.assertEqual(interp(1e9, 1e12), -np.inf)
+            v = interp(np.array([self.sh[0], 1e9]), np.array([self.hh[0], 1e12]))
         # exactly one warning despite two excursions
         self.assertEqual(len(caught.records), 1)
         self.assertIn("snr_range", caught.records[0].getMessage())
-        self.assertTrue(numpy.isfinite(v[0]))
-        self.assertEqual(v[1], -numpy.inf)
+        self.assertTrue(np.isfinite(v[0]))
+        self.assertEqual(v[1], -np.inf)
 
     def test_a_negative_inner_product_is_not_a_nan(self):
         """
@@ -241,12 +237,12 @@ class TestMargDistanceInterp(unittest.TestCase):
         try:
             # raise rather than warn, so taking the log of a negative fails
             # here even though the bounds mask would overwrite the nan
-            with numpy.errstate(invalid="raise"):
-                v = self.nophase(numpy.full(5, -50.0), numpy.full(5, 100.0))
+            with np.errstate(invalid="raise"):
+                v = self.nophase(np.full(5, -50.0), np.full(5, 100.0))
         finally:
             logging.disable(logging.NOTSET)
-        self.assertFalse(numpy.isnan(v).any())
-        self.assertTrue(numpy.all(v == -numpy.inf))
+        self.assertFalse(np.isnan(v).any())
+        self.assertTrue(np.all(v == -np.inf))
 
 
 suite = unittest.TestSuite()

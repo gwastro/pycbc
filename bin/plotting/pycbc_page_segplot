@@ -18,16 +18,16 @@
 
 import argparse
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import sys
 from itertools import cycle
 
 import matplotlib.pyplot as plt
 import mpld3
 import mpld3.plugins
-import numpy
+import numpy as np
 
 import pycbc.events
 from pycbc import add_common_pycbc_options, init_logging
@@ -99,7 +99,7 @@ mpld3.plugins.DEFAULT_PLUGINS = []
 names = []
 
 # default x-axis limits
-smin, smax = numpy.inf, -numpy.inf
+smin, smax = np.inf, -np.inf
 
 # set height of rectangles
 h = 0.7
@@ -152,8 +152,8 @@ for segment_file in opts.segment_files:
                 caption += " "
 
                 # get a start time and end time array
-                start = numpy.array([float(seg[0]) for seg in segs])
-                end = numpy.array([float(seg[1]) for seg in segs])
+                start = np.array([float(seg[0]) for seg in segs])
+                end = np.array([float(seg[1]) for seg in segs])
 
                 # get an array for the duration of each segment
                 dur = end - start

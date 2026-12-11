@@ -32,7 +32,7 @@ from abc import ABCMeta, abstractmethod
 from io import StringIO
 
 import h5py
-import numpy
+import numpy as np
 
 from pycbc.inject import InjectionSet
 from pycbc.io import FieldArray, dump_state, load_state
@@ -71,8 +71,8 @@ def format_attr(val):
         val = str(val.decode())
     except AttributeError:
         pass
-    if isinstance(val, numpy.ndarray) and val.dtype.type == numpy.bytes_:
-        val = val.astype(numpy.str_).tolist()
+    if isinstance(val, np.ndarray) and val.dtype.type == np.bytes_:
+        val = val.astype(np.str_).tolist()
     return val
 
 
@@ -439,7 +439,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         cmd = self.attrs["cmd"]
-        if isinstance(cmd, numpy.ndarray):
+        if isinstance(cmd, np.ndarray):
             cmd = cmd[-1]
         return cmd
 
@@ -488,7 +488,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         group = self.sampler_group if group is None else group
         dataset_name = f"{group}/random_state"
         if state is None:
-            state = numpy.random.get_state()
+            state = np.random.get_state()
         s, arr, pos, has_gauss, cached_gauss = state
         if dataset_name in self:
             self[dataset_name][:] = arr
@@ -658,7 +658,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             if isinstance(previous, str):
                 # convert to list
                 previous = [previous]
-            elif isinstance(previous, numpy.ndarray):
+            elif isinstance(previous, np.ndarray):
                 previous = previous.tolist()
         except KeyError:
             previous = []
@@ -687,7 +687,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if thin_start is not None:
             thin_start = int(thin_start)
         if thin_interval is not None:
-            thin_interval = int(numpy.ceil(thin_interval))
+            thin_interval = int(np.ceil(thin_interval))
         if thin_end is not None:
             thin_end = int(thin_end)
         return slice(thin_start, thin_end, thin_interval)
@@ -934,9 +934,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         elif append:
             # cast the data to an array if it isn't already one
             if isinstance(data, (list, tuple)):
-                data = numpy.array(data)
-            if not isinstance(data, numpy.ndarray):
-                data = numpy.array([data])
+                data = np.array(data)
+            if not isinstance(data, np.ndarray):
+                data = np.array([data])
             dshape = data.shape
             ndata = dshape[-1]
             try:

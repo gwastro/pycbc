@@ -3,7 +3,7 @@ The module contains functions for calculating the
 Kullback-Leibler divergence.
 """
 
-import numpy
+import numpy as np
 from scipy import stats
 
 
@@ -102,16 +102,14 @@ def compute_pdf(samples, method, bins, hist_min, hist_max):
         pdf = samples_kde.evaluate(draw)
     elif method == "hist":
         hist_range, hist_bins = check_hist_params(samples, hist_min, hist_max, bins)
-        pdf, _ = numpy.histogram(
-            samples, bins=hist_bins, range=hist_range, density=True
-        )
+        pdf, _ = np.histogram(samples, bins=hist_bins, range=hist_range, density=True)
     else:
         raise ValueError("Method not recognized.")
 
     return pdf
 
 
-def entropy(pdf1, base=numpy.e):
+def entropy(pdf1, base=np.e):
     """
     Computes the information entropy for a single parameter
     from one probability density function.
@@ -142,7 +140,7 @@ def kl(
     bins=None,
     hist_min=None,
     hist_max=None,
-    base=numpy.e,
+    base=np.e,
 ):
     """
     Computes the Kullback-Leibler divergence for a single parameter
@@ -205,7 +203,7 @@ def kl(
 
 
 def js(
-    samples1, samples2, kde=False, bins=None, hist_min=None, hist_max=None, base=numpy.e
+    samples1, samples2, kde=False, bins=None, hist_min=None, hist_max=None, base=np.e
 ):
     """
     Computes the Jensen-Shannon divergence for a single parameter

@@ -22,9 +22,9 @@ Plot ratios of VTs calculated at various IFARs using pycbc_page_sensitivity
 
 import logging
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 from math import ceil
 

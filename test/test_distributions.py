@@ -22,7 +22,7 @@ import itertools
 import os
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_cpu_only, simple_exit
 
 from pycbc import distributions
@@ -52,14 +52,14 @@ parse_args_cpu_only("Distributions")
 
 def cartesian(arrays):
     """Returns a cartesian product from a list of iterables."""
-    return numpy.array([numpy.array(element) for element in itertools.product(*arrays)])
+    return np.array([np.array(element) for element in itertools.product(*arrays)])
 
 
 class TestDistributions(unittest.TestCase):
     def setUp(self):
 
         # set random seed
-        numpy.random.seed(1024)
+        np.random.seed(1024)
 
         # path to example configuration file for testing
         config_path = "/".join(
@@ -94,7 +94,7 @@ class TestDistributions(unittest.TestCase):
         for dname in distributions.distribs:
             dclass = distributions.distribs[dname]
             if (
-                not numpy.any([isinstance(dist, dclass) for dist in self.dists])
+                not np.any([isinstance(dist, dclass) for dist in self.dists])
                 and dname not in EXCLUDE_DIST_NAMES
             ):
                 raise ValueError(f"There is no test for {dname}")
@@ -130,8 +130,8 @@ class TestDistributions(unittest.TestCase):
                 samples = dist.rvs(n_samples)[param]
 
                 # get the PDF
-                x = numpy.arange(hist_min, hist_max, step)
-                pdf = numpy.array([dist.pdf(**{param: xx}) for xx in x])
+                x = np.arange(hist_min, hist_max, step)
+                pdf = np.array([dist.pdf(**{param: xx}) for xx in x])
 
                 # compute the KL divergence and check if below threshold
                 kl_val = entropy.kl(
@@ -171,18 +171,16 @@ class TestDistributions(unittest.TestCase):
                 hist_max = dist.bounds[param][1]
 
                 # get the PDF and logarithm of the PDF from the distriubtion
-                x = numpy.arange(hist_min, hist_max, step)
-                pdf = numpy.array([dist.pdf(**{param: xx}) for xx in x])
-                logpdf = numpy.array([dist.logpdf(**{param: xx}) for xx in x])
+                x = np.arange(hist_min, hist_max, step)
+                pdf = np.array([dist.pdf(**{param: xx}) for xx in x])
+                logpdf = np.array([dist.logpdf(**{param: xx}) for xx in x])
 
                 # find the logarithm of the PDF
-                pdf_log = numpy.log(pdf)
+                pdf_log = np.log(pdf)
 
                 # see if each element in ratio of these two logarithm of PDF
                 # values are within the specified tolerance
-                if not numpy.all(
-                    abs(numpy.nan_to_num(1.0 - logpdf / pdf_log)) < tolerance
-                ):
+                if not np.all(abs(np.nan_to_num(1.0 - logpdf / pdf_log)) < tolerance):
                     raise ValueError(
                         "The PDF and logarithm of the PDF "
                         f"functions for distribution {dist.name} "
@@ -205,11 +203,11 @@ class TestDistributions(unittest.TestCase):
             for param in dist.params:
                 low, high = dist.bounds[param][0], dist.bounds[param][1]
                 pad = 0.1 * (high - low)
-                points[param] = numpy.linspace(low - pad, high + pad, npts)
+                points[param] = np.linspace(low - pad, high + pad, npts)
             for name in ("pdf", "logpdf"):
                 func = getattr(dist, name)
-                array = numpy.asarray(func(**points))
-                one_at_a_time = numpy.array(
+                array = np.asarray(func(**points))
+                one_at_a_time = np.array(
                     [
                         func(**{p: points[p][i] for p in dist.params})
                         for i in range(npts)
@@ -221,7 +219,7 @@ class TestDistributions(unittest.TestCase):
                     f"{dist.name}.{name} returned shape "
                     f"{array.shape} for {npts} points",
                 )
-                numpy.testing.assert_allclose(
+                np.testing.assert_allclose(
                     array,
                     one_at_a_time,
                     rtol=0.0,
@@ -259,14 +257,14 @@ class TestDistributions(unittest.TestCase):
                 )
                 self.assertEqual(
                     dist.logpdf(**outside),
-                    -numpy.inf,
+                    -np.inf,
                     f"{dist.name}.logpdf is not -inf outside the bounds",
                 )
                 # and the same point inside an array
-                arr = {p: numpy.array([v, v]) for p, v in outside.items()}
-                numpy.testing.assert_array_equal(
-                    numpy.asarray(dist.pdf(**arr)),
-                    numpy.zeros(2),
+                arr = {p: np.array([v, v]) for p, v in outside.items()}
+                np.testing.assert_array_equal(
+                    np.asarray(dist.pdf(**arr)),
+                    np.zeros(2),
                     f"{dist.name}.pdf is not zero outside the bounds for an array",
                 )
             tested += 1
@@ -282,8 +280,8 @@ class TestDistributions(unittest.TestCase):
         dist = distributions.UniformF0Tau(f0=(10.0, 100.0), tau=(1e-3, 1e-1))
         # strictly inside both bounds, so only the constraint can reject any
         points = {
-            "f0": numpy.linspace(12.0, 98.0, npts),
-            "tau": numpy.linspace(2e-3, 9e-2, npts),
+            "f0": np.linspace(12.0, 98.0, npts),
+            "tau": np.linspace(2e-3, 9e-2, npts),
         }
         for param in dist.params:
             for value in points[param]:
@@ -296,11 +294,11 @@ class TestDistributions(unittest.TestCase):
         )
         for name in ("pdf", "logpdf"):
             func = getattr(dist, name)
-            array = numpy.asarray(func(**points))
-            one_at_a_time = numpy.array(
+            array = np.asarray(func(**points))
+            one_at_a_time = np.array(
                 [func(f0=points["f0"][i], tau=points["tau"][i]) for i in range(npts)]
             )
-            numpy.testing.assert_allclose(
+            np.testing.assert_allclose(
                 array,
                 one_at_a_time,
                 rtol=0.0,
@@ -325,17 +323,17 @@ class TestDistributions(unittest.TestCase):
         n_samples = int(1e6)
 
         # create generic angular distributions for test
-        sin_dist = distributions.SinAngle(theta=(0, numpy.pi))
-        cos_dist = distributions.CosAngle(theta=(-numpy.pi / 2.0, numpy.pi / 2.0))
-        ang_dist = distributions.UniformAngle(theta=(0, numpy.pi * 2.0))
+        sin_dist = distributions.SinAngle(theta=(0, np.pi))
+        cos_dist = distributions.CosAngle(theta=(-np.pi / 2.0, np.pi / 2.0))
+        ang_dist = distributions.UniformAngle(theta=(0, np.pi * 2.0))
 
         # step size for PDF calculation
         step = 0.1
 
         # valid range of parameters
-        polar_sin = numpy.arange(0, numpy.pi, step)
-        polar_cos = numpy.arange(-numpy.pi, numpy.pi, step)
-        azimuthal = numpy.arange(0, 2 * numpy.pi, step)
+        polar_sin = np.arange(0, np.pi, step)
+        polar_cos = np.arange(-np.pi, np.pi, step)
+        azimuthal = np.arange(0, 2 * np.pi, step)
 
         # get Cartesian product to explore the two-dimensional space
         cart_sin = cartesian([polar_sin, azimuthal])
@@ -352,21 +350,19 @@ class TestDistributions(unittest.TestCase):
                 continue
 
             # check PDF equilvalent
-            pdf_1 = numpy.array(
+            pdf_1 = np.array(
                 [
                     dist.pdf(**{dist.polar_angle: p, dist.azimuthal_angle: a})
                     for p, a in cart_sin
                 ]
             )
-            pdf_2 = numpy.array(
+            pdf_2 = np.array(
                 [polar_dist.pdf(theta=p) * ang_dist.pdf(theta=a) for p, a in cart_sin]
             )
 
             # Catch and silence warnings here
-            with numpy.errstate(invalid="ignore", divide="ignore"):
-                if not (
-                    numpy.all(numpy.nan_to_num(abs(1.0 - pdf_1 / pdf_2)) < tolerance)
-                ):
+            with np.errstate(invalid="ignore", divide="ignore"):
+                if not (np.all(np.nan_to_num(abs(1.0 - pdf_1 / pdf_2)) < tolerance)):
                     raise ValueError(
                         f"The {dist.name} distribution PDF does not match "
                         "its component "
@@ -374,21 +370,19 @@ class TestDistributions(unittest.TestCase):
                     )
 
                 # check logarithm of PDF equivalent
-                pdf_1 = numpy.array(
+                pdf_1 = np.array(
                     [
                         dist.logpdf(**{dist.polar_angle: p, dist.azimuthal_angle: a})
                         for p, a in cart_sin
                     ]
                 )
-                pdf_2 = numpy.array(
+                pdf_2 = np.array(
                     [
                         polar_dist.logpdf(theta=p) + ang_dist.logpdf(theta=a)
                         for p, a in cart_sin
                     ]
                 )
-                if not (
-                    numpy.all(numpy.nan_to_num(abs(1.0 - pdf_1 / pdf_2)) < tolerance)
-                ):
+                if not (np.all(np.nan_to_num(abs(1.0 - pdf_1 / pdf_2)) < tolerance)):
                     raise ValueError(
                         f"The {dist.name} distribution PDF does not match "
                         "its component "

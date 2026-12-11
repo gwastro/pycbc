@@ -4,7 +4,7 @@ https://arxiv.org/abs/gr-qc/0405045, also known as the "power chi^2" or "Allen
 chi^2" discriminator.
 """
 
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.noise
 import pycbc.psd
@@ -35,7 +35,7 @@ chisq = pycbc.vetoes.power_chisq(hp, stilde, num_bins, psd, low_frequency_cutoff
 # convert to a reduced chisq
 chisq /= (num_bins * 2) - 2
 
-pp.plot(chisq.sample_times, chisq)
-pp.ylabel(r"$\chi^2_r$")
-pp.xlabel("time (s)")
-pp.show()
+plt.plot(chisq.sample_times, chisq)
+plt.ylabel(r"$\chi^2_r$")
+plt.xlabel("time (s)")
+plt.show()

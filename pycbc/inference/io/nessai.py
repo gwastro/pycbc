@@ -1,6 +1,6 @@
 """Provides IO for the nessai sampler"""
 
-import numpy
+import numpy as np
 
 from .base_nested_sampler import BaseNestedSamplerFile
 from .dynesty import CommonNestedMetadataIO
@@ -41,9 +41,9 @@ class NessaiFile(CommonNestedMetadataIO, BaseNestedSamplerFile):
         if not raw_samples:
             n_samples = len(logwt)
             # Rejection sample
-            rng = numpy.random.default_rng(seed)
+            rng = np.random.default_rng(seed)
             logwt -= logwt.max()
-            logu = numpy.log(rng.random(n_samples))
+            logu = np.log(rng.random(n_samples))
             keep = logwt > logu
             post = {"loglikelihood": loglikelihood[keep]}
             for param in fields:

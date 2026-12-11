@@ -24,7 +24,7 @@ import tempfile
 import unittest
 
 import lal
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
 from utils import parse_args_cpu_only, simple_exit
@@ -105,14 +105,14 @@ class TestInjection(unittest.TestCase):
         taper_choices = ("TAPER_NONE", "TAPER_START", "TAPER_END", "TAPER_STARTEND")
         for i, taper in zip(range(20), itertools.cycle(taper_choices)):
             inj = MyInjection()
-            inj.end_time = start_time + 40000 * i + numpy.random.normal(scale=3600)
-            random = numpy.random.uniform
+            inj.end_time = start_time + 40000 * i + np.random.normal(scale=3600)
+            random = np.random.uniform
             inj.mass1 = random(low=1.0, high=20.0)
             inj.mass2 = random(low=1.0, high=20.0)
             inj.distance = random(low=0.9, high=1.1) * 1e6 * lal.PC_SI
-            inj.latitude = numpy.arccos(random(low=-1, high=1))
+            inj.latitude = np.arccos(random(low=-1, high=1))
             inj.longitude = random(low=0, high=2 * lal.PI)
-            inj.inclination = numpy.arccos(random(low=-1, high=1))
+            inj.inclination = np.arccos(random(low=-1, high=1))
             inj.polarization = random(low=0, high=2 * lal.PI)
             inj.taper = taper
             self.injections.append(inj)
@@ -146,10 +146,10 @@ class TestInjection(unittest.TestCase):
         for det in self.detectors:
             for inj in self.injections:
                 ts = TimeSeries(
-                    numpy.zeros(int(10 * self.sample_rate)),
+                    np.zeros(int(10 * self.sample_rate)),
                     delta_t=1 / self.sample_rate,
                     epoch=lal.LIGOTimeGPS(inj.end_time - 5),
-                    dtype=numpy.float64,
+                    dtype=np.float64,
                 )
                 injections.apply(ts, det.name)
                 max_amp, max_loc = ts.abs_max_loc()
@@ -168,10 +168,10 @@ class TestInjection(unittest.TestCase):
         for det in self.detectors:
             for epoch in clear_times:
                 ts = TimeSeries(
-                    numpy.zeros(int(10 * self.sample_rate)),
+                    np.zeros(int(10 * self.sample_rate)),
                     delta_t=1 / self.sample_rate,
                     epoch=lal.LIGOTimeGPS(epoch),
-                    dtype=numpy.float64,
+                    dtype=np.float64,
                 )
                 injections.apply(ts, det.name)
                 max_amp, _ = ts.abs_max_loc()
@@ -189,10 +189,10 @@ class TestInjection(unittest.TestCase):
 
         def inject(inj_file):
             ts = TimeSeries(
-                numpy.zeros(int(16 * self.sample_rate)),
+                np.zeros(int(16 * self.sample_rate)),
                 delta_t=1 / self.sample_rate,
                 epoch=lal.LIGOTimeGPS(inj.end_time - 14),
-                dtype=numpy.float64,
+                dtype=np.float64,
             )
             InjectionSet(inj_file.name).apply(ts, det.name)
             return ts.numpy()
@@ -202,13 +202,13 @@ class TestInjection(unittest.TestCase):
             # adding the signal to the data spreads tiny differences
             # everywhere, so compare to a fraction of the peak
             atol = 1e-3 * abs(untapered).max()
-            signal = numpy.nonzero(abs(untapered) > atol)[0]
+            signal = np.nonzero(abs(untapered) > atol)[0]
             mid = (signal[0] + signal[-1]) // 2
             for half, is_tapered in [
                 (slice(None, mid), start),
                 (slice(mid, None), end),
             ]:
-                unchanged = numpy.allclose(
+                unchanged = np.allclose(
                     tapered[half], untapered[half], rtol=0, atol=atol
                 )
                 self.assertEqual(unchanged, not is_tapered)

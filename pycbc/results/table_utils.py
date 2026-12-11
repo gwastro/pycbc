@@ -27,7 +27,7 @@ import copy
 import uuid
 
 import mako.template
-import numpy
+import numpy as np
 
 google_table_template = mako.template.Template("""
     <script type='text/javascript' src='https://www.google.com/jsapi'></script>
@@ -190,7 +190,7 @@ def static_table(data, titles=None, columns_max=None, row_labels=None):
     data = copy.deepcopy(data)
     titles = copy.deepcopy(titles)
     row_labels = copy.deepcopy(row_labels)
-    drows, dcols = numpy.array(data).shape
+    drows, dcols = np.array(data).shape
     if titles is not None and not len(titles) == dcols:
         raise ValueError("titles and data lengths do not match")
 
@@ -198,12 +198,12 @@ def static_table(data, titles=None, columns_max=None, row_labels=None):
         raise ValueError("row_labels must be the same number of rows supplied to data")
 
     if columns_max is not None:
-        n_rows = int(numpy.ceil(len(data[0]) / columns_max))
+        n_rows = int(np.ceil(len(data[0]) / columns_max))
         n_columns = min(columns_max, len(data[0]))
         if len(data[0]) < n_rows * n_columns:
             # Pad the data and titles with empty strings
             n_missing = int(n_rows * n_columns - len(data[0]))
-            data = numpy.hstack((data, numpy.zeros((len(data), n_missing), dtype="U1")))
+            data = np.hstack((data, np.zeros((len(data), n_missing), dtype="U1")))
             if titles is not None:
                 titles += [" "] * n_missing
     else:

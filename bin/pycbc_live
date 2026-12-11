@@ -24,7 +24,7 @@ from multiprocessing.dummy import threading
 
 import certifi
 import h5py
-import numpy
+import numpy as np
 from matplotlib import use
 
 import pycbc
@@ -80,12 +80,12 @@ logger = logging.getLogger(__name__)
 
 def ptof(p, ft):
     """Convert p-value to FAR via foreground time `ft`."""
-    return numpy.log1p(-p) / -ft
+    return np.log1p(-p) / -ft
 
 
 def ftop(f, ft):
     """Convert FAR to p-value via foreground time `ft`."""
-    return 1 - numpy.exp(-ft * f)
+    return 1 - np.exp(-ft * f)
 
 
 def combine_ifar_pvalue(ifar, pvalue, livetime):
@@ -96,7 +96,7 @@ def combine_ifar_pvalue(ifar, pvalue, livetime):
     _, pnew = combine_pvalues([ftop(1.0 / ifar, livetime), pvalue])
     nifar = 1.0 / ptof(pnew, livetime)
     # take max of original IFAR and combined IFAR & apply trials factor
-    return numpy.maximum(ifar, nifar) / 2.0
+    return np.maximum(ifar, nifar) / 2.0
 
 
 class LiveEventManager:
@@ -199,7 +199,7 @@ class LiveEventManager:
                 continue
             combined[ifo] = {}
             for key in results[0][ifo]:
-                combined[ifo][key] = numpy.concatenate([r[ifo][key] for r in results])
+                combined[ifo][key] = np.concatenate([r[ifo][key] for r in results])
 
         return combined, data_ends[0]
 
@@ -299,7 +299,7 @@ class LiveEventManager:
         base = f"foreground/{ifo}/"
         triggers[base + "end_time"] = float(peak_time)
         triggers[base + "snr"] = triggers[base + "stat"] = abs(snr_series_peak)
-        triggers[base + "coa_phase"] = numpy.angle(snr_series_peak)
+        triggers[base + "coa_phase"] = np.angle(snr_series_peak)
         triggers[base + "sigmasq"] = pvalue_info["sigma2"]
         if recalculate_ifar:
             # Calculate new ifar
@@ -696,7 +696,7 @@ class LiveEventManager:
             # If so, skip upload - Note that this means that we _always_
             # prefer an uploaded coincident event over a single
             coinc_tdiffs = abs(
-                event.merger_time - numpy.array(self.last_few_coincs_uploaded)
+                event.merger_time - np.array(self.last_few_coincs_uploaded)
             )
             nearby_coincs = coinc_tdiffs < 0.1
 
@@ -821,16 +821,16 @@ class LiveEventManager:
             if store_loudest_index:
                 for ifo in results:
                     if "snr" in results[ifo]:
-                        s = numpy.array(results[ifo]["snr"], ndmin=1)
-                        c = numpy.array(results[ifo]["chisq"], ndmin=1)
-                        nsnr = numpy.array(newsnr(s, c), ndmin=1) if len(s) > 0 else []
+                        s = np.array(results[ifo]["snr"], ndmin=1)
+                        c = np.array(results[ifo]["chisq"], ndmin=1)
+                        nsnr = np.array(newsnr(s, c), ndmin=1) if len(s) > 0 else []
 
                         # loudest by newsnr
-                        nloudest = numpy.argsort(nsnr)[::-1][0:store_loudest_index]
+                        nloudest = np.argsort(nsnr)[::-1][0:store_loudest_index]
 
                         # loudest by snr
-                        sloudest = numpy.argsort(s)[::-1][0:store_loudest_index]
-                        f[ifo]["loudest"] = numpy.union1d(nloudest, sloudest)
+                        sloudest = np.argsort(s)[::-1][0:store_loudest_index]
+                        f[ifo]["loudest"] = np.union1d(nloudest, sloudest)
 
             for ifo in gates or {}:
                 gate_dtype = [
@@ -838,7 +838,7 @@ class LiveEventManager:
                     ("zero_half_width", float),
                     ("taper_width", float),
                 ]
-                f[f"{ifo}/gates"] = numpy.array(gates[ifo], dtype=gate_dtype)
+                f[f"{ifo}/gates"] = np.array(gates[ifo], dtype=gate_dtype)
 
         for ifo in store_psd or {}:
             if store_psd[ifo] is not None:
@@ -850,7 +850,7 @@ def check_max_length(args, waveforms):
     Check that the `--max-length` option is sufficient to accomodate the
     longest template in the bank and the PSD estimation options.
     """
-    lengths = numpy.array([1.0 / wf.delta_f for wf in waveforms])
+    lengths = np.array([1.0 / wf.delta_f for wf in waveforms])
     psd_len = args.psd_segment_length * (args.psd_samples // 2 + 1)
     max_length = max(lengths.max() + args.pvalue_lookback_time, psd_len)
     if max_length > args.max_length:
@@ -1089,7 +1089,7 @@ parser.add_argument(
 parser.add_argument(
     "--end-time",
     type=int,
-    default=numpy.inf,
+    default=np.inf,
     help="Stop the analysis at the given GPS time",
 )
 
@@ -1127,14 +1127,14 @@ parser.add_argument("--store-loudest-index", type=int, default=0)
 parser.add_argument(
     "--max-psd-abort-distance",
     type=float,
-    default=numpy.inf,
+    default=np.inf,
     help="Safety BNS horizon distance (in Mpc) above which a "
     "detector's data is discarded.",
 )
 parser.add_argument(
     "--min-psd-abort-distance",
     type=float,
-    default=-numpy.inf,
+    default=-np.inf,
     help="Safety BNS horizon distance (in Mpc) below which a "
     "detector's data is discarded.",
 )
@@ -1611,17 +1611,17 @@ with ctx:
                     if args.idq_reweighting:
                         logger.info(
                             "iDQ flagged %d/%d %s triggers",
-                            numpy.sum(flag_active),
+                            np.sum(flag_active),
                             len(times),
                             ifo,
                         )
                         results[ifo]["dq_state"] = flag_active.astype(int)
                     else:
                         # use idq as a veto
-                        keep = numpy.logical_not(flag_active)
+                        keep = np.logical_not(flag_active)
                         logger.info(
                             "Keeping %d/%d %s triggers after iDQ",
-                            numpy.sum(keep),
+                            np.sum(keep),
                             len(times),
                             ifo,
                         )
@@ -1708,7 +1708,7 @@ with ctx:
                             )
                             ds = bgf.create_dataset(
                                 ",".join(sorted(bg_ifos)),
-                                data=-numpy.partition(-bg_data, n_loudest)[:n_loudest],
+                                data=-np.partition(-bg_data, n_loudest)[:n_loudest],
                                 compression="gzip",
                             )
                         else:

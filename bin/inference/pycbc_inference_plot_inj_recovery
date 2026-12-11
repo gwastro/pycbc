@@ -12,7 +12,7 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.colorbar as cbar
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 from matplotlib import cm
 
 import pycbc
@@ -70,7 +70,7 @@ if opts.z_arg is not None:
     for i, fpi in enumerate(fp):
         zsamples = fpi.samples_from_cli(opts, parameters=opts.z_arg)
         vals = zsamples[opts.z_arg]
-        zvals.append(numpy.median(vals))
+        zvals.append(np.median(vals))
 
         # update range of colorbar
         min_zval = vals.min() if i == 0 else min(min_zval, vals.min())
@@ -89,12 +89,10 @@ for i, input_samples in enumerate(samples):
     sampled_vals = input_samples[parameter]
     injected_vals = injs[parameter][i]
     # compute percentiles of sampled results
-    percentiles = numpy.array(
-        [numpy.percentile(sampled_vals, p) for p in opts.percentiles]
-    )
+    percentiles = np.array([np.percentile(sampled_vals, p) for p in opts.percentiles])
 
     # get median and lowest and highest quntiles for plotting
-    med = numpy.median(sampled_vals)
+    med = np.median(sampled_vals)
     high = percentiles.max()
     low = percentiles.min()
 

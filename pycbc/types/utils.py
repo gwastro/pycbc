@@ -1,6 +1,7 @@
 import logging
 
-import numpy as _numpy
+# A private name, so that `import *` from this module doesn't export numpy
+import numpy as _numpy  # noqa: ICN001
 from numpy import float64
 
 from pycbc.libutils import import_optional

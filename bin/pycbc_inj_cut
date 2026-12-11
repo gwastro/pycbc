@@ -29,7 +29,7 @@ __email__ = "stephen.fairhurst@ligo.org"
 import argparse
 import logging
 
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -99,7 +99,7 @@ out_sim_inspiral_missed = lsctables.SimInspiralTable.new(
 )
 
 for inj in injections.table:
-    snrs = numpy.array([getattr(inj, column) for column in opts.snr_columns.values()])
+    snrs = np.array([getattr(inj, column) for column in opts.snr_columns.values()])
     if sum(snrs < opts.snr_thresh):
         out_sim_inspiral_missed.append(inj)
     else:

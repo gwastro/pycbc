@@ -42,7 +42,7 @@ import os
 import re
 import warnings
 
-import numpy
+import numpy as np
 from scipy.special import logsumexp
 
 import pycbc
@@ -58,20 +58,20 @@ from pycbc.inference.io.base_hdf import format_attr
 def isthesame(current_val, val):
     """Checks that attrs values from two hdf files are the same (or nearly so)."""
     if isinstance(current_val, float):
-        issame = numpy.isclose(current_val, val, equal_nan=True)
-    elif isinstance(current_val, numpy.ndarray):
+        issame = np.isclose(current_val, val, equal_nan=True)
+    elif isinstance(current_val, np.ndarray):
         # sort before comparing
-        current_val = numpy.sort(current_val)
-        val = numpy.sort(val)
+        current_val = np.sort(current_val)
+        val = np.sort(val)
         try:
             # in case of floats, just check that they're close
-            issame = numpy.isclose(current_val, val, equal_nan=True)
+            issame = np.isclose(current_val, val, equal_nan=True)
         except TypeError:
             # wasn't float, do direct comparison
             issame = current_val == val
     else:
         issame = current_val == val
-    if isinstance(issame, numpy.ndarray):
+    if isinstance(issame, np.ndarray):
         issame = issame.all()
     # we didn't have an array, assume it was a single value
     return issame
@@ -157,7 +157,7 @@ if len(opts.input_file) == 1:
 if len(opts.input_file) > 1:
     if opts.combine_via_sampling:
         raw_samples = {
-            labels[p]: numpy.concatenate([s[p] for s in samples]) for p in params
+            labels[p]: np.concatenate([s[p] for s in samples]) for p in params
         }
         logz_list = []
         dlogz_list = []
@@ -189,16 +189,14 @@ if len(opts.input_file) > 1:
             # weight each file's samples according to logz
             logwt = logz_list[i] - logz_net
             weights_list.append(
-                [numpy.exp(logwt) / len_list[i] for j in range(len_list[i])]
+                [np.exp(logwt) / len_list[i] for j in range(len_list[i])]
             )
         # randomly sample indices from all samples
-        weights = numpy.concatenate(weights_list)
-        idx = numpy.random.choice(int(len_net), size=out_size, replace=True, p=weights)
+        weights = np.concatenate(weights_list)
+        idx = np.random.choice(int(len_net), size=out_size, replace=True, p=weights)
         samples = {param: raw_samples[param][idx] for param in raw_samples}
     else:
-        samples = {
-            labels[p]: numpy.concatenate([s[p] for s in samples]) for p in params
-        }
+        samples = {labels[p]: np.concatenate([s[p] for s in samples]) for p in params}
 else:
     samples = {labels[p]: samples[p] for p in params}
     if opts.combine_via_sampling:
@@ -314,12 +312,12 @@ if opts.combine_via_sampling:
     elif opts.mutually_exclusive_priors:
         # add together the evidences; quadrature sum the residuals
         out.attrs["log_evidence"] = logsumexp(logz_list)
-        out.attrs["dlog_evidence"] = numpy.sqrt(sum([i**2 for i in dlogz_list]))
+        out.attrs["dlog_evidence"] = np.sqrt(sum([i**2 for i in dlogz_list]))
     else:
         # average the evidences; quadrature sum and scale the residuals
         n = len(opts.input_file)
-        out.attrs["log_evidence"] = logsumexp(logz_list) - numpy.log(n)
-        out.attrs["dlog_evidence"] = numpy.sqrt(sum([i**2 for i in dlogz_list])) / n
+        out.attrs["log_evidence"] = logsumexp(logz_list) - np.log(n)
+        out.attrs["dlog_evidence"] = np.sqrt(sum([i**2 for i in dlogz_list])) / n
 
 # write the other groups using the first file
 fp = fps[0]

@@ -17,7 +17,7 @@
 import copy
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.tmpltbank import coord_utils
 
@@ -107,7 +107,7 @@ class PartitionedTmpltbank:
             for j in range(-2, int((chi2_max - chi2_min) // bin_spacing + 2)):
                 bank[i][j] = []
                 massbank[i][j] = {}
-                massbank[i][j]["mass1s"] = numpy.array([])
+                massbank[i][j]["mass1s"] = np.array([])
 
         self.massbank = massbank
         self.bank = bank
@@ -244,7 +244,7 @@ class PartitionedTmpltbank:
                 ):
                     if temp_chi2 not in self.massbank[temp_chi1]:
                         self.massbank[temp_chi1][temp_chi2] = {}
-                        self.massbank[temp_chi1][temp_chi2]["mass1s"] = numpy.array([])
+                        self.massbank[temp_chi1][temp_chi2]["mass1s"] = np.array([])
                         self.bank[temp_chi1][temp_chi2] = []
 
     def calc_point_distance(self, chi_coords):
@@ -349,22 +349,22 @@ class PartitionedTmpltbank:
                 continue
 
             # *NOT* the same of .min and .max
-            f_upper = numpy.minimum(point_fupper, curr_bank["freqcuts"])
-            f_other = numpy.maximum(point_fupper, curr_bank["freqcuts"])
+            f_upper = np.minimum(point_fupper, curr_bank["freqcuts"])
+            f_other = np.maximum(point_fupper, curr_bank["freqcuts"])
             # NOTE: freq_idxes is a vector!
-            freq_idxes = numpy.array([self.frequency_map[f] for f in f_upper])
+            freq_idxes = np.array([self.frequency_map[f] for f in f_upper])
             # vecs1 gives a 2x2 vector: idx0 = stored index, idx1 = mu index
             vecs1 = mus[freq_idxes, :]
             # vecs2 gives a 2x2 vector: idx0 = stored index, idx1 = mu index
-            range_idxes = numpy.arange(len(freq_idxes))
+            range_idxes = np.arange(len(freq_idxes))
             vecs2 = curr_bank["mus"][range_idxes, freq_idxes, :]
 
             # Now do the sums
             dists = (vecs1 - vecs2) * (vecs1 - vecs2)
             # This reduces to 1D: idx = stored index
-            dists = numpy.sum(dists, axis=1)
-            norm_upper = numpy.array([self.normalization_map[f] for f in f_upper])
-            norm_other = numpy.array([self.normalization_map[f] for f in f_other])
+            dists = np.sum(dists, axis=1)
+            norm_upper = np.array([self.normalization_map[f] for f in f_upper])
+            norm_other = np.array([self.normalization_map[f] for f in f_other])
             norm_fac = norm_upper / norm_other
             renormed_dists = 1 - (1 - dists) * norm_fac
             curr_min_dist = renormed_dists.min()
@@ -416,26 +416,26 @@ class PartitionedTmpltbank:
                 continue
 
             # *NOT* the same of .min and .max
-            f_upper = numpy.minimum(point_fupper, curr_bank["freqcuts"])
-            f_other = numpy.maximum(point_fupper, curr_bank["freqcuts"])
+            f_upper = np.minimum(point_fupper, curr_bank["freqcuts"])
+            f_other = np.maximum(point_fupper, curr_bank["freqcuts"])
             # NOTE: freq_idxes is a vector!
-            freq_idxes = numpy.array([self.frequency_map[f] for f in f_upper])
+            freq_idxes = np.array([self.frequency_map[f] for f in f_upper])
             # vecs1 gives a 2x2 vector: idx0 = stored index, idx1 = mu index
             vecs1 = mus[freq_idxes, :]
             # vecs2 gives a 2x2 vector: idx0 = stored index, idx1 = mu index
-            range_idxes = numpy.arange(len(freq_idxes))
+            range_idxes = np.arange(len(freq_idxes))
             vecs2 = curr_bank["mus"][range_idxes, freq_idxes, :]
 
             # Now do the sums
             dists = (vecs1 - vecs2) * (vecs1 - vecs2)
             # This reduces to 1D: idx = stored index
-            dists = numpy.sum(dists, axis=1)
+            dists = np.sum(dists, axis=1)
             # I wonder if this line actually speeds things up?
             if (dists > distance_threshold).all():
                 continue
             # This is only needed for close templates, should we prune?
-            norm_upper = numpy.array([self.normalization_map[f] for f in f_upper])
-            norm_other = numpy.array([self.normalization_map[f] for f in f_other])
+            norm_upper = np.array([self.normalization_map[f] for f in f_upper])
+            norm_other = np.array([self.normalization_map[f] for f in f_other])
             norm_fac = norm_upper / norm_other
             renormed_dists = 1 - (1 - dists) * norm_fac
             if (renormed_dists < distance_threshold).any():
@@ -478,42 +478,34 @@ class PartitionedTmpltbank:
         curr_bank = self.massbank[chi1_bin][chi2_bin]
 
         if curr_bank["mass1s"].size:
-            curr_bank["mass1s"] = numpy.append(
-                curr_bank["mass1s"], numpy.array([mass1])
-            )
-            curr_bank["mass2s"] = numpy.append(
-                curr_bank["mass2s"], numpy.array([mass2])
-            )
-            curr_bank["spin1s"] = numpy.append(
-                curr_bank["spin1s"], numpy.array([spin1z])
-            )
-            curr_bank["spin2s"] = numpy.append(
-                curr_bank["spin2s"], numpy.array([spin2z])
-            )
+            curr_bank["mass1s"] = np.append(curr_bank["mass1s"], np.array([mass1]))
+            curr_bank["mass2s"] = np.append(curr_bank["mass2s"], np.array([mass2]))
+            curr_bank["spin1s"] = np.append(curr_bank["spin1s"], np.array([spin1z]))
+            curr_bank["spin2s"] = np.append(curr_bank["spin2s"], np.array([spin2z]))
             if point_fupper is not None:
-                curr_bank["freqcuts"] = numpy.append(
-                    curr_bank["freqcuts"], numpy.array([point_fupper])
+                curr_bank["freqcuts"] = np.append(
+                    curr_bank["freqcuts"], np.array([point_fupper])
                 )
             # Mus needs to append onto axis 0. See below for contents of
             # the mus variable
             if mus is not None:
-                curr_bank["mus"] = numpy.append(
-                    curr_bank["mus"], numpy.array([mus[:, :]]), axis=0
+                curr_bank["mus"] = np.append(
+                    curr_bank["mus"], np.array([mus[:, :]]), axis=0
                 )
         else:
-            curr_bank["mass1s"] = numpy.array([mass1])
-            curr_bank["mass2s"] = numpy.array([mass2])
-            curr_bank["spin1s"] = numpy.array([spin1z])
-            curr_bank["spin2s"] = numpy.array([spin2z])
+            curr_bank["mass1s"] = np.array([mass1])
+            curr_bank["mass2s"] = np.array([mass2])
+            curr_bank["spin1s"] = np.array([spin1z])
+            curr_bank["spin2s"] = np.array([spin2z])
             if point_fupper is not None:
-                curr_bank["freqcuts"] = numpy.array([point_fupper])
+                curr_bank["freqcuts"] = np.array([point_fupper])
             # curr_bank['mus'] is a 3D array
             # NOTE: mu relates to the non-covaried Cartesian coordinate system
             # Axis 0: Template index
             # Axis 1: Frequency cutoff index
             # Axis 2: Mu coordinate index
             if mus is not None:
-                curr_bank["mus"] = numpy.array([mus[:, :]])
+                curr_bank["mus"] = np.array([mus[:, :]])
 
     def add_point_by_masses(self, mass1, mass2, spin1z, spin2z, vary_fupper=False):
         """
@@ -564,11 +556,11 @@ class PartitionedTmpltbank:
         # Get mus and best fupper for this point, if needed
         if vary_fupper:
             mass_dict = {}
-            mass_dict["m1"] = numpy.array([mass1])
-            mass_dict["m2"] = numpy.array([mass2])
-            mass_dict["s1z"] = numpy.array([spin1z])
-            mass_dict["s2z"] = numpy.array([spin2z])
-            freqs = numpy.array(list(self.frequency_map.keys()), dtype=float)
+            mass_dict["m1"] = np.array([mass1])
+            mass_dict["m2"] = np.array([mass2])
+            mass_dict["s1z"] = np.array([spin1z])
+            mass_dict["s2z"] = np.array([spin2z])
+            freqs = np.array(list(self.frequency_map.keys()), dtype=float)
             freq_cutoff = coord_utils.return_nearest_cutoff(
                 self.upper_freq_formula, mass_dict, freqs
             )
@@ -585,7 +577,7 @@ class PartitionedTmpltbank:
                 coord_utils.get_mu_params(lambdas, self.metric_params, freq)
                 for freq in self.frequency_map
             ]
-            mus = numpy.array(mus)
+            mus = np.array(mus)
         else:
             freq_cutoff = None
             mus = None

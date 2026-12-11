@@ -15,7 +15,7 @@
 
 """Jump proposals that use a normal distribution."""
 
-import numpy
+import numpy as np
 from epsie import proposals as epsie_proposals
 from epsie.proposals import Boundaries
 
@@ -206,7 +206,7 @@ def epsie_from_config(cls, cp, section, tag, with_boundaries=False):
     if opts:
         cov = get_variance(params, opts)
     elif with_boundaries:
-        cov = numpy.array([abs(boundaries[p]) / 10.0 for p in params]) ** 2.0
+        cov = np.array([abs(boundaries[p]) / 10.0 for p in params]) ** 2.0
     else:
         cov = None
     args["cov"] = cov
@@ -457,7 +457,7 @@ def get_variance(params, opts, default=1.0):
 
     """
     varfmt = "var_{}"
-    return numpy.array(
+    return np.array(
         [float(opts.pop(varfmt.format(param), default)) for param in params]
     )
 

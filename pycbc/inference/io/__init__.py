@@ -23,7 +23,7 @@ import shutil
 import textwrap
 
 import h5py as _h5py
-import numpy
+import numpy as np
 
 from pycbc import waveform as _waveform
 from pycbc.inference.option_utils import ParseLabelArg, ParseParametersArg
@@ -456,7 +456,7 @@ class PrintFileParams(argparse.Action):
             [
                 name
                 for (name, obj) in _numpy_function_lib.items()
-                if isinstance(obj, numpy.ufunc)
+                if isinstance(obj, np.ufunc)
             ]
         )
         print(textwrap.fill("Available numpy functions:"), end="\n\n")  # noqa: T201

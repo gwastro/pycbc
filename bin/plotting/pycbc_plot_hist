@@ -5,11 +5,11 @@ import argparse
 import sys
 from itertools import cycle
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("Agg")
-from matplotlib import pyplot
+from matplotlib import pyplot as plt
 
 import pycbc
 import pycbc.io
@@ -76,15 +76,15 @@ val = getattr(trigs, args.x_var)
 x_max = args.x_max or val.max() * 1.1
 
 # create a figure to add a histogram
-fig = pyplot.figure(0)
+fig = plt.figure(0)
 
 # command line says to plot triggers around a certain time
 if args.special_time:
     time = trigs.end_time
     val_special = val[abs(time - args.special_time) < 1]
     val_boring = val[abs(time - args.special_time) >= 1]
-    binvals = numpy.linspace(args.x_min, x_max, args.bins, endpoint=True)
-    pyplot.hist(
+    binvals = np.linspace(args.x_min, x_max, args.bins, endpoint=True)
+    plt.hist(
         [val_boring, val_special],
         bins=binvals,
         histtype="stepfilled",
@@ -92,7 +92,7 @@ if args.special_time:
         color=[pycbc.results.ifo_color(ifo), "k"],
         label=["Other times", f"Triggers near {int(args.special_time)}"],
     )
-    pyplot.legend(loc="upper right")
+    plt.legend(loc="upper right")
 
 # command line says to plot triggers in each background bin
 elif args.background_bins:
@@ -122,7 +122,7 @@ elif args.background_bins:
     loc_bin_vals = [vals[vals < x_max] for vals in loc_bin_vals]
 
     # plot histograms
-    pyplot.hist(
+    plt.hist(
         loc_bin_vals,
         bins=args.bins,
         histtype="step",
@@ -130,10 +130,10 @@ elif args.background_bins:
         label=loc_bin_keys,
         color=loc_bin_colors,
     )
-    pyplot.legend(loc="upper right")
+    plt.legend(loc="upper right")
 
     # plot overflow bin
-    rects = pyplot.bar(
+    rects = plt.bar(
         num_bins * [x_max + 0.05],
         loc_bin_overflows,
         0.5,
@@ -144,7 +144,7 @@ elif args.background_bins:
     # write text for overflow bin
     text_left = rects[0].get_x()
     text_height = 1.10 * max([rect.get_height() for rect in rects])
-    pyplot.text(text_left, text_height, f"{x_max}+")
+    plt.text(text_left, text_height, f"{x_max}+")
 
 # plot all triggers in a single label
 else:
@@ -153,24 +153,24 @@ else:
     )
 
 # format plot
-ax = pyplot.gca()
+ax = plt.gca()
 ax.set_yscale("log")
-pyplot.ylabel("Number of triggers")
-pyplot.xlabel(args.x_var)
-pyplot.ylim(ymin=0.1)
+plt.ylabel("Number of triggers")
+plt.xlabel(args.x_var)
+plt.ylim(ymin=0.1)
 
 # set x lower limit on plot
 if args.x_min:
-    pyplot.xlim(xmin=args.x_min)
+    plt.xlim(xmin=args.x_min)
 
 # set x upper limit on plot
 if args.x_max:
-    overflow = 1 if len(numpy.where(val > args.x_max)[0]) else 0
+    overflow = 1 if len(np.where(val > args.x_max)[0]) else 0
 
-    pyplot.xlim(xmax=args.x_max + overflow)
+    plt.xlim(xmax=args.x_max + overflow)
 
 # add a grid to the plot
-pyplot.grid()
+plt.grid()
 
 # add meta data and save figure
 pycbc.results.save_fig_with_metadata(

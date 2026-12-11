@@ -29,7 +29,7 @@ packages for parameter estimation.
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 from pycbc.distributions import read_constraints_from_config
 from pycbc.inference.io import MultinestFile, validate_checkpoint_files
@@ -93,7 +93,7 @@ class MultinestSampler(BaseSampler):
         self._constraints = constraints
         self._nlivepoints = nlivepoints
         self._ndim = len(model.variable_params)
-        self._random_state = numpy.random.get_state()
+        self._random_state = np.random.get_state()
         self._checkpoint_interval = checkpoint_interval
         self._ztol = evidence_tolerance
         self._eff = sampling_efficiency
@@ -176,7 +176,7 @@ class MultinestSampler(BaseSampler):
             # evaluate the posterior so that the current stats are set
             _ = self.model.logposterior
             stats.append(self.model.get_current_stats())
-        stats = numpy.array(stats)
+        stats = np.array(stats)
         return {s: stats[:, i] for i, s in enumerate(self.model.default_stats)}
 
     def get_posterior_samples(self):
@@ -185,7 +185,7 @@ class MultinestSampler(BaseSampler):
         multinest.
         """
         post_file = self.backup_file[:-9] + "-post_equal_weights.dat"
-        return numpy.loadtxt(post_file, ndmin=2)
+        return np.loadtxt(post_file, ndmin=2)
 
     def check_if_finished(self):
         """
@@ -193,9 +193,9 @@ class MultinestSampler(BaseSampler):
         stopping criterion has been reached.
         """
         resume_file = self.backup_file[:-9] + "-resume.dat"
-        current_vol, _, _ = numpy.loadtxt(resume_file, skiprows=6, unpack=True)
+        current_vol, _, _ = np.loadtxt(resume_file, skiprows=6, unpack=True)
         maxloglike = max(self.get_posterior_samples()[:, -1])
-        logz_remain = numpy.exp(maxloglike + numpy.log(current_vol) - self.logz)
+        logz_remain = np.exp(maxloglike + np.log(current_vol) - self.logz)
         logger.info("Estimate of remaining logZ is %s", logz_remain)
         return logz_remain < self._ztol
 
@@ -218,7 +218,7 @@ class MultinestSampler(BaseSampler):
         with self.io(filename, "r") as f_p:
             rstate = f_p.read_random_state()
         # set the numpy random state
-        numpy.random.set_state(rstate)
+        np.random.set_state(rstate)
         # set sampler's generator to the same state
         self._random_state = rstate
 
@@ -236,7 +236,7 @@ class MultinestSampler(BaseSampler):
         if self._constraints is not None and not all(
             c(params) for c in self._constraints
         ):
-            return -numpy.inf
+            return -np.inf
         self.model.update(**params)
         return self.model.loglikelihood
 
@@ -284,7 +284,7 @@ class MultinestSampler(BaseSampler):
                 importance_nested_sampling=self._ins,
                 max_iter=iterinterval,
                 n_iter_before_update=iterinterval,
-                seed=numpy.random.randint(0, 1e6),
+                seed=np.random.randint(0, 1e6),
                 outputfiles_basename=outputfiles_basename,
                 multimodal=False,
                 verbose=True,

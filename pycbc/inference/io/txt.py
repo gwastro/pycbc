@@ -17,7 +17,7 @@ This modules defines functions for reading and samples that the
 inference samplers generate and are stored in an ASCII TXT file.
 """
 
-import numpy
+import numpy as np
 
 
 class InferenceTXTFile:
@@ -67,7 +67,7 @@ class InferenceTXTFile:
         """
         delimiter = delimiter if delimiter is not None else cls.delimiter
         header = delimiter.join(labels)
-        numpy.savetxt(
+        np.savetxt(
             output_file,
             samples,
             comments=cls.comments,

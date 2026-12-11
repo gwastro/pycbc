@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 """Plot variation in PSD"""
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 import math
 import sys
 
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 import pycbc.filter
 import pycbc.results
@@ -51,7 +51,7 @@ for psd_file in args.psd_files:
     flow = f.attrs["low_frequency_cutoff"]
     keys = f[ifo + "/psds"].keys()
     start, end = f[ifo + "/start_time"][:], f[ifo + "/end_time"][:]
-    seglen = numpy.subtract(end, start)
+    seglen = np.subtract(end, start)
     tott = sum(seglen)
     f.close()
     ranges = {}
@@ -61,12 +61,12 @@ for psd_file in args.psd_files:
         name = ifo + "/psds/" + str(i)
         psd = pycbc.types.load_frequencyseries(psd_file, group=name)
         delta_t = 1.0 / ((len(psd) - 1) * 2 * psd.delta_f)
-        out = pycbc.types.zeros(len(psd), dtype=numpy.complex64)
+        out = pycbc.types.zeros(len(psd), dtype=np.complex64)
 
         for mi, mf, dm, apx in zip(
             args.min_mtot, args.max_mtot, args.d_mtot, args.approximant, strict=True
         ):
-            for M in numpy.arange(mi, mf, dm):
+            for M in np.arange(mi, mf, dm):
                 htilde = pycbc.waveform.get_waveform_filter(
                     out,
                     mass1=M / 2.0,
@@ -77,7 +77,7 @@ for psd_file in args.psd_files:
                     delta_t=delta_t,
                     distance=1.0 / pycbc.DYN_RANGE_FAC,
                 )
-                htilde = htilde.astype(numpy.complex64)
+                htilde = htilde.astype(np.complex64)
                 sigma = pycbc.filter.sigma(htilde, psd=psd, low_frequency_cutoff=flow)
                 horizon_distance = sigma / canonical_snr
                 inspiral_range = horizon_distance / 2.26
@@ -87,9 +87,9 @@ for psd_file in args.psd_files:
                 else:
                     ranges[M] = [inspiral_range]
 
-    for M in numpy.arange(mi, mf, dm):
-        mean = numpy.average(ranges[M], weights=seglen)
-        variance = numpy.average((ranges[M] - mean) ** 2, weights=seglen)
+    for M in np.arange(mi, mf, dm):
+        mean = np.average(ranges[M], weights=seglen)
+        variance = np.average((ranges[M] - mean) ** 2, weights=seglen)
         stddev = math.sqrt(variance)
         avg_range.append(mean), rangerr.append(stddev), mbin.append(M)
 

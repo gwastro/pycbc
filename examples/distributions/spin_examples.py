@@ -1,5 +1,5 @@
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 import pycbc.coordinates as co
 from pycbc import distributions
@@ -26,7 +26,7 @@ uniform_solid_angle_distribution = distributions.UniformSolidAngle(
 solid_angle_samples = uniform_solid_angle_distribution.rvs(size=500000)
 
 # Make spins with unit length for coordinate transformation below.
-spin_mag = numpy.ndarray(shape=(500000), dtype=float)
+spin_mag = np.ndarray(shape=(500000), dtype=float)
 
 for i in range(500000):
     spin_mag[i] = 1.0

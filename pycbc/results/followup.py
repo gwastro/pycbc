@@ -34,11 +34,11 @@ time series.
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
 if "matplotlib.backends" not in sys.modules:
-    matplotlib.use("agg")
+    mpl.use("agg")
     from matplotlib import pyplot as plt
 import mpld3
 import mpld3.plugins
@@ -82,13 +82,13 @@ def columns_from_file_list(file_list, columns, ifo, start, end):
         f = HFile(trig_file.storage_path, "r")
 
         time = f["end_time"][:]
-        pick = numpy.logical_and(time < end, time > start)
-        pick_loc = numpy.where(pick)[0]
+        pick = np.logical_and(time < end, time > start)
+        pick_loc = np.where(pick)[0]
 
         for col in columns:
             if col not in trig_dict:
                 trig_dict[col] = []
-            trig_dict[col] = numpy.concatenate([trig_dict[col], f[col][:][pick_loc]])
+            trig_dict[col] = np.concatenate([trig_dict[col], f[col][:][pick_loc]])
 
     return trig_dict
 
@@ -155,7 +155,7 @@ def times_to_links(times, window, tag, base=None):
 
 def get_gracedb_search_link(time):
     # Set up a search string for a 3s window around the coincidence
-    gdb_search_query = f"{numpy.floor(time) - 1:.0f}+..+{numpy.ceil(time) + 1:.0f}"
+    gdb_search_query = f"{np.floor(time) - 1:.0f}+..+{np.ceil(time) + 1:.0f}"
     gdb_search_url = (
         f"https://gracedb.ligo.org/search/?query={gdb_search_query}&query_type=S"
     )
