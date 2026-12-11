@@ -860,7 +860,7 @@ def create_multidim_plot(
             else:
                 cmap_norm = colors.Normalize(vmin=vmin, vmax=vmax)
 
-            plt = ax.scatter(
+            scatter = ax.scatter(
                 x=samples[px],
                 y=samples[py],
                 c=zvals,
@@ -941,7 +941,7 @@ def create_multidim_plot(
         scale_fac = get_scale_fac(fig)
         fig.subplots_adjust(right=0.85, wspace=0.03)
         cbar_ax = fig.add_axes([0.9, 0.1, 0.03, 0.8])
-        cb = fig.colorbar(plt, cax=cbar_ax)
+        cb = fig.colorbar(scatter, cax=cbar_ax)
         if cbar_label is not None:
             cb.set_label(cbar_label, fontsize=12 * scale_fac)
         cb.ax.tick_params(labelsize=8 * scale_fac)
