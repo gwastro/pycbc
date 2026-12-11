@@ -551,7 +551,6 @@ if len(veto_fit) > 0:
 
     # For an exponential fit 1/alpha is linear in the trigger statistic values
     # so calculating weighted sums or averages of 1/alpha is appropriate
-
     invalpha_veto = 1.0 / alpha_veto
 
     # convert the sum above into a mean
