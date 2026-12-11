@@ -125,6 +125,23 @@ fi
 rm -rf ./output
 
 
+# Rewrite the fit_coeffs files periodically while PyCBC Live runs, so that
+# the statistic refresh threads have changed files to load. The fit values
+# are unchanged, so the results are not affected.
+function update_fit_coeffs {
+    local version=1
+    while true
+    do
+        sleep 30
+        echo -e "\\n\\n>> [`date`] Rewriting fit coefficient files"
+        python make_fit_coeffs.py --file-version ${version}
+        version=$((version + 1))
+    done
+}
+update_fit_coeffs &
+fit_update_pid=$!
+trap "kill ${fit_update_pid} 2> /dev/null || true" EXIT
+
 echo -e "\\n\\n>> [`date`] Running PyCBC Live"
 
 
@@ -194,6 +211,8 @@ python -m mpi4py `which pycbc_live` \
   normalize_fit_rate \
 --statistic-keywords \
   alpha_below_thresh:6 \
+--statistic-refresh-rate 20 \
+--fail-on-thread-error \
 --statistic-files \
   statHL.hdf \
   statHV.hdf \
@@ -241,6 +260,9 @@ python -m mpi4py `which pycbc_live` \
 #   --snr-opt-pso-c2 2.0 \
 #   --snr-opt-pso-w 0.01 \
 #   --snr-opt-include-candidate " \
+
+# stop rewriting the fit coefficient files
+kill ${fit_update_pid} 2> /dev/null || true
 
 # note that, at this point, some SNR optimization processes may still be
 # running, so the checks below may ignore their results
