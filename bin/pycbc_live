@@ -1353,14 +1353,15 @@ pycbc.init_logging(
     format=f"%(asctime)s {platform.node()} {MPI.COMM_WORLD.Get_rank()} %(message)s",
 )
 
-# Exceptions raised in background threads in this process
+# First exception raised in a background thread in this process
 thread_errors = []
 
 
 def log_thread_exception(hook_args):
     """
     Log uncaught exceptions from background threads through the logger, and
-    record them so that the main loop can stop if --fail-on-thread-error is set
+    record the first one so that the analysis can stop if
+    --fail-on-thread-error is set
     """
     thread_name = hook_args.thread.name if hook_args.thread else "unknown"
     logger.critical(
@@ -1368,10 +1369,23 @@ def log_thread_exception(hook_args):
         thread_name,
         exc_info=(hook_args.exc_type, hook_args.exc_value, hook_args.exc_traceback),
     )
-    thread_errors.append((thread_name, hook_args.exc_value))
+    if not thread_errors:
+        thread_errors.append((thread_name, hook_args.exc_value))
 
 
 threading.excepthook = log_thread_exception
+
+
+def check_thread_errors():
+    """
+    Raise the first background thread exception if --fail-on-thread-error
+    is set
+    """
+    if args.fail_on_thread_error and thread_errors:
+        failed_thread, thread_exc = thread_errors[0]
+        msg = f"Thread {failed_thread} failed and --fail-on-thread-error is set"
+        raise RuntimeError(msg) from thread_exc
+
 
 ctx = scheme.from_cli(args)
 fft.from_cli(args)
@@ -1554,10 +1568,7 @@ with ctx:
     psd_var_filts = dict.fromkeys(evnt.trigg_ifos)
 
     while data_end() < args.end_time:
-        if args.fail_on_thread_error and thread_errors:
-            failed_thread, thread_exc = thread_errors[0]
-            msg = f"Thread {failed_thread} failed and --fail-on-thread-error is set"
-            raise RuntimeError(msg) from thread_exc
+        check_thread_errors()
 
         t1 = pycbc.gps_now()
         logger.info("Analyzing from %s", data_end())
@@ -1817,5 +1828,14 @@ if evnt.rank == 1:
 
 if args.enable_profiling is not None and evnt.rank == args.enable_profiling:
     pr.dump_stats(f"profiling_rank_{evnt.rank:03d}")
+
+if args.fail_on_thread_error:
+    # Wait for remaining non-daemon threads, such as GraceDB uploads, so that
+    # their errors are also checked
+    for thread in threading.enumerate():
+        if thread is not threading.current_thread() and not thread.daemon:
+            logger.debug("Waiting for thread %s to finish", thread.name)
+            thread.join()
+    check_thread_errors()
 
 logger.info("Exiting as the end time has been reached")

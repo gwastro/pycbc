@@ -55,7 +55,30 @@ def make_live_object(cls, stat_calculator, fail_on_thread_error):
     obj.time_stat_refreshed = 0
     obj.refresh_exception = None
     obj.fail_on_thread_error = fail_on_thread_error
+    obj.stop_refresh = threading.Event()
     return obj
+
+
+@pytest.fixture
+def run_refresh():
+    """
+    Start refresh threads for live objects, and stop and join them when the
+    test finishes so that no thread outlives its test
+    """
+    started = []
+
+    def start(obj):
+        thread = threading.Thread(target=obj.refresh_statistic, daemon=True)
+        started.append((obj, thread))
+        thread.start()
+        return thread
+
+    yield start
+
+    for obj, thread in started:
+        obj.stop_refresh_thread()
+        thread.join(5)
+        assert not thread.is_alive()
 
 
 def call_analysis(obj):
@@ -98,10 +121,9 @@ def test_exp_fit_refresh_updates_fits(exp_fit_files):
 
 
 @pytest.mark.parametrize("cls", LIVE_CLASSES)
-def test_refresh_failure_raised_with_fail_on_thread_error(cls):
+def test_refresh_failure_raised_with_fail_on_thread_error(cls, run_refresh):
     obj = make_live_object(cls, FailingStatistic(), fail_on_thread_error=True)
-    thread = threading.Thread(target=obj.refresh_statistic, daemon=True)
-    thread.start()
+    thread = run_refresh(obj)
     thread.join(5)
 
     assert not thread.is_alive()
@@ -111,11 +133,10 @@ def test_refresh_failure_raised_with_fail_on_thread_error(cls):
 
 
 @pytest.mark.parametrize("cls", LIVE_CLASSES)
-def test_refresh_failure_retried_without_fail_on_thread_error(cls):
+def test_refresh_failure_retried_without_fail_on_thread_error(cls, run_refresh):
     FailingStatistic.calls = 0
     obj = make_live_object(cls, FailingStatistic(), fail_on_thread_error=False)
-    thread = threading.Thread(target=obj.refresh_statistic, daemon=True)
-    thread.start()
+    thread = run_refresh(obj)
 
     # Each refresh cycle sleeps for at least one second
     deadline = time.time() + 10

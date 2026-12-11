@@ -983,6 +983,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         self.stat_calculator_lock = threading.Lock()
         self.refresh_exception = None
         self.fail_on_thread_error = fail_on_thread_error
+        self.stop_refresh = threading.Event()
         self.statistic_refresh_rate = statistic_refresh_rate
 
         self.timeslide_interval = timeslide_interval
@@ -1742,6 +1743,12 @@ class LiveCoincTimeslideBackgroundEstimator:
                 self.stat_calculator = previous
                 raise
 
+    def stop_refresh_thread(self):
+        """
+        Ask the statistic refresh thread to stop after its current check
+        """
+        self.stop_refresh.set()
+
     def start_refresh_thread(self):
         """
         Start a thread managing whether the stat_calculator will be updated
@@ -1761,7 +1768,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         """
         Function to refresh the stat_calculator at regular intervals
         """
-        while True:
+        while not self.stop_refresh.is_set():
             # How long since the statistic was last updated?
             since_stat_refresh = timemod.time() - self.time_stat_refreshed
             if since_stat_refresh > self.statistic_refresh_rate:
@@ -1782,8 +1789,9 @@ class LiveCoincTimeslideBackgroundEstimator:
                         # Stop refreshing; the analysis raises this error
                         self.refresh_exception = exc
                         return
-            # Sleep one second for safety
-            timemod.sleep(1)
+            # Sleep one second for safety, waking early if asked to stop
+            if self.stop_refresh.wait(1):
+                return
             # Now include the time it took the check / update the statistic
             since_stat_refresh = timemod.time() - self.time_stat_refreshed
             logger.debug(
@@ -1791,7 +1799,8 @@ class LiveCoincTimeslideBackgroundEstimator:
                 ppdets(self.ifos, "-"),
                 self.statistic_refresh_rate - since_stat_refresh,
             )
-            timemod.sleep(max(self.statistic_refresh_rate - since_stat_refresh + 1, 0))
+            wait_time = self.statistic_refresh_rate - since_stat_refresh + 1
+            self.stop_refresh.wait(max(wait_time, 0))
 
 
 __all__ = [
