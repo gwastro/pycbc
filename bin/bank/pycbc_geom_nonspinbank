@@ -25,7 +25,7 @@ import copy
 import logging
 import math
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.psd
@@ -93,7 +93,7 @@ if opts.psd_estimation:
 
 # Set random seed if needed
 if opts.random_seed is not None:
-    numpy.random.seed(opts.random_seed)
+    np.random.seed(opts.random_seed)
 
 # If we are going to use h(t) to estimate a PSD we need h(t)
 if opts.psd_estimation:
@@ -107,7 +107,7 @@ logger.info("Obtaining PSD")
 # FIXME: Revisit the following!
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
-nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
+nyquist_freq = 2 ** np.ceil(np.log2(opts.f_upper))
 num_samples = round(nyquist_freq / opts.delta_f) + 1
 
 psd = pycbc.psd.from_cli(
@@ -132,8 +132,8 @@ logger.info("Calculating covariance matrix")
 vals = tmpltbank.estimate_mass_range(
     1000000, mass_range_params, metric_params, metric_params.f_upper, covary=False
 )
-cov = numpy.cov(vals)
-evals_cv, evecs_cv = numpy.linalg.eig(cov)
+cov = np.cov(vals)
+evals_cv, evecs_cv = np.linalg.eig(cov)
 evecs_cv_dict = {}
 evecs_cv_dict[metric_params.f_upper] = evecs_cv
 metric_params.evecs_cv = evecs_cv_dict
@@ -256,8 +256,8 @@ if lower_1d_boundary is not None:
     v1s.extend(tempv1s)
     v2s.extend(tempv2s)
 
-v1s = numpy.array(v1s)
-v2s = numpy.array(v2s)
+v1s = np.array(v1s)
+v2s = np.array(v2s)
 
 logger.info("%d points in the lattice", len(v1s))
 
@@ -281,8 +281,8 @@ r_xis = tmpltbank.get_cov_params(
     r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params, metric_params.f_upper
 )
 
-xis = (numpy.array(r_xis)).T
-phys_masses = numpy.array([r_totmass, r_eta, r_spin1z, r_spin2z])
+xis = (np.array(r_xis)).T
+phys_masses = np.array([r_totmass, r_eta, r_spin1z, r_spin2z])
 phys_masses = phys_masses.T
 
 # Sort the xis for easy access
@@ -335,7 +335,7 @@ for v1, v2 in zip(v1s, v2s, strict=True):
             if j not in sorted_bins[i]:
                 continue
             phys_bin = [i, j]
-            points = numpy.array(sorted_bins[phys_bin[0]][phys_bin[1]])
+            points = np.array(sorted_bins[phys_bin[0]][phys_bin[1]])
             dist = (v1 - points[:, 1]) ** 2 + (v2 - points[:, 2]) ** 2
             break
         if phys_bin:

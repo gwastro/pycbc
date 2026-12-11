@@ -1,5 +1,5 @@
-import matplotlib.pyplot as pp
-import numpy
+import matplotlib.pyplot as plt
+import numpy as np
 
 import pycbc.waveform
 from pycbc.types import TimeSeries
@@ -10,11 +10,11 @@ def test_waveform(**args):
     dt = args["delta_t"]  # Required parameter
     fpeak = args["fpeak"]  # A new parameter for my model
 
-    t = numpy.arange(0, 10, dt)
+    t = np.arange(0, 10, dt)
     f = t / t.max() * (fpeak - flow) + flow
     a = t
 
-    wf = numpy.exp(2.0j * numpy.pi * f * t) * a
+    wf = np.exp(2.0j * np.pi * f * t) * a
 
     # Return product should be a pycbc time series in this case for
     # each GW polarization
@@ -36,14 +36,14 @@ pycbc.waveform.add_custom_waveform("test", test_waveform, "time", force=True)
 hp, hc = pycbc.waveform.get_td_waveform(
     approximant="test", f_lower=20, fpeak=50, delta_t=1.0 / 4096
 )
-pp.figure(0)
-pp.plot(hp.sample_times, hp)
-pp.xlabel("Time (s)")
+plt.figure(0)
+plt.plot(hp.sample_times, hp)
+plt.xlabel("Time (s)")
 
-pp.figure(1)
+plt.figure(1)
 hf = hp.to_frequencyseries()
-pp.plot(hf.sample_frequencies, hf.real())
-pp.xlabel("Frequency (Hz)")
-pp.xscale("log")
-pp.xlim(20, 100)
-pp.show()
+plt.plot(hf.sample_frequencies, hf.real())
+plt.xlabel("Frequency (Hz)")
+plt.xscale("log")
+plt.xlim(20, 100)
+plt.show()

@@ -29,7 +29,7 @@ compact binary mergers
 
 import logging
 
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -237,5 +237,5 @@ class Catalog:
         ]
         if return_errors:
             value, merror, perror = zip(*v, strict=True)
-            return numpy.array(value), numpy.array(merror), numpy.array(perror)
-        return numpy.array(v)
+            return np.array(value), np.array(merror), np.array(perror)
+        return np.array(v)

@@ -25,7 +25,7 @@ import shutil
 import sys
 
 import h5py
-import numpy
+import numpy as np
 import tqdm
 from gwdatafind.utils import filename_metadata
 
@@ -57,15 +57,15 @@ def slice_hdf5(inputfile, outfile, include, verbose=False):
 
     Here ``include`` should be an index array
     """
-    include = numpy.array(include, copy=False)
-    nevents = include.sum() if include.dtype == numpy.bool_ else include.size
+    include = np.array(include, copy=False)
+    nevents = include.sum() if include.dtype == np.bool_ else include.size
 
     with HFile(inputfile, "r") as h5in:
         ifos = [k for k in h5in if k != "network"]
 
         # find which single-ifo events to keep
         ifo_index = {
-            ifo: numpy.unique(
+            ifo: np.unique(
                 h5in[f"network/{ifo}_event_id"][:][include],
             )
             for ifo in ifos
@@ -95,7 +95,7 @@ def slice_hdf5(inputfile, outfile, include, verbose=False):
                         h5in.copy(h5in[old.name], h5out, old.name)
                         bar.update()
             for ifo in ifos:
-                idx = numpy.isin(h5in[ifo]["event_id"][()], ifo_index[ifo])
+                idx = np.isin(h5in[ifo]["event_id"][()], ifo_index[ifo])
                 for old in h5in[ifo].values():
                     if isinstance(old, h5py.Dataset):
                         h5out.create_dataset(
@@ -181,7 +181,7 @@ if not all_times.size:
 
 # -- cluster ------------------------------------
 
-unique_slide_ids = numpy.unique(slide_ids)
+unique_slide_ids = np.unique(slide_ids)
 max_slide_id = max(unique_slide_ids)
 logger.info(
     "Clustering %d triggers from %d slides", len(slide_ids), len(unique_slide_ids)
@@ -189,7 +189,7 @@ logger.info(
 
 for slide_id in unique_slide_ids:
     # indices to slice current slide
-    slide_id_pos = numpy.where(slide_ids == slide_id)[0]
+    slide_id_pos = np.where(slide_ids == slide_id)[0]
     # all time and snr values for the current slide
     time = all_times[slide_id_pos]
     snr = all_snrs[slide_id_pos]
@@ -197,8 +197,8 @@ for slide_id in unique_slide_ids:
     # generate clustering bins
     nbins = int((end - start) // win + 1)
     bins = [[] for i in range(nbins)]
-    loudsnr = numpy.zeros(nbins)
-    loudtime = numpy.zeros(nbins)
+    loudsnr = np.zeros(nbins)
+    loudtime = np.zeros(nbins)
     # list to index clusters for current slide
     clusters = []
 
@@ -307,6 +307,6 @@ logger.info("Total clustered triggers: %d", len(all_clusters))
 slice_hdf5(
     args.trig_file,
     outfile,
-    numpy.asarray(all_clusters),
+    np.asarray(all_clusters),
     verbose=args.verbose,
 )

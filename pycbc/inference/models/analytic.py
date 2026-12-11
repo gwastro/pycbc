@@ -20,8 +20,7 @@ log likelihood.
 
 import logging
 
-import numpy
-import numpy.random
+import numpy as np
 from scipy import stats
 
 from .base import BaseModel
@@ -122,8 +121,8 @@ class TestEggbox(BaseModel):
         """Returns the log pdf of the eggbox function."""
         return (
             2
-            + numpy.prod(
-                numpy.cos([self.current_params[p] / 2.0 for p in self.variable_params])
+            + np.prod(
+                np.cos([self.current_params[p] / 2.0 for p in self.variable_params])
             )
         ) ** 5
 
@@ -198,13 +197,11 @@ class TestVolcano(BaseModel):
     def _loglikelihood(self):
         """Returns the log pdf of the 2D volcano function."""
         p = [self.current_params[p] for p in self.variable_params]
-        r = numpy.sqrt(p[0] ** 2 + p[1] ** 2)
+        r = np.sqrt(p[0] ** 2 + p[1] ** 2)
         mu, sigma = 5.0, 2.0
         return 25 * (
-            numpy.exp(-r / 35)
-            + 1
-            / (sigma * numpy.sqrt(2 * numpy.pi))
-            * numpy.exp(-0.5 * ((r - mu) / sigma) ** 2)
+            np.exp(-r / 35)
+            + 1 / (sigma * np.sqrt(2 * np.pi)) * np.exp(-0.5 * ((r - mu) / sigma) ** 2)
         )
 
 
@@ -261,11 +258,11 @@ class TestPosterior(BaseModel):
         inf_file = loadfile(posterior_file)
         logger.info("reading samples")
         samples = inf_file.read_samples(variable_params)
-        samples = numpy.array([samples[v] for v in variable_params])
+        samples = np.array([samples[v] for v in variable_params])
 
         # choose only the requested amount of samples
-        idx = numpy.arange(0, samples.shape[-1])
-        idx = numpy.random.choice(idx, size=int(nsamples), replace=False)
+        idx = np.arange(0, samples.shape[-1])
+        idx = np.random.choice(idx, size=int(nsamples), replace=False)
         samples = samples[:, idx]
 
         logger.info("making kde with %s samples", samples.shape[-1])
@@ -274,6 +271,6 @@ class TestPosterior(BaseModel):
 
     def _loglikelihood(self):
         """Returns the log pdf of the test posterior kde"""
-        p = numpy.array([self.current_params[p] for p in self.variable_params])
+        p = np.array([self.current_params[p] for p in self.variable_params])
         logpost = self.kde.logpdf(p)
         return float(logpost[0])

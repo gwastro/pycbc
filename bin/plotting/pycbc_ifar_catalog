@@ -20,7 +20,7 @@ import logging
 import sys
 
 import matplotlib as mpl
-import numpy
+import numpy as np
 
 mpl.use("Agg")
 from matplotlib import pyplot as plt
@@ -142,15 +142,15 @@ if h_inc_back_num > h_iterations:
 
 # get foreground IFAR values and cumulative number for each IFAR value
 if h_inc_back_num >= 0 and h_iterations is not None and h_iterations != 0:
-    fore_ifar = numpy.array([])
-    supp_fore_ifar = numpy.array([])
+    fore_ifar = np.array([])
+    supp_fore_ifar = np.array([])
     for f in trigf:
         ifar = f[f"foreground_h{h_inc_back_num}/{ifar_str}"][:]
         # Get ifar of hierarchically removed foreground triggers
         supp_ifar = f["foreground/" + ifar_str][:]
         # increment arrays to be plotted
-        fore_ifar = numpy.append(fore_ifar, ifar)
-        supp_fore_ifar = numpy.append(supp_fore_ifar, supp_ifar)
+        fore_ifar = np.append(fore_ifar, ifar)
+        supp_fore_ifar = np.append(supp_fore_ifar, supp_ifar)
 
     # Use to plot hierarchically removed foreground triggers
     # on the plot and correct the cumulative number at IFAR level
@@ -158,11 +158,11 @@ if h_inc_back_num >= 0 and h_iterations is not None and h_iterations != 0:
     idx_start = len(supp_fore_ifar) - h_inc_back_num
 
     h_rm_ifar = hrm_sorted[idx_start:]
-    h_rm_cumnum = numpy.arange(len(h_rm_ifar), 0, -1)
+    h_rm_cumnum = np.arange(len(h_rm_ifar), 0, -1)
 else:
-    fore_ifar = numpy.array([])
+    fore_ifar = np.array([])
     for f in trigf:
-        fore_ifar = numpy.append(fore_ifar, f["foreground/" + ifar_str][:])
+        fore_ifar = np.append(fore_ifar, f["foreground/" + ifar_str][:])
 
 if opts.remove_threshold is not None and opts.truncate_threshold is not None:
     raise RuntimeError("Can't both remove and truncate foreground events!")
@@ -172,12 +172,12 @@ if opts.remove_threshold is not None:
 
 sortifar = fore_ifar.argsort()
 fore_ifar = fore_ifar[sortifar]
-fore_cumnum = numpy.arange(len(fore_ifar), 0, -1)
+fore_cumnum = np.arange(len(fore_ifar), 0, -1)
 
 # get expected (noise-only) foreground IFAR values and cumulative number for
 # each IFAR value
-expected_ifar = numpy.logspace(
-    -4.0, numpy.log10(opts.truncate_threshold or 10000), num=1000, base=10.0
+expected_ifar = np.logspace(
+    -4.0, np.log10(opts.truncate_threshold or 10000), num=1000, base=10.0
 )
 fg_time = 0
 for f in trigf:
@@ -254,7 +254,7 @@ plt.fill_between(plotifar, upper[3], upper[4], facecolor="k", alpha=0.15)
 if opts.open_box:
     if opts.truncate_threshold:
         over_trunc = fore_ifar > opts.truncate_threshold
-        fore_ifar[over_trunc] = numpy.ones(over_trunc.sum()) * opts.truncate_threshold
+        fore_ifar[over_trunc] = np.ones(over_trunc.sum()) * opts.truncate_threshold
         for i in fore_cumnum[over_trunc]:
             plt.arrow(
                 opts.truncate_threshold,

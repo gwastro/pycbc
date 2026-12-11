@@ -10,7 +10,7 @@ from multiprocessing.dummy import threading
 
 import certifi
 import lal
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
 
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 def _single_value(value):
     """Return a Python scalar from scalar or single-element array input."""
-    return numpy.asarray(value).item()
+    return np.asarray(value).item()
 
 
 def insert_gracedb_option_group(parser):
@@ -215,7 +215,7 @@ class CandidateForGraceDB:
 
         # Set merger time to the mean of trigger peaks over coinc_results ifos
         self.merger_time = (
-            numpy.mean(
+            np.mean(
                 [coinc_results[f"foreground/{ifo}/end_time"] for ifo in self.et_ifos]
             )
             + self.time_offset
@@ -255,7 +255,7 @@ class CandidateForGraceDB:
                 len(psd) - kmin,
             )
             fseries.data.data = (
-                psd.numpy()[kmin:].astype(numpy.float64) / pycbc.DYN_RANGE_FAC**2.0
+                psd.numpy()[kmin:].astype(np.float64) / pycbc.DYN_RANGE_FAC**2.0
             )
             psds_lal[ifo] = fseries
         make_psd_xmldoc(psds_lal, outdoc)
@@ -558,7 +558,7 @@ class CandidateForGraceDB:
             # Additionally save the PSDs into the snr_series file
             for ifo in sorted(self.psds):
                 # Undo dynamic range factor
-                curr_psd = self.psds[ifo].astype(numpy.float64)
+                curr_psd = self.psds[ifo].astype(np.float64)
                 curr_psd /= pycbc.DYN_RANGE_FAC**2.0
                 curr_psd.save(snr_series_fname, group=f"{ifo}/psd")
 

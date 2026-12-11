@@ -28,7 +28,7 @@ These are the unittests for pycbc.inference.models
 import copy
 import unittest
 
-import numpy
+import numpy as np
 from scipy import special
 from utils import simple_exit
 
@@ -321,15 +321,15 @@ class TestWaveformErrors(unittest.TestCase):
         # check that the model works
         if check_pass:
             model.update(**self.pass_params)
-            self.assertTrue(numpy.isfinite(model.loglr))
+            self.assertTrue(np.isfinite(model.loglr))
         # check that a no waveform error is caught correctly
         if check_nowf:
             model.update(**self.nowf_params)
-            self.assertEqual(model.loglr, -numpy.inf)
+            self.assertEqual(model.loglr, -np.inf)
         # check that a failed waveform is caught correctly
         if check_failed:
             model.update(**self.fail_params)
-            self.assertEqual(model.loglr, -numpy.inf)
+            self.assertEqual(model.loglr, -np.inf)
         # check that an error is raised if ignore_failed_waveforms is False
         if check_raises:
             model.ignore_failed_waveforms = False
@@ -488,8 +488,8 @@ class TestMarginalizedPolModels(unittest.TestCase):
         margpol_model.update(**params)
         margpol_logl = margpol_model.loglikelihood
         # Numerically integrate the loglikelihood over polarizations
-        logls = numpy.zeros(len(polarization_samples))
-        norm = numpy.log(len(logls))
+        logls = np.zeros(len(polarization_samples))
+        norm = np.log(len(logls))
         for ii, pol in enumerate(polarization_samples):
             params["polarization"] = pol
             orig_model.update(**params)
@@ -717,7 +717,7 @@ class TestBruteTotalMassMarginalize(unittest.TestCase):
 
     def _regenerated_loglrs(self, base, q):
         """loglr at each point of the grid, regenerating the waveform."""
-        logls = numpy.zeros(len(self.mtotal_grid))
+        logls = np.zeros(len(self.mtotal_grid))
         for ii, mtotal in enumerate(self.mtotal_grid):
             base.update(
                 mass1=mass1_from_mtotal_q(mtotal, q),
@@ -803,7 +803,7 @@ class TestBruteTotalMassMarginalize(unittest.TestCase):
         regenerated waveforms."""
         model = self._marg_model()
         base = self._base_model()
-        norm = numpy.log(len(self.mtotal_grid))
+        norm = np.log(len(self.mtotal_grid))
 
         for q in [1.0, self.injected_q, 1.9]:
             model.update(q=q, mtotal=self.fiducial_mtotal)
@@ -830,13 +830,13 @@ class TestBruteTotalMassMarginalize(unittest.TestCase):
         _ = model.loglr
 
         logls = self._regenerated_loglrs(base, q)
-        expected = self.mtotal_grid[int(numpy.argmax(logls))]
+        expected = self.mtotal_grid[int(np.argmax(logls))]
         self.assertEqual(model.current_stats["maxl_mtotal"], expected)
 
     def test_grid_from_prior_bounds(self):
         """The grid can be built from the mtotal prior instead of given."""
         model = self._marg_model(mtotal_grid=None, mtotal_grid_num=7)
-        numpy.testing.assert_allclose(model.mtotal_grid, self.mtotal_grid)
+        np.testing.assert_allclose(model.mtotal_grid, self.mtotal_grid)
         # and without a number of points there is nothing to build a grid from
         with self.assertRaises(ValueError):
             self._marg_model(mtotal_grid=None, mtotal_grid_num=None)
@@ -869,7 +869,7 @@ class TestBruteTotalMassMarginalize(unittest.TestCase):
             mass1=mass1_from_mtotal_q(self.injected_mtotal, self.injected_q),
             mass2=mass2_from_mtotal_q(self.injected_mtotal, self.injected_q),
         )
-        self.assertTrue(numpy.isfinite(model.loglr))
+        self.assertTrue(np.isfinite(model.loglr))
 
 
 class TestMarginalizedTimeRefFrame(unittest.TestCase):
@@ -927,7 +927,7 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
         Return the mean marginalized loglr at the injected parameters,
         with tc sampled in the given frame.
         """
-        numpy.random.seed(0)
+        np.random.seed(0)
         static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
         static.pop("mass1")
         if frame == "geocentric":
@@ -970,7 +970,7 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
         for _ in range(3):
             model.update(mass1=self.inj["mass1"])
             loglrs.append(model.loglr)
-        return numpy.mean(loglrs)
+        return np.mean(loglrs)
 
     def test_time_marg_ref_frame(self):
         geo = self._loglr("geocentric")

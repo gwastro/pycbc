@@ -23,7 +23,7 @@
 #
 # GPU kernel notation (N is the correlation length passed to the kernels,
 # BS a block size).
-import numpy
+import numpy as np
 import pycuda.driver
 import pycuda.gpuarray
 from mako.template import Template
@@ -262,13 +262,13 @@ def get_cached_bin_layout(bins):
             kmin.append(s)
             kmax.append(e)
         else:
-            k = list(numpy.arange(s, e, BS / 2))
+            k = list(np.arange(s, e, BS / 2))
             kmin += k
             kmax += [*k[1:], e]
             bv += [i] * len(k)
-    bv = pycuda.gpuarray.to_gpu_async(numpy.array(bv, dtype=numpy.uint32))
-    kmin = pycuda.gpuarray.to_gpu_async(numpy.array(kmin, dtype=numpy.uint32))
-    kmax = pycuda.gpuarray.to_gpu_async(numpy.array(kmax, dtype=numpy.uint32))
+    bv = pycuda.gpuarray.to_gpu_async(np.array(bv, dtype=np.uint32))
+    kmin = pycuda.gpuarray.to_gpu_async(np.array(kmin, dtype=np.uint32))
+    kmax = pycuda.gpuarray.to_gpu_async(np.array(kmax, dtype=np.uint32))
     return kmin, kmax, bv
 
 
@@ -337,10 +337,10 @@ def get_cached_pow2(N):
 def shift_sum(corr, points, bins, weights=None):
     kmin, kmax, bv = get_cached_bin_layout(bins)
     nb = len(kmin)
-    N = numpy.uint32(len(corr))
+    N = np.uint32(len(corr))
     is_pow2 = get_cached_pow2(N)
-    nbins = numpy.uint32(len(bins) - 1)
-    outc = pycuda.gpuarray.zeros((len(points), nbins), dtype=numpy.complex64)
+    nbins = np.uint32(len(bins) - 1)
+    outc = pycuda.gpuarray.zeros((len(points), nbins), dtype=np.complex64)
     outp = outc.reshape(nbins * len(points))
     npoints = len(points)
 
@@ -358,7 +358,7 @@ def shift_sum(corr, points, bins, weights=None):
             elif npoints == 1:
                 outp, lpoints, npoints = shift_sum_points_pow2(1, cargs)
     else:
-        phase = [numpy.float32(p * 2.0 * numpy.pi / N) for p in points]
+        phase = [np.float32(p * 2.0 * np.pi / N) for p in points]
         while npoints > 0:
             cargs = (corr, outp, phase, npoints, nb, N, kmin, kmax, bv, nbins)
 

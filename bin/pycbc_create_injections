@@ -114,7 +114,7 @@ import logging
 import os
 import sys
 
-import numpy
+import numpy as np
 from numpy.random import uniform
 
 import pycbc
@@ -208,7 +208,7 @@ if opts.ninjections and (
         "Cannot provide both ninjections and  start/end/step/window time options."
     )
 
-numpy.random.seed(opts.seed)
+np.random.seed(opts.seed)
 
 logger.info("Loading config file")
 cp = WorkflowConfigParser.from_cli(opts)
@@ -255,7 +255,7 @@ while True:
                     set(t.inputs) & set(static_params.keys()) - set(samples.fieldnames)
                 ):
                     samples = samples.add_fields(
-                        [numpy.repeat(static_params[item], draw_size).astype(float)],
+                        [np.repeat(static_params[item], draw_size).astype(float)],
                         [item],
                     )
         samples = transforms.apply_transforms(samples, waveform_transforms)
@@ -274,7 +274,7 @@ while True:
         else:
             tstart = old_samples["tc"].max() + opts.time_step
 
-        tc = numpy.arange(0, draw_size) * opts.time_step + tstart
+        tc = np.arange(0, draw_size) * opts.time_step + tstart
         tc += uniform(0, high=opts.time_window, size=draw_size).cumsum()
         samples = samples.add_fields([tc], ["tc"])
 

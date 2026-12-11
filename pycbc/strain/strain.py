@@ -21,7 +21,7 @@ import copy
 import functools
 import logging
 
-import numpy
+import numpy as np
 from scipy.signal import kaiserord
 
 import pycbc.events
@@ -129,7 +129,7 @@ def detect_loud_glitches(
 
     # taper strain
     corrupt_length = int(corrupt_time * strain.sample_rate)
-    w = numpy.arange(corrupt_length) / float(corrupt_length)
+    w = np.arange(corrupt_length) / float(corrupt_length)
     strain[0:corrupt_length] *= pycbc.types.Array(w, dtype=strain.dtype)
     strain[(len(strain) - corrupt_length) :] *= pycbc.types.Array(
         w[::-1], dtype=strain.dtype
@@ -167,10 +167,10 @@ def detect_loud_glitches(
         trunc_method="hann",
     )
     kmin = int(low_freq_cutoff / psd.delta_f)
-    psd[0:kmin] = numpy.inf
+    psd[0:kmin] = np.inf
     if high_freq_cutoff:
         kmax = int(high_freq_cutoff / psd.delta_f)
-        psd[kmax:] = numpy.inf
+        psd[kmax:] = np.inf
 
     # whiten
     strain_tilde = strain_pad.to_frequencyseries()
@@ -198,9 +198,9 @@ def detect_loud_glitches(
     mag[-1 : -corrupt_length - 1 : -1] = 0
 
     # find peaks and their times
-    indices = numpy.where(mag > threshold)[0]
+    indices = np.where(mag > threshold)[0]
     cluster_idx = pycbc.events.findchirp_cluster_over_window(
-        indices, numpy.array(mag[indices]), int(cluster_window * strain.sample_rate)
+        indices, np.array(mag[indices]), int(cluster_window * strain.sample_rate)
     )
     return [idx * strain.delta_t + strain.start_time for idx in indices[cluster_idx]]
 
@@ -360,10 +360,10 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
         strain = highpass(strain, frequency=opt.strain_high_pass)
 
         logger.info("Applying zpk filter")
-        z = numpy.array(opt.zpk_z)
-        p = numpy.array(opt.zpk_p)
+        z = np.array(opt.zpk_z)
+        p = np.array(opt.zpk_p)
         k = float(opt.zpk_k)
-        strain = filter_zpk(strain.astype(numpy.float64), z, p, k)
+        strain = filter_zpk(strain.astype(np.float64), z, p, k)
 
     if opt.normalize_strain:
         logger.info("Dividing strain by constant")
@@ -410,7 +410,7 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
 
     if opt.gating_file is not None:
         logger.info("Gating times contained in gating file")
-        gate_params = numpy.loadtxt(opt.gating_file)
+        gate_params = np.loadtxt(opt.gating_file)
         if len(gate_params.shape) == 1:
             gate_params = [gate_params]
         for gate_time, gate_window, gate_taper in gate_params:
@@ -485,7 +485,7 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
             tf = pycbc.psd.interpolate(tf, stilde.delta_f)
 
             tf_time = tf.to_timeseries()
-            window = Array(numpy.hanning(flen * 2), dtype=strain.dtype)
+            window = Array(np.hanning(flen * 2), dtype=strain.dtype)
             tf_time[0:flen] *= window[flen:]
             tf_time[len(tf_time) - flen :] *= window[0:flen]
             tf = tf_time.to_frequencyseries()
@@ -1386,8 +1386,8 @@ def gate_data(data, gate_params):
         midlen = length - 2 * n_pad
         if midlen < 0:
             raise ValueError("No zeros left after applying padding.")
-        padarr = 0.5 * (1.0 + numpy.cos(numpy.pi * numpy.arange(n_pad) / n_pad))
-        return numpy.concatenate((padarr, numpy.zeros(midlen), padarr[::-1]))
+        padarr = 0.5 * (1.0 + np.cos(np.pi * np.arange(n_pad) / n_pad))
+        return np.concatenate((padarr, np.zeros(midlen), padarr[::-1]))
 
     sample_rate = 1.0 / data.delta_t
     temp = data.data
@@ -1487,10 +1487,10 @@ class StrainSegments:
         data_end = data_end * strain.sample_rate
 
         # number of segments we need to analyze this data
-        num_segs = int(numpy.ceil(float(analyzable) / float(seg_width)))
+        num_segs = int(np.ceil(float(analyzable) / float(seg_width)))
 
         # The offset we will use between segments
-        seg_offset = int(numpy.ceil(analyzable / float(num_segs)))
+        seg_offset = int(np.ceil(analyzable / float(num_segs)))
         self.segment_slices = []
         self.analyze_slices = []
 
@@ -2189,7 +2189,7 @@ class StrainBuffer(pycbc.frame.DataBuffer):
 
         strain_len = int(max_buffer * self.sample_rate)
         self.strain = TimeSeries(
-            zeros(strain_len, dtype=numpy.float32),
+            zeros(strain_len, dtype=np.float32),
             delta_t=1.0 / self.sample_rate,
             epoch=start_time - max_buffer,
         )
@@ -2198,7 +2198,7 @@ class StrainBuffer(pycbc.frame.DataBuffer):
         # and PSD over whitening
         highpass_samples, self.beta = kaiserord(
             self.highpass_reduction,
-            self.highpass_bandwidth / self.raw_buffer.sample_rate * 2 * numpy.pi,
+            self.highpass_bandwidth / self.raw_buffer.sample_rate * 2 * np.pi,
         )
         self.highpass_samples = int(highpass_samples / 2)
         resample_corruption = 10  # If using the ldas method
@@ -2241,7 +2241,7 @@ class StrainBuffer(pycbc.frame.DataBuffer):
         to generate a new PSD.
         """
         self.wait_duration = int(
-            numpy.ceil(self.total_corruption / self.sample_rate + self.psd_duration)
+            np.ceil(self.total_corruption / self.sample_rate + self.psd_duration)
         )
         self.invalidate_psd()
 
@@ -2510,7 +2510,7 @@ class StrainBuffer(pycbc.frame.DataBuffer):
         strain = pycbc.filter.highpass_fir(
             strain, self.highpass_frequency, self.highpass_samples, beta=self.beta
         )
-        strain = (strain * self.dyn_range_fac).astype(numpy.float32)
+        strain = (strain * self.dyn_range_fac).astype(np.float32)
 
         strain = pycbc.filter.resample_to_delta_t(
             strain, 1.0 / self.sample_rate, method="ldas"

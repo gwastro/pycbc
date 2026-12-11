@@ -25,7 +25,7 @@
 
 import argparse
 
-import numpy
+import numpy as np
 
 from .base_mcmc import (
     CommonMCMCMetadataIO,
@@ -273,9 +273,9 @@ def read_raw_samples(
     group = group + "/{name}"
     # chains to load
     if chains is None:
-        chains = numpy.arange(fp.nchains)
-    elif not isinstance(chains, (list, numpy.ndarray)):
-        chains = numpy.array([chains]).astype(int)
+        chains = np.arange(fp.nchains)
+    elif not isinstance(chains, (list, np.ndarray)):
+        chains = np.array([chains]).astype(int)
     get_index = _get_index(fp, chains, thin_start, thin_interval, thin_end, iteration)
     # load the samples
     arrays = {}
@@ -293,7 +293,7 @@ def read_raw_samples(
                 # no samples were loaded; skip this chain
                 alist.append(None)
                 continue
-            if isinstance(idx, (int, numpy.int_)):
+            if isinstance(idx, (int, np.int_)):
                 # make sure the last dimension corresponds to iteration
                 thisarr = thisarr.reshape([*list(thisarr.shape), 1])
             # pull out the temperatures we need
@@ -304,16 +304,14 @@ def read_raw_samples(
             alist.append(thisarr)
             maxiters = max(maxiters, thisarr.shape[-1])
         # stack into a single array
-        arr = numpy.full(
-            (ntemps, len(chains), maxiters), numpy.nan, dtype=fp[dset].dtype
-        )
+        arr = np.full((ntemps, len(chains), maxiters), np.nan, dtype=fp[dset].dtype)
         for ii, thisarr in enumerate(alist):
             if thisarr is not None:
                 arr[:, ii, : thisarr.shape[-1]] = thisarr
         if flatten:
             # flatten and remove nans
             arr = arr.flatten()
-            arr = arr[~numpy.isnan(arr)]
+            arr = arr[~np.isnan(arr)]
         arrays[name] = arr
     return arrays
 
@@ -428,7 +426,7 @@ def _get_temps_index(temps, fp, dataset):
         ntemps = fp[dataset].shape[0]
         tidx = slice(None, None)
         selecttemps = False
-    elif isinstance(temps, (int, numpy.int_)):
+    elif isinstance(temps, (int, np.int_)):
         # only a single temperature is requested
         ntemps = 1
         tidx = temps

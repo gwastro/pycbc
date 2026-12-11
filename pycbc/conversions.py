@@ -31,7 +31,7 @@ one parameter given a set of inputs.
 import copy
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.cosmology
 from pycbc import neutron_stars as ns
@@ -82,8 +82,8 @@ def ensurearray(*args):
         inputs was an array.
 
     """
-    input_is_array = any(isinstance(arg, numpy.ndarray) for arg in args)
-    args = list(numpy.broadcast_arrays(*args))
+    input_is_array = any(isinstance(arg, np.ndarray) for arg in args)
+    args = list(np.broadcast_arrays(*args))
     args.append(input_is_array)
     return tuple(args)
 
@@ -141,21 +141,17 @@ def hypertriangle(*params, bounds=(0, 1)):
 
     """
     # check inputs all have the same shape
-    ref_shape = numpy.shape(params[0])
-    assert numpy.all(
-        [numpy.shape(params[i]) == ref_shape for i in range(len(params))]
-    ), "All inputs must have the same number of elements"
+    ref_shape = np.shape(params[0])
+    assert np.all([np.shape(params[i]) == ref_shape for i in range(len(params))]), (
+        "All inputs must have the same number of elements"
+    )
 
     # map to numpy array
     params, _ = ensurearray(params)
 
     # check all values lie within bounds
-    assert numpy.all(params >= bounds[0]), (
-        "Input parameters lie outside of given bounds"
-    )
-    assert numpy.all(params <= bounds[1]), (
-        "Input parameters lie outside of given bounds"
-    )
+    assert np.all(params >= bounds[0]), "Input parameters lie outside of given bounds"
+    assert np.all(params <= bounds[1]), "Input parameters lie outside of given bounds"
 
     # rescale the parameters to the unit hypercube
     scaled_params = (params - bounds[0]) / (bounds[1] - bounds[0])
@@ -164,13 +160,13 @@ def hypertriangle(*params, bounds=(0, 1)):
     try:
         ndim, num_pts = scaled_params.shape
     except ValueError:
-        ndim = numpy.size(scaled_params)
+        ndim = np.size(scaled_params)
         num_pts = 1
-    idx = numpy.repeat(numpy.arange(ndim), repeats=num_pts)
+    idx = np.repeat(np.arange(ndim), repeats=num_pts)
     scaled_params.resize(ndim, num_pts)
     idx.resize(ndim, num_pts)
-    fac = numpy.power(1 - scaled_params, 1 / (ndim - idx))
-    out_scaled_params = 1 - numpy.cumprod(fac, axis=0)
+    fac = np.power(1 - scaled_params, 1 / (ndim - idx))
+    out_scaled_params = 1 - np.cumprod(fac, axis=0)
 
     # rescale to prior bounds
     out_params = (out_scaled_params * (bounds[1] - bounds[0])) + bounds[0]
@@ -334,13 +330,13 @@ def _mass2_from_mchirp_mass1(mchirp, mass1):
     This has 3 solutions but only one will be real.
     """
     a = mchirp**5 / mass1**3
-    roots = numpy.roots([1, 0, -a, -a * mass1])
+    roots = np.roots([1, 0, -a, -a * mass1])
     # Find the real one
     real_root = roots[(abs(roots - roots.real)).argmin()]
     return real_root.real
 
 
-mass2_from_mchirp_mass1 = numpy.vectorize(_mass2_from_mchirp_mass1)
+mass2_from_mchirp_mass1 = np.vectorize(_mass2_from_mchirp_mass1)
 
 
 def _mass_from_knownmass_eta(
@@ -380,15 +376,15 @@ def _mass_from_knownmass_eta(
         The other component mass.
 
     """
-    roots = numpy.roots([eta, (2 * eta - 1) * known_mass, eta * known_mass**2.0])
+    roots = np.roots([eta, (2 * eta - 1) * known_mass, eta * known_mass**2.0])
     if force_real:
-        roots = numpy.real(roots)
+        roots = np.real(roots)
     if known_is_secondary:
         return roots[roots.argmax()]
     return roots[roots.argmin()]
 
 
-mass_from_knownmass_eta = numpy.vectorize(_mass_from_knownmass_eta)
+mass_from_knownmass_eta = np.vectorize(_mass_from_knownmass_eta)
 
 
 def mass2_from_mass1_eta(mass1, eta, force_real=True):
@@ -440,12 +436,12 @@ def _a0(f_lower):
     Used in calculating chirp times: see Cokelaer, arxiv.org:0706.4437
     appendix 1, also lalinspiral/python/sbank/tau0tau3.py.
     """
-    return 5.0 / (256.0 * (numpy.pi * f_lower) ** (8.0 / 3.0))
+    return 5.0 / (256.0 * (np.pi * f_lower) ** (8.0 / 3.0))
 
 
 def _a3(f_lower):
     """Another parameter used for chirp times"""
-    return numpy.pi / (8.0 * (numpy.pi * f_lower) ** (5.0 / 3.0))
+    return np.pi / (8.0 * (np.pi * f_lower) ** (5.0 / 3.0))
 
 
 def tau0_from_mtotal_eta(mtotal, eta, f_lower):
@@ -662,7 +658,7 @@ def mchirp_from_eccmchirp_eccentricity(eccmchirp, eccentricity, method="spa_phas
         a = xi * e2
         b = 1 + delta * e2
         c = -eccmchirp
-        m = numpy.where(a > 0, (-b + numpy.sqrt(b**2 - 4 * a * c)) / (2 * a), eccmchirp)
+        m = np.where(a > 0, (-b + np.sqrt(b**2 - 4 * a * c)) / (2 * a), eccmchirp)
 
         for _ in range(5):
             m2 = m * m
@@ -729,7 +725,7 @@ def delta_lambda_tilde(mass1, mass2, lambda1, lambda2):
     ldiff[mask] = -ldiff[mask]
     eta = eta_from_mass1_mass2(m1, m2)
     p1 = (
-        numpy.sqrt(1 - 4 * eta)
+        np.sqrt(1 - 4 * eta)
         * (1 - (13272 / 1319) * eta + (8944 / 1319) * eta**2)
         * lsum
     )
@@ -787,11 +783,11 @@ def lambda_from_mass_tov_file(mass, tov_file, distance=0.0):
     interpolating from the mass-Lambda data for a particular EOS read in from
     an ASCII file.
     """
-    data = numpy.loadtxt(tov_file)
+    data = np.loadtxt(tov_file)
     mass_from_file = data[:, 0]
     lambda_from_file = data[:, 1]
     mass_src = mass / (1.0 + pycbc.cosmology.redshift(distance))
-    return numpy.interp(mass_src, mass_from_file, lambda_from_file)
+    return np.interp(mass_src, mass_from_file, lambda_from_file)
 
 
 def ensure_obj1_is_primary(mass1, mass2, *params):
@@ -830,7 +826,7 @@ def ensure_obj1_is_primary(mass1, mass2, *params):
     mask = mass1 < mass2
     # Output containter
     output_properties = []
-    for i in numpy.arange(0, len(shapes), 2):
+    for i in np.arange(0, len(shapes), 2):
         # p is the primary
         p = copy.copy(input_properties[i])
         # s is the secondary
@@ -907,8 +903,8 @@ def remnant_mass_from_mass1_mass2_spherical_spin_eos(
     mass1, mass2, spin1_a, spin1_polar, spin2_a, spin2_polar, input_is_array = (
         ensurearray(mass1, mass2, spin1_a, spin1_polar, spin2_a, spin2_polar)
     )
-    assert numpy.all(spin1_a >= 0), "Spin magnitude MUST be null or positive"
-    assert numpy.all(spin2_a >= 0), "Spin magnitude MUST be null or positive"
+    assert np.all(spin1_a >= 0), "Spin magnitude MUST be null or positive"
+    assert np.all(spin2_a >= 0), "Spin magnitude MUST be null or positive"
     # mass1 must be greater than mass2: swap the properties of 1 and 2 or fail
     if swap_companions:
         mass1, mass2, spin1_a, spin2_a, spin1_polar, spin2_polar = (
@@ -927,12 +923,12 @@ def remnant_mass_from_mass1_mass2_spherical_spin_eos(
     # If a maximum NS mass is not provided, accept all values and
     # let the EOS handle this (in ns.initialize_eos)
     if ns_bh_mass_boundary is None:
-        mask = numpy.ones(ensurearray(mass2)[0].size, dtype=bool)
+        mask = np.ones(ensurearray(mass2)[0].size, dtype=bool)
     # Otherwise perform the calculation only for small enough NS masses...
     else:
         mask = mass2 <= ns_bh_mass_boundary
     # ...and return 0's otherwise
-    remnant_mass = numpy.zeros(ensurearray(mass2)[0].size)
+    remnant_mass = np.zeros(ensurearray(mass2)[0].size)
     ns_compactness, ns_b_mass = ns.initialize_eos(
         mass2[mask], eos, extrapolate=extrapolate
     )
@@ -1012,8 +1008,8 @@ def remnant_mass_from_mass1_mass2_cartesian_spin_eos(
         spin2_a, _, spin2_polar = _cartesian_to_spherical(spin2x, spin2y, spin2z)
     else:
         size = ensurearray(spin1_a)[0].size
-        spin2_a = numpy.zeros(size)
-        spin2_polar = numpy.zeros(size)
+        spin2_a = np.zeros(size)
+        spin2_polar = np.zeros(size)
     return remnant_mass_from_mass1_mass2_spherical_spin_eos(
         mass1,
         mass2,
@@ -1068,20 +1064,20 @@ def phi_a(mass1, mass2, spin1x, spin1y, spin2x, spin2y):
         secondary_spin(mass1, mass2, spin1x, spin2x),
         secondary_spin(mass1, mass2, spin1y, spin2y),
     )
-    return (phi1 - phi2) % (2 * numpy.pi)
+    return (phi1 - phi2) % (2 * np.pi)
 
 
 def phi_s(spin1x, spin1y, spin2x, spin2y):
     """Returns the sum of the in-plane perpendicular spins."""
     phi1 = phi_from_spinx_spiny(spin1x, spin1y)
     phi2 = phi_from_spinx_spiny(spin2x, spin2y)
-    return (phi1 + phi2) % (2 * numpy.pi)
+    return (phi1 + phi2) % (2 * np.pi)
 
 
 def chi_eff_from_spherical(mass1, mass2, spin1_a, spin1_polar, spin2_a, spin2_polar):
     """Returns the effective spin using spins in spherical coordinates."""
-    spin1z = spin1_a * numpy.cos(spin1_polar)
-    spin2z = spin2_a * numpy.cos(spin2_polar)
+    spin1z = spin1_a * np.cos(spin1_polar)
+    spin2z = spin2_a * np.cos(spin2_polar)
     return chi_eff(mass1, mass2, spin1z, spin2z)
 
 
@@ -1157,7 +1153,7 @@ def xi2_from_mass1_mass2_spin2x_spin2y(mass1, mass2, spin2x, spin2y):
 
 def chi_perp_from_spinx_spiny(spinx, spiny):
     """Returns the in-plane spin from the x/y components of the spin."""
-    return numpy.sqrt(spinx**2 + spiny**2)
+    return np.sqrt(spinx**2 + spiny**2)
 
 
 def chi_perp_from_mass1_mass2_xi2(mass1, mass2, xi2):
@@ -1198,8 +1194,8 @@ def phi2_from_phi_a_phi_s(phi_a, phi_s):
 
 def phi_from_spinx_spiny(spinx, spiny):
     """Returns the angle between the x-component axis and the in-plane spin."""
-    phi = numpy.arctan2(spiny, spinx)
-    return phi % (2 * numpy.pi)
+    phi = np.arctan2(spiny, spinx)
+    return phi % (2 * np.pi)
 
 
 def spin1z_from_mass1_mass2_chi_eff_chi_a(mass1, mass2, chi_eff, chi_a):
@@ -1215,27 +1211,27 @@ def spin2z_from_mass1_mass2_chi_eff_chi_a(mass1, mass2, chi_eff, chi_a):
 def spin1x_from_xi1_phi_a_phi_s(xi1, phi_a, phi_s):
     """Returns x-component spin for primary mass."""
     phi1 = phi1_from_phi_a_phi_s(phi_a, phi_s)
-    return xi1 * numpy.cos(phi1)
+    return xi1 * np.cos(phi1)
 
 
 def spin1y_from_xi1_phi_a_phi_s(xi1, phi_a, phi_s):
     """Returns y-component spin for primary mass."""
     phi1 = phi1_from_phi_a_phi_s(phi_s, phi_a)
-    return xi1 * numpy.sin(phi1)
+    return xi1 * np.sin(phi1)
 
 
 def spin2x_from_mass1_mass2_xi2_phi_a_phi_s(mass1, mass2, xi2, phi_a, phi_s):
     """Returns x-component spin for secondary mass."""
     chi_perp = chi_perp_from_mass1_mass2_xi2(mass1, mass2, xi2)
     phi2 = phi2_from_phi_a_phi_s(phi_a, phi_s)
-    return chi_perp * numpy.cos(phi2)
+    return chi_perp * np.cos(phi2)
 
 
 def spin2y_from_mass1_mass2_xi2_phi_a_phi_s(mass1, mass2, xi2, phi_a, phi_s):
     """Returns y-component spin for secondary mass."""
     chi_perp = chi_perp_from_mass1_mass2_xi2(mass1, mass2, xi2)
     phi2 = phi2_from_phi_a_phi_s(phi_a, phi_s)
-    return chi_perp * numpy.sin(phi2)
+    return chi_perp * np.sin(phi2)
 
 
 def dquadmon_from_lambda(lambdav):
@@ -1251,14 +1247,14 @@ def dquadmon_from_lambda(lambdav):
 
     Where :math:`\bar{Q}` (dimensionless) is the reduced quadrupole moment.
     """
-    ll = numpy.log(lambdav)
+    ll = np.log(lambdav)
     ai = 0.194
     bi = 0.0936
     ci = 0.0474
     di = -4.21 * 10**-3.0
     ei = 1.23 * 10**-4.0
     ln_quad_moment = ai + bi * ll + ci * ll**2.0 + di * ll**3.0 + ei * ll**4.0
-    return numpy.exp(ln_quad_moment) - 1
+    return np.exp(ln_quad_moment) - 1
 
 
 def spin_from_pulsar_freq(mass, radius, freq):
@@ -1277,7 +1273,7 @@ def spin_from_pulsar_freq(mass, radius, freq):
         The spin frequency of the pulsar, in Hz.
 
     """
-    omega = 2 * numpy.pi * freq
+    omega = 2 * np.pi * freq
     mt = mass * MTSUN_SI
     mominert = (2 / 5.0) * mt * (radius * 1000 / C_SI) ** 2
     return mominert * omega / mt**2
@@ -1423,11 +1419,11 @@ def snr_from_loglr(loglr):
     """
     singleval = isinstance(loglr, float)
     if singleval:
-        loglr = numpy.array([loglr])
+        loglr = np.array([loglr])
     # temporarily quiet sqrt(-1) warnings
-    with numpy.errstate(invalid="ignore"):
-        snrs = numpy.sqrt(2 * loglr)
-    snrs[numpy.isnan(snrs)] = 0.0
+    with np.errstate(invalid="ignore"):
+        snrs = np.sqrt(2 * loglr)
+    snrs[np.isnan(snrs)] = 0.0
     if singleval:
         snrs = snrs[0]
     return snrs
@@ -1638,13 +1634,13 @@ def final_spin_from_f0_tau(f0, tau, l=2, m=2):  # noqa: E741
     # flatten inputs for storing results
     f0 = f0.ravel()
     tau = tau.ravel()
-    spins = numpy.zeros(f0.size)
+    spins = np.zeros(f0.size)
     for ii in range(spins.size):
-        Q = f0[ii] * tau[ii] * numpy.pi  # noqa: N806
+        Q = f0[ii] * tau[ii] * np.pi  # noqa: N806
         try:
             s = 1.0 - ((Q - a) / b) ** (1.0 / c)
         except ValueError:
-            s = numpy.nan
+            s = np.nan
         spins[ii] = s
     spins = spins.reshape(origshape)
     return formatreturn(spins, input_is_array)
@@ -1681,7 +1677,7 @@ def final_mass_from_f0_tau(f0, tau, l=2, m=2):  # noqa: E741
     # from Berti et al. 2006
     spin = final_spin_from_f0_tau(f0, tau, l=l, m=m)
     a, b, c = _berti_mass_constants[l, m]
-    return (a + b * (1 - spin) ** c) / (2 * numpy.pi * f0 * MTSUN_SI)
+    return (a + b * (1 - spin) ** c) / (2 * np.pi * f0 * MTSUN_SI)
 
 
 def freqlmn_from_other_lmn(f0, tau, current_l, current_m, new_l, new_m):
@@ -1717,8 +1713,8 @@ def freqlmn_from_other_lmn(f0, tau, current_l, current_m, new_l, new_m):
     spin = final_spin_from_f0_tau(f0, tau, l=current_l, m=current_m)
     mass, spin, input_is_array = ensurearray(mass, spin)
 
-    mass[mass < 0] = numpy.nan
-    spin[numpy.abs(spin) > 0.9996] = numpy.nan
+    mass[mass < 0] = np.nan
+    spin[np.abs(spin) > 0.9996] = np.nan
 
     new_f0 = freq_from_final_mass_spin(mass, spin, l=new_l, m=new_m)
     return formatreturn(new_f0, input_is_array)
@@ -1757,8 +1753,8 @@ def taulmn_from_other_lmn(f0, tau, current_l, current_m, new_l, new_m):
     spin = final_spin_from_f0_tau(f0, tau, l=current_l, m=current_m)
     mass, spin, input_is_array = ensurearray(mass, spin)
 
-    mass[mass < 0] = numpy.nan
-    spin[numpy.abs(spin) > 0.9996] = numpy.nan
+    mass[mass < 0] = np.nan
+    spin[np.abs(spin) > 0.9996] = np.nan
 
     new_tau = tau_from_final_mass_spin(mass, spin, l=new_l, m=new_m)
     return formatreturn(new_tau, input_is_array)
@@ -1829,8 +1825,8 @@ def get_final_from_initial(
     # flatten inputs for storing results
     args = [a.ravel() for a in args[:-1]]
     mass1, mass2, spin1x, spin1y, spin1z, spin2x, spin2y, spin2z = args
-    final_mass = numpy.full(mass1.shape, numpy.nan)
-    final_spin = numpy.full(mass1.shape, numpy.nan)
+    final_mass = np.full(mass1.shape, np.nan)
+    final_spin = np.full(mass1.shape, np.nan)
     for ii in range(final_mass.size):
         m1 = float(mass1[ii])
         m2 = float(mass2[ii])
@@ -2062,8 +2058,8 @@ def spher_harms(
     }
     varargs = {k: v for k, v in varargs.items() if v is not None}
     names = list(varargs)
-    arrays = numpy.broadcast_arrays(
-        *[numpy.asarray(v, dtype=float) for v in varargs.values()]
+    arrays = np.broadcast_arrays(
+        *[np.asarray(v, dtype=float) for v in varargs.values()]
     )
     shape = arrays[0].shape
     fixed = {
@@ -2072,9 +2068,9 @@ def spher_harms(
         "m": None if m is None else int(m),
         "n": int(n),
     }
-    xlm = numpy.empty(shape, dtype=complex)
-    xlnm = numpy.empty(shape, dtype=complex)
-    for idx in numpy.ndindex(shape):
+    xlm = np.empty(shape, dtype=complex)
+    xlnm = np.empty(shape, dtype=complex)
+    for idx in np.ndindex(shape):
         kwargs = {
             name: float(arr[idx]) for name, arr in zip(names, arrays, strict=True)
         }
@@ -2237,7 +2233,7 @@ def nltides_gw_phase_difference(f, f0, amplitude, n, m1, m2):
         f, f0, amplitude, n, m1, m2
     )
 
-    delta_phi = numpy.zeros(m1.shape)
+    delta_phi = np.zeros(m1.shape)
 
     f_ref, _, phi_of_f_factor = nltides_coefs(amplitude, n, m1, m2)
 
@@ -2280,7 +2276,7 @@ def nltides_gw_phase_diff_isco(f_low, f0, amplitude, n, m1, m2):
     """
     f0, amplitude, n, m1, m2, input_is_array = ensurearray(f0, amplitude, n, m1, m2)
 
-    f_low = numpy.zeros(m1.shape) + f_low
+    f_low = np.zeros(m1.shape) + f_low
 
     phi_l = nltides_gw_phase_difference(f_low, f0, amplitude, n, m1, m2)
 

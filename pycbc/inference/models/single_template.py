@@ -18,7 +18,7 @@
 import itertools
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc import filter as pyfilter
 from pycbc.detector import Detector
@@ -216,13 +216,13 @@ class SingleTemplate(DistMarg, BaseGaussianNoise):
 
         phase = 1
         if "coa_phase" in p:
-            phase = numpy.exp(-1.0j * 2 * p["coa_phase"])
+            phase = np.exp(-1.0j * 2 * p["coa_phase"])
 
         sh_total = hh_total = 0
 
-        ic = numpy.cos(p["inclination"])
+        ic = np.cos(p["inclination"])
         ip = 0.5 * (1.0 + ic * ic)
-        pol_phase = numpy.exp(-2.0j * p["polarization"])
+        pol_phase = np.exp(-2.0j * p["polarization"])
 
         self.snr_draw(snrs=self.snr)
 

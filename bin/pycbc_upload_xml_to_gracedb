@@ -25,10 +25,10 @@ import logging
 import os
 
 import certifi
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 
 import lal
 import lal.series

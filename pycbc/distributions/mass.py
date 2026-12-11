@@ -20,7 +20,7 @@ q (i.e., mass ratio) from uniform component mass.
 
 import logging
 
-import numpy
+import numpy as np
 from scipy.interpolate import interp1d
 from scipy.special import hyp2f1
 
@@ -149,7 +149,7 @@ class QfromUniformMass1Mass2(bounded.BoundedDist):
             self._norm /= self._cdf_param(p, self._bounds[p][1]) - self._cdf_param(
                 p, self._bounds[p][0]
             )
-        self._lognorm = numpy.log(self._norm)
+        self._lognorm = np.log(self._norm)
 
     @property
     def norm(self):
@@ -170,7 +170,7 @@ class QfromUniformMass1Mass2(bounded.BoundedDist):
         for p in self._params:
             if p not in kwargs:
                 raise ValueError(f"Missing parameter {p} to construct pdf.")
-        return self._norm * numpy.prod(
+        return self._norm * np.prod(
             [
                 (1.0 + kwargs[p]) ** (2.0 / 5) / kwargs[p] ** (6.0 / 5)
                 for p in self._params
@@ -187,7 +187,7 @@ class QfromUniformMass1Mass2(bounded.BoundedDist):
         for p in self._params:
             if p not in kwargs:
                 raise ValueError(f"Missing parameter {p} to construct logpdf.")
-        return numpy.log(self._pdf(**kwargs))
+        return np.log(self._pdf(**kwargs))
 
     def _cdf_param(self, param, value):
         r"""
@@ -211,12 +211,12 @@ class QfromUniformMass1Mass2(bounded.BoundedDist):
         Return the inverse cdf to map the unit interval to parameter bounds.
         Note that value should be uniform in [0,1].
         """
-        if (numpy.array(value) < 0).any() or (numpy.array(value) > 1).any():
+        if (np.array(value) < 0).any() or (np.array(value) > 1).any():
             raise ValueError("q_from_uniform_m1_m2 cdfinv requires input in [0,1].")
         if param in self._params:
             lower_bound = self._bounds[param][0]
             upper_bound = self._bounds[param][1]
-            q_array = numpy.linspace(lower_bound, upper_bound, num=1000, endpoint=True)
+            q_array = np.linspace(lower_bound, upper_bound, num=1000, endpoint=True)
             q_invcdf_interp = interp1d(
                 self._cdf_param(param, q_array),
                 q_array,
@@ -259,9 +259,9 @@ class QfromUniformMass1Mass2(bounded.BoundedDist):
             dtype = [(param, float)]
         else:
             dtype = [(p, float) for p in self.params]
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         for p, _ in dtype:
-            uniformcdfvalue = numpy.random.uniform(0, 1, size=size)
+            uniformcdfvalue = np.random.uniform(0, 1, size=size)
             arr[p] = self._cdfinv_param(p, uniformcdfvalue)
         return arr
 

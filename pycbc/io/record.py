@@ -33,7 +33,7 @@ import inspect
 import re
 import types
 
-import numpy
+import numpy as np
 from igwn_ligolw import types as ligolw_types
 
 from pycbc import conversions, coordinates, cosmology
@@ -42,7 +42,7 @@ from pycbc.waveform import parameters
 
 # what functions are given to the eval in FieldArray's __getitem__:
 _numpy_function_lib = {
-    _x: _y for _x, _y in numpy.__dict__.items() if isinstance(_y, (numpy.ufunc, float))
+    _x: _y for _x, _y in np.__dict__.items() if isinstance(_y, (np.ufunc, float))
 }
 
 #
@@ -54,11 +54,11 @@ _numpy_function_lib = {
 #
 # add ligolw_types to numpy sctypeDict
 # but don't include bindings that numpy already defines
-numpy.sctypeDict.update(
+np.sctypeDict.update(
     {
         _k: _val
         for (_k, _val) in ligolw_types.ToNumPyType.items()
-        if _k not in numpy.sctypeDict
+        if _k not in np.sctypeDict
     }
 )
 
@@ -92,7 +92,7 @@ def default_empty(shape, dtype):
     define here a default emtpy array. This default empty is a numpy.zeros
     array, except that objects are set to None, and all ints to ID_NOT_SET.
     """
-    default = numpy.zeros(shape, dtype=dtype)
+    default = np.zeros(shape, dtype=dtype)
     set_default_empty(default)
     return default
 
@@ -141,8 +141,8 @@ def lstring_as_obj(true_or_false=None):
     if true_or_false is not None:
         _default_types_status["lstring_as_obj"] = true_or_false
         # update the sctypeDict
-        numpy.sctypeDict["lstring"] = (
-            numpy.object_
+        np.sctypeDict["lstring"] = (
+            np.object_
             if _default_types_status["lstring_as_obj"]
             else f"S{int(_default_types_status['default_strlen'])}"
         )
@@ -156,7 +156,7 @@ def ilwd_as_int(true_or_false=None):
     """
     if true_or_false is not None:
         _default_types_status["ilwd_as_int"] = true_or_false
-        numpy.sctypeDict["ilwd:char"] = (
+        np.sctypeDict["ilwd:char"] = (
             int if _default_types_status["ilwd_as_int"] else f"S{int(default_strlen)}"
         )
     return _default_types_status["ilwd_as_int"]
@@ -341,7 +341,7 @@ def combine_fields(dtypes):
         dtypes = [dtypes]
     # Note: incase any of the dtypes have offsets, we won't include any fields
     # that have no names and are void
-    return numpy.dtype([dt for dtype in dtypes for dt in get_dtype_descr(dtype)])
+    return np.dtype([dt for dtype in dtypes for dt in get_dtype_descr(dtype)])
 
 
 def _ensure_array_list(arrays):
@@ -349,7 +349,7 @@ def _ensure_array_list(arrays):
     # Note: the isinstance test is needed below so that instances of FieldArray
     # are not converted to numpy arrays
     return [
-        numpy.array(arr, ndmin=1) if not isinstance(arr, numpy.ndarray) else arr
+        np.array(arr, ndmin=1) if not isinstance(arr, np.ndarray) else arr
         for arr in arrays
     ]
 
@@ -397,7 +397,7 @@ def merge_arrays(merge_list, names=None, flatten=True, outtype=None):
     if flatten:
         new_dt = combine_fields([arr.dtype for arr in merge_list])
     else:
-        new_dt = numpy.dtype(
+        new_dt = np.dtype(
             [(f"f{ii}", arr.dtype.descr) for ii, arr in enumerate(merge_list)]
         )
     new_arr = merge_list[0].__class__(merge_list[0].shape, dtype=new_dt)
@@ -515,7 +515,7 @@ def add_fields(input_array, arrays, names=None, assubarray=False):
         if len(arrays) > 1:
             arrays = [merge_arrays(arrays, flatten=True)]
         # now merge all the fields as a single subarray
-        merged_arr = numpy.empty(len(arrays[0]), dtype=[("f0", arrays[0].dtype.descr)])
+        merged_arr = np.empty(len(arrays[0]), dtype=[("f0", arrays[0].dtype.descr)])
         merged_arr["f0"] = arrays[0]
         arrays = [merged_arr]
     merge_list = [input_array, *arrays]
@@ -545,7 +545,7 @@ _fieldarray_functionlib = {
 }
 
 
-class FieldArray(numpy.recarray):
+class FieldArray(np.recarray):
     """
     Subclass of numpy.recarray that adds additional functionality.
 
@@ -865,7 +865,7 @@ class FieldArray(numpy.recarray):
         """Allows fields to be accessed as attributes."""
         # first try to get the attribute
         try:
-            return numpy.ndarray.__getattribute__(self, attr)
+            return np.ndarray.__getattribute__(self, attr)
         except AttributeError:
             # don't try getitem, which might get back here
             if no_fallback:
@@ -882,7 +882,7 @@ class FieldArray(numpy.recarray):
         Wrap's recarray's setitem to allow attribute-like indexing when
         setting values.
         """
-        if type(item) is int and type(values) is numpy.ndarray:
+        if type(item) is int and type(values) is np.ndarray:
             # numpy >=1.14 only accepts tuples
             values = tuple(values)
         try:
@@ -903,14 +903,14 @@ class FieldArray(numpy.recarray):
         """Gets an item assuming item is either an index or a fieldname."""
         # We cast to a ndarray to avoid calling array_finalize, which can be
         # slow
-        out = self.view(numpy.ndarray)[item]
+        out = self.view(np.ndarray)[item]
         # if there are no fields, then we can just return
         if out.dtype.fields is None:
             return out
         # if there are fields, but only a single entry, we'd just get a
         # record by casting to self, so just cast immediately to recarray
         if out.ndim == 0:
-            return out.view(numpy.recarray)
+            return out.view(np.recarray)
         # otherwise, cast back to an instance of self
         return out.view(type(self))
 
@@ -1013,11 +1013,11 @@ class FieldArray(numpy.recarray):
 
         """
         try:
-            numpy.recarray.sort(self, axis=axis, kind=kind, order=order)
+            np.recarray.sort(self, axis=axis, kind=kind, order=order)
         except ValueError as err:
             if isinstance(order, list):
                 raise ValueError("Cannot process more than one order field") from err  # noqa: TRY004
-            self[:] = self[numpy.argsort(self[order])]
+            self[:] = self[np.argsort(self[order])]
 
     def addattr(self, attrname, value=None, persistent=True):
         """
@@ -1140,7 +1140,7 @@ class FieldArray(numpy.recarray):
             data is from the given array(s).
 
         """
-        obj = numpy.rec.fromarrays(arrays, **kwargs).view(type=cls)
+        obj = np.rec.fromarrays(arrays, **kwargs).view(type=cls)
         obj.name = name
         return obj
 
@@ -1173,7 +1173,7 @@ class FieldArray(numpy.recarray):
             data is from the given record(s).
 
         """
-        obj = numpy.rec.fromrecords(records, **kwargs).view(type=cls)
+        obj = np.rec.fromrecords(records, **kwargs).view(type=cls)
         obj.name = name
         return obj
 
@@ -1205,10 +1205,10 @@ class FieldArray(numpy.recarray):
         arrays = []
         names = []
         for p, vals in kwargs.items():
-            if not isinstance(vals, numpy.ndarray):
+            if not isinstance(vals, np.ndarray):
                 if not isinstance(vals, list):
                     vals = [vals]
-                vals = numpy.array(vals)
+                vals = np.array(vals)
             arrays.append(vals)
             names.append(p)
         return cls.from_arrays(arrays, names=names)
@@ -1300,7 +1300,7 @@ class FieldArray(numpy.recarray):
             fields = self.fieldnames
         if isinstance(fields, str):
             fields = [fields]
-        return numpy.stack([self[f] for f in fields], axis=axis)
+        return np.stack([self[f] for f in fields], axis=axis)
 
     @property
     def fieldnames(self):
@@ -1492,10 +1492,10 @@ class FieldArray(numpy.recarray):
             return_vals.append(return_val)
             bool_args.append(bool_arg)
         # get the output dtype
-        outdtype = numpy.array(return_vals).dtype
-        out = numpy.zeros(self.size, dtype=outdtype)
-        mask = numpy.zeros(self.size, dtype=bool)
-        leftovers = numpy.ones(self.size, dtype=bool)
+        outdtype = np.array(return_vals).dtype
+        out = np.zeros(self.size, dtype=outdtype)
+        mask = np.zeros(self.size, dtype=bool)
+        leftovers = np.ones(self.size, dtype=bool)
         for ii, (boolarg, val) in enumerate(zip(bool_args, return_vals, strict=True)):
             if boolarg is None or boolarg == "" or boolarg.lower() == "else":
                 if ii + 1 != len(bool_args):
@@ -1507,7 +1507,7 @@ class FieldArray(numpy.recarray):
                 mask = leftovers & self[boolarg]
             out[mask] = val
             leftovers &= ~mask
-        return out, numpy.where(leftovers)[0]
+        return out, np.where(leftovers)[0]
 
     def append(self, other):
         """
@@ -1539,7 +1539,7 @@ class FieldArray(numpy.recarray):
 
         """
         try:
-            return numpy.append(self, other).view(type=self.__class__)
+            return np.append(self, other).view(type=self.__class__)
         except TypeError:
             # see if the dtype error was due to string fields having different
             # lengths; if so, we'll make the joint field the larger of the
@@ -1561,8 +1561,8 @@ class FieldArray(numpy.recarray):
                 if name in new_strlens:
                     dt = (name, self.dtype[name].type, new_strlens[name])
                 new_dt.append(dt)
-            new_dt = numpy.dtype(new_dt)
-            return numpy.append(self.astype(new_dt), other.astype(new_dt)).view(
+            new_dt = np.dtype(new_dt)
+            return np.append(self.astype(new_dt), other.astype(new_dt)).view(
                 type=self.__class__
             )
 
@@ -1606,7 +1606,7 @@ def _isstring(dtype):
     Given a numpy dtype, determines whether it is a string. Returns True
     if the dtype is string or unicode.
     """
-    return dtype.type in (numpy.str_, numpy.bytes_)
+    return dtype.type in (np.str_, np.bytes_)
 
 
 def aliases_from_fields(fields):

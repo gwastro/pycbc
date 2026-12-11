@@ -22,7 +22,7 @@ import copy
 import logging
 import os
 
-import numpy
+import numpy as np
 
 import pycbc.workflow as wf
 import pycbc.workflow.minifollowups as mini
@@ -83,7 +83,7 @@ def sort_injections(args, inj_group, missed):
 
     if args.distance_type == "decisive_optimal_snr":
         # descending order of decisive (2nd largest) optimal SNR
-        dec_snr = numpy.array(
+        dec_snr = np.array(
             [sorted(snrs)[-2] for snrs in zip(*optimal_snrs, strict=True)]
         )
         if args.maximum_decisive_snr is not None:
@@ -94,7 +94,7 @@ def sort_injections(args, inj_group, missed):
 
     if args.distance_type == "comb_optimal_snr":
         # descending order of network optimal SNR
-        optimal_snrs = numpy.vstack(optimal_snrs)
+        optimal_snrs = np.vstack(optimal_snrs)
         net_opt_snrs_squared = (optimal_snrs**2).sum(axis=0)
         sorter = net_opt_snrs_squared.argsort()[::-1]
         return missed[sorter]
@@ -115,7 +115,7 @@ def sort_injections(args, inj_group, missed):
             )
             eff_dists.append(eff_dist)
         # decisive distance: the 2nd smallest effective distance of each injection
-        dec_eff_dist = numpy.sort(numpy.vstack(eff_dists), axis=0)[1]
+        dec_eff_dist = np.sort(np.vstack(eff_dists), axis=0)[1]
         mchirp = mchirp_from_mass1_mass2(
             inj_group["mass1"][:][missed], inj_group["mass2"][:][missed]
         )
@@ -241,11 +241,11 @@ if args.ifar_threshold is not None:
         ifars = f["found_after_vetoes"]["ifar_exc"][:]
         logger.warning("Inclusive IFAR not found, using exclusive")
     lgc_arr = ifars < args.ifar_threshold
-    missed = numpy.append(missed, f["found_after_vetoes"]["injection_index"][lgc_arr])
+    missed = np.append(missed, f["found_after_vetoes"]["injection_index"][lgc_arr])
 
 # Get the trigger SNRs and times
 # But only ones which are within a small window of the missed injection
-missed_inj_times = numpy.sort(inj_def["tc"][:][missed])
+missed_inj_times = np.sort(inj_def["tc"][:][missed])
 
 # Note: Adding Earth diameter in light seconds to the window here
 # to allow for different IFO's arrival times of the injection
@@ -272,8 +272,8 @@ def nearby_missedinj(endtime, snr):  # noqa: ARG001
         True for triggers which are close to any missed injection
 
     """
-    left = numpy.searchsorted(missed_inj_times - safe_window, endtime)
-    right = numpy.searchsorted(missed_inj_times + safe_window, endtime)
+    left = np.searchsorted(missed_inj_times - safe_window, endtime)
+    right = np.searchsorted(missed_inj_times + safe_window, endtime)
     return left != right
 
 
@@ -341,7 +341,7 @@ for num_event in range(num_events):
         )
     ]
     if injection_index in found_inj_idxes:
-        trig_id = numpy.where(found_inj_idxes == injection_index)[0][0]
+        trig_id = np.where(found_inj_idxes == injection_index)[0][0]
         layouts += [
             (
                 mini.make_coinc_info(
@@ -367,7 +367,7 @@ for num_event in range(num_events):
             # do not print any info
             continue
         # Find the loudest SNR in this window
-        loudest = numpy.argmax(trigger_snrs[ifo][nearby])
+        loudest = np.argmax(trigger_snrs[ifo][nearby])
         # Convert to the index in the trigger file
         nearby_trigger_idx = trigger_idx[ifo][nearby][loudest]
         # Make the info snippet

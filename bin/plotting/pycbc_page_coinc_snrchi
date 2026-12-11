@@ -3,11 +3,11 @@
 import argparse
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 from matplotlib import colors
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 from matplotlib import pyplot as plt
 
 import pycbc.results
@@ -17,8 +17,8 @@ from pycbc.io import HFile, SingleDetTriggers, chisq_choices, get_chisq_from_fil
 
 
 def snr_from_chisq(chisq, newsnr, q=6.0):
-    snr = numpy.zeros(len(chisq)) + float(newsnr)
-    ind = numpy.where(chisq > 1.0)[0]
+    snr = np.zeros(len(chisq)) + float(newsnr)
+    ind = np.where(chisq > 1.0)[0]
     snr[ind] = float(newsnr) / (0.5 * (1.0 + chisq[ind] ** (q / 2.0))) ** (-1.0 / q)
     return snr
 
@@ -103,7 +103,7 @@ bkg_chisq = get_chisq_from_file_choice(trigs, args.chisq_choice)
 # duplicates, so we need to do a bit of index juggling to get this back.
 # Numpy's unique() function also removes ordering and duplicates, and
 # the return_inverse gives us the array to convert it back!:
-_, bkg_tid_idx_inverse = numpy.unique(b_tids, return_inverse=True)
+_, bkg_tid_idx_inverse = np.unique(b_tids, return_inverse=True)
 bkg_snr = bkg_snr[bkg_tid_idx_inverse]
 bkg_chisq = bkg_chisq[bkg_tid_idx_inverse]
 
@@ -179,13 +179,13 @@ if len(inj_tid):
 
     # Again, the SingleDetTriggers will have discarded order etc. of tids,
     # so we need to do index juggling
-    _, inj_tid_idx_inverse = numpy.unique(inj_tid, return_inverse=True)
+    _, inj_tid_idx_inverse = np.unique(inj_tid, return_inverse=True)
     inj_snr = inj_snr[inj_tid_idx_inverse]
     inj_chisq = inj_chisq[inj_tid_idx_inverse]
 
 else:
-    inj_snr = numpy.array([])
-    inj_chisq = numpy.array([])
+    inj_snr = np.array([])
+    inj_chisq = np.array([])
 
 inj_pos = inj_chisq > 0
 # Catch not enough found injections case
@@ -205,16 +205,14 @@ else:  # Only plot positive chisq
     )
 
 try:
-    r = numpy.logspace(
-        numpy.log(min(bkg_chisq.min(), inj_chisq[inj_pos].min()) * 0.9),
-        numpy.log(max(bkg_chisq.max(), inj_chisq.max()) * 1.1),
+    r = np.logspace(
+        np.log(min(bkg_chisq.min(), inj_chisq[inj_pos].min()) * 0.9),
+        np.log(max(bkg_chisq.max(), inj_chisq.max()) * 1.1),
         200,
     )
 except ValueError:
     # Allow code to continue in the absence of injection triggers
-    r = numpy.logspace(
-        numpy.log(bkg_chisq.min() * 0.9), numpy.log(bkg_chisq.max() * 1.1), 200
-    )
+    r = np.logspace(np.log(bkg_chisq.min() * 0.9), np.log(bkg_chisq.max() * 1.1), 200)
 
 if args.newsnr_contours:
     for cval in args.newsnr_contours:

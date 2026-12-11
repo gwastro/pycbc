@@ -25,7 +25,7 @@ of templates per bank can be specified.
 import argparse
 import logging
 
-import numpy
+import numpy as np
 from numpy import random
 
 import pycbc
@@ -112,13 +112,13 @@ templates = tmplt_bank.table
 if args.random_sort:
     if args.random_seed is not None:
         random.seed(args.random_seed)
-    idx = numpy.arange(templates.size)
-    numpy.random.shuffle(idx)
+    idx = np.arange(templates.size)
+    np.random.shuffle(idx)
     templates = templates[idx]
     tmplt_bank.table = templates
 
 if args.mchirp_sort:
-    mcsort = numpy.argsort(templates.mchirp)
+    mcsort = np.argsort(templates.mchirp)
     templates = templates[mcsort]
     tmplt_bank.table = templates
 

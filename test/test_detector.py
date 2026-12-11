@@ -29,7 +29,7 @@ import unittest
 
 # We require lal as a reference comparison
 import lal
-import numpy
+import numpy as np
 from numpy.random import seed, uniform
 from utils import simple_exit
 
@@ -44,9 +44,9 @@ class TestDetector(unittest.TestCase):
 
         # not distributed sanely, but should provide some good coverage
         n = 1000
-        self.ra = uniform(0, numpy.pi * 2, size=n)
-        self.dec = uniform(-numpy.pi, numpy.pi, size=n)
-        self.pol = uniform(0, numpy.pi * 2, size=n)
+        self.ra = uniform(0, np.pi * 2, size=n)
+        self.dec = uniform(-np.pi, np.pi, size=n)
+        self.pol = uniform(0, np.pi * 2, size=n)
         self.time = uniform(1126000000.0, 1336096017.0, size=n)
 
     def test_light_time(self):
@@ -90,12 +90,12 @@ class TestDetector(unittest.TestCase):
 
             fp2, fc2 = ifo.antenna_pattern(self.ra, self.dec, self.pol, self.time)
 
-            fp = numpy.array(fp)
-            fc = numpy.array(fc)
+            fp = np.array(fp)
+            fc = np.array(fc)
 
             diff1 = fp - fp2
             diff2 = fc - fc2
-            diff = abs(numpy.concatenate([diff1, diff2]))
+            diff = abs(np.concatenate([diff1, diff2]))
             tolerance = 2e-4
             print("Max antenna diff:", ifo.name, diff.max())
 
@@ -112,25 +112,25 @@ class TestDetector(unittest.TestCase):
         the same sky positions the rest of this file uses.
         """
         for ifo in self.d:
-            gmst = numpy.array([ifo.gmst_estimate(t) for t in self.time])
+            gmst = np.array([ifo.gmst_estimate(t) for t in self.time])
             gha = gmst - self.ra
-            direction = numpy.array(
+            direction = np.array(
                 [
-                    numpy.cos(self.dec) * numpy.cos(gha),
-                    -numpy.cos(self.dec) * numpy.sin(gha),
-                    numpy.sin(self.dec),
+                    np.cos(self.dec) * np.cos(gha),
+                    -np.cos(self.dec) * np.sin(gha),
+                    np.sin(self.dec),
                 ]
             )
 
             fp, fc = ifo.antenna_pattern_from_direction(direction)
             fp0, fc0 = ifo.antenna_pattern(
-                self.ra, self.dec, numpy.zeros_like(self.ra), self.time
+                self.ra, self.dec, np.zeros_like(self.ra), self.time
             )
             self.assertLess(abs(fp - fp0).max(), 1e-12)
             self.assertLess(abs(fc - fc0).max(), 1e-12)
 
             delay = ifo.time_delay_from_direction(direction)
-            delay0 = numpy.array(
+            delay0 = np.array(
                 [
                     ifo.time_delay_from_earth_center(r, d, t)
                     for r, d, t in zip(self.ra, self.dec, self.time, strict=True)
@@ -151,7 +151,7 @@ class TestDetector(unittest.TestCase):
                 for ra1, dec1, tim1 in zip(ra, dec, time, strict=True):
                     t1 = lal.ArrivalTimeDiff(d1.location, d2.location, ra1, dec1, tim1)
                     time1.append(t1)
-                time1 = numpy.array(time1)
+                time1 = np.array(time1)
                 time2 = d1.time_delay_from_detector(d2, ra, dec, time)
                 self.assertLess(abs(time1 - time2).max(), 1e-3)
 
@@ -159,7 +159,7 @@ class TestDetector(unittest.TestCase):
         for d1 in self.d:
             ra, dec = d1.optimal_orientation(self.time[0])
             ra1 = d1.longitude + lal.GreenwichMeanSiderealTime(self.time[0]) % (
-                numpy.pi * 2
+                np.pi * 2
             )
             dec1 = d1.latitude
 
@@ -254,7 +254,7 @@ class TestDetector(unittest.TestCase):
                     )
                     for whole, single in zip(from_vector, one_at_a_time, strict=True):
                         self.assertTrue(
-                            numpy.isclose(whole[index], single, rtol=1e-14, atol=1e-16),
+                            np.isclose(whole[index], single, rtol=1e-14, atol=1e-16),
                             f"{kwargs} at {index}: {whole[index]!r} against {single!r}",
                         )
 

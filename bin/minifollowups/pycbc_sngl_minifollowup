@@ -22,7 +22,7 @@ import argparse
 import logging
 import os
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw
 from igwn_ligolw import utils as ligolw_utils
 
@@ -201,15 +201,15 @@ if args.gating_veto_windows:
         )
     if not (gveto_before == 0 and gveto_after == 0):
         gate_group = f[args.instrument + "/gating/"]
-        autogate_times = numpy.unique(gate_group["auto/time"][:])
+        autogate_times = np.unique(gate_group["auto/time"][:])
         detgate_times = gate_group["file/time"][:] if "file" in gate_group else []
-        gate_times = numpy.concatenate((autogate_times, detgate_times))
+        gate_times = np.concatenate((autogate_times, detgate_times))
         gveto_idx = veto.indices_within_times(
             trigs.end_time, gate_times + gveto_before, gate_times + gveto_after
         )
         logger.info("%i triggers in gating vetoes", gveto_idx.size)
 else:
-    gveto_idx = numpy.array([], dtype=numpy.uint64)
+    gveto_idx = np.array([], dtype=np.uint64)
 
 if args.veto_file:
     logger.info("Getting file vetoes")
@@ -224,19 +224,19 @@ if args.veto_file:
 
     logger.info("%i triggers in file-vetoed segments", veto_file_idx.size)
 else:
-    veto_file_idx = numpy.array([], dtype=numpy.uint64)
+    veto_file_idx = np.array([], dtype=np.uint64)
 
 # Work out indices we are going to keep / remove
-vetoed_idx = numpy.unique(numpy.concatenate((veto_file_idx, gveto_idx)))
+vetoed_idx = np.unique(np.concatenate((veto_file_idx, gveto_idx)))
 # Needs to be in ascending order
-vetoed_idx = numpy.sort(vetoed_idx).astype(numpy.uint64)
+vetoed_idx = np.sort(vetoed_idx).astype(np.uint64)
 
 if args.vetoed_time_only and vetoed_idx.size > 0:
     logger.info("Applying mask to keep only triggers within vetoed time")
     trigs.apply_mask(vetoed_idx)
 elif vetoed_idx.size > 0:
     logger.info("Applying mask to keep only triggers outwith vetoed time")
-    veto_mask = numpy.ones(trigs.end_time.size, dtype=bool)
+    veto_mask = np.ones(trigs.end_time.size, dtype=bool)
     veto_mask[vetoed_idx] = False
     trigs.apply_mask(veto_mask)
 elif args.vetoed_time_only and vetoed_idx.size == 0:
@@ -288,8 +288,8 @@ trigs.mask_to_n_loudest_clustered_events(
 
 times = trigs.end_time
 
-if isinstance(trigs.mask, numpy.ndarray) and trigs.mask.dtype == bool:
-    trigger_ids = numpy.flatnonzero(trigs.mask)
+if isinstance(trigs.mask, np.ndarray) and trigs.mask.dtype == bool:
+    trigger_ids = np.flatnonzero(trigs.mask)
 else:
     trigger_ids = trigs.mask
 

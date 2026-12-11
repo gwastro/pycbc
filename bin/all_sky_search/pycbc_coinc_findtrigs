@@ -7,8 +7,7 @@ import os.path
 import shutil
 import uuid
 
-import numpy
-import numpy.random
+import numpy as np
 from igwn_segments import infinity
 from numpy.random import seed, shuffle
 
@@ -207,10 +206,10 @@ for i in range(len(args.trigger_files)):
 
     # We don't have that many triggers, see if we can skip some templates
     if len(reader.file[ifo]["template_id"]) < 2**27:
-        uniq = numpy.unique(reader.file[ifo]["template_id"][:]).astype(numpy.int64)
+        uniq = np.unique(reader.file[ifo]["template_id"][:]).astype(np.int64)
         if tids_with_trigs is None:
-            tids_with_trigs = numpy.arange(0, num_templates, dtype=numpy.int64)
-        tids_with_trigs = numpy.intersect1d(tids_with_trigs, uniq)
+            tids_with_trigs = np.arange(0, num_templates, dtype=np.int64)
+        tids_with_trigs = np.intersect1d(tids_with_trigs, uniq)
 
     # time shift is subtracted from pivot ifo time
     trigs.to_shift.append(-1 if ifo == args.pivot_ifo else 0)
@@ -244,17 +243,17 @@ if args.timeslide_interval is None:
 
 if args.randomize_template_order:
     seed(0)
-    template_ids = numpy.arange(0, num_templates)
+    template_ids = np.arange(0, num_templates)
     shuffle(template_ids)
     template_ids = template_ids[tmin:tmax]
 else:
-    template_ids = numpy.arange(tmin, tmax)
+    template_ids = np.arange(tmin, tmax)
 
 original_bank_len = len(template_ids)
 
 # Only analyze templates which might have coincs
 if tids_with_trigs is not None:
-    template_ids = numpy.intersect1d(tids_with_trigs, template_ids)
+    template_ids = np.intersect1d(tids_with_trigs, template_ids)
 
 # Apply cuts to templates
 template_ids = cuts.apply_template_cuts(
@@ -280,7 +279,7 @@ for ifo in trigs.ifos:
     data[f"{ifo}/trigger_id"] = []
 
 factors = [1]
-threshes = [numpy.inf]
+threshes = [np.inf]
 loudest_keep_vals = args.loudest_keep_values.strip("[]").split(",")
 
 for decstr in loudest_keep_vals:
@@ -296,12 +295,12 @@ for decstr in loudest_keep_vals:
 
 # Sort the threshes into descending order
 # - allows decimation factors to be given in any order
-threshorder = numpy.argsort(threshes)[::-1]
-threshes = numpy.array(threshes)[threshorder]
-factors = numpy.array(factors)[threshorder]
+threshorder = np.argsort(threshes)[::-1]
+threshes = np.array(threshes)[threshorder]
+factors = np.array(factors)[threshorder]
 
 # Decimation factors are applied successively in descending order of threshold
-total_factors = numpy.cumprod(factors)
+total_factors = np.cumprod(factors)
 
 
 # Gather the coincs from a single template
@@ -335,11 +334,11 @@ def process_template(tnum):
     if type(rank_method.single_dtype) is list:
         entries = [e[0] for e in rank_method.single_dtype]
         if "snr" in entries:
-            min_snr = min([numpy.min(sds_full[i]["snr"]) for i in trigs.ifos])
+            min_snr = min([np.min(sds_full[i]["snr"]) for i in trigs.ifos])
         else:
             min_snr = None
         if "sigmasq" in entries:
-            max_sigmasq = min([numpy.max(sds_full[i]["sigmasq"]) for i in trigs.ifos])
+            max_sigmasq = min([np.max(sds_full[i]["sigmasq"]) for i in trigs.ifos])
         else:
             max_sigmasq = None
     else:
@@ -355,8 +354,8 @@ def process_template(tnum):
         pivot_stat = sds_full[args.pivot_ifo].copy()
         fixed_stat = sds_full[args.fixed_ifo].copy()
 
-    pivot_sort = numpy.argsort(pivot_stat)
-    fixed_sort = numpy.argsort(fixed_stat)
+    pivot_sort = np.argsort(pivot_stat)
+    fixed_sort = np.argsort(fixed_stat)
 
     if not rank_method.single_increasing:
         pivot_sort = pivot_sort[::-1]
@@ -400,7 +399,7 @@ def process_template(tnum):
 
             else:
                 det = fixed_ifos[0]
-                fixed_ids = {det: numpy.arange(len(times[det]))}
+                fixed_ids = {det: np.arange(len(times[det]))}
                 fixed_single_info = [(i, sds[i]) for i in fixed_ifos]
                 fixed_times = {i: times[i] for i in fixed_ifos}
 
@@ -457,20 +456,20 @@ def process_template(tnum):
             )
 
             # index values of the zerolag triggers
-            fi = numpy.where(slide == 0)[0]
+            fi = np.where(slide == 0)[0]
 
             # index values of the background triggers
-            bi = numpy.where(slide != 0)[0]
+            bi = np.where(slide != 0)[0]
             bl = bi[cstat[bi] < threshes[-1]]
 
-            ti = numpy.concatenate([fi, bl])
+            ti = np.concatenate([fi, bl])
 
             ids = {i: t[ti] for i, t in ids.items()}
 
             cstat = cstat[ti]
             slide = slide[ti]
-            dec = numpy.concatenate(
-                [numpy.ones(len(fi)), numpy.repeat(total_factors[-1], len(bl))]
+            dec = np.concatenate(
+                [np.ones(len(fi)), np.repeat(total_factors[-1], len(bl))]
             )
 
             try:
@@ -495,7 +494,7 @@ def process_template(tnum):
             for kidx in range(tidx, len(threshes)):
                 # Remove triggers in pivot that cannot form coincidences above
                 # the current decimation threshold
-                pivot_cut = numpy.searchsorted(pivot_stat, pivot_lower[kidx])
+                pivot_cut = np.searchsorted(pivot_stat, pivot_lower[kidx])
 
                 pivot_s = pivot_stat[pivot_cut:]
 
@@ -546,15 +545,15 @@ def process_template(tnum):
                 )
 
                 # Keep triggers in the current decimation range
-                test_bi = numpy.where(test_cstat >= threshes[kidx])[0]
+                test_bi = np.where(test_cstat >= threshes[kidx])[0]
                 test_bi = test_bi[test_cstat[test_bi] < threshes[kidx - 1]]
 
                 for i in trigs.ifos:
-                    ids[i] = numpy.concatenate([ids[i], test_ids[i][test_bi]])
-                cstat = numpy.concatenate([cstat, test_cstat[test_bi]])
-                slide = numpy.concatenate([slide, set_slide[test_bi]])
-                dec = numpy.concatenate(
-                    [dec, numpy.repeat(total_factors[kidx - 1], len(test_bi))]
+                    ids[i] = np.concatenate([ids[i], test_ids[i][test_bi]])
+                cstat = np.concatenate([cstat, test_cstat[test_bi]])
+                slide = np.concatenate([slide, set_slide[test_bi]])
+                dec = np.concatenate(
+                    [dec, np.repeat(total_factors[kidx - 1], len(test_bi))]
                 )
 
             # temporary storage for decimated trigger ids
@@ -566,7 +565,7 @@ def process_template(tnum):
             local_data["stat"] += [cstat]
             local_data["decimation_factor"] += [dec]
             local_data["timeslide_id"] += [slide]
-            local_data["template_id"] += [numpy.repeat(tnum, len(slide))]
+            local_data["template_id"] += [np.repeat(tnum, len(slide))]
             start1 += args.batch_singles
         start0 += args.batch_singles
     return local_data
@@ -585,7 +584,7 @@ for ldata in ldatas:
 
 if len(data["stat"]) > 0:
     for key, values in data.items():
-        data[key] = numpy.concatenate(values)
+        data[key] = np.concatenate(values)
 
 if args.cluster_window and len(data["stat"]) > 0:
     timestring0 = f"{args.pivot_ifo}/time"

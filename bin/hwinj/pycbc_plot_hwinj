@@ -24,7 +24,7 @@ import matplotlib as mpl
 
 mpl.use("Agg")
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 from pycbc import add_common_pycbc_options, init_logging
 
@@ -65,7 +65,7 @@ init_logging(opts.verbose)
 
 # read data
 logger.info("Reading data")
-timeseries = numpy.loadtxt(opts.input_file)
+timeseries = np.loadtxt(opts.input_file)
 samples = range(len(timeseries))
 
 # plot data

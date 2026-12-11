@@ -3,7 +3,7 @@ import os
 import random
 import unittest
 
-import numpy
+import numpy as np
 from numpy import (
     angle,
     argmax,
@@ -384,7 +384,7 @@ class TestChisq(unittest.TestCase):
             low_frequency_cutoff=self.low_freq_filter,
             h_norm=1.0,
         )
-        snr_plus = snr_plus.astype(numpy.complex64)
+        snr_plus = snr_plus.astype(np.complex64)
         snr_cross, _, n_cross = matched_filter_core(
             hcross,
             stilde,
@@ -392,7 +392,7 @@ class TestChisq(unittest.TestCase):
             low_frequency_cutoff=self.low_freq_filter,
             h_norm=1.0,
         )
-        snr_cross = snr_cross.astype(numpy.complex64)
+        snr_cross = snr_cross.astype(np.complex64)
         snr_plus = snr_plus * n_plus
         snr_cross = snr_cross * n_cross
         max_idx_plus = abs(snr_plus.data).argmax()
@@ -458,7 +458,7 @@ class TestChisq(unittest.TestCase):
             hpnorm=1.0,
             hcnorm=1.0,
         )
-        with numpy.errstate(divide="ignore"):
+        with np.errstate(divide="ignore"):
             uvals_hom, _ = compute_u_val_for_sky_loc_stat_no_phase(
                 snr_plus.data,
                 snr_cross.data,
@@ -485,7 +485,7 @@ class TestChisq(unittest.TestCase):
             float(abs(real(snr_t.data[idx_max_hom]))), max_ds_hom, places=4
         )
         self.assertEqual(abs(real(snr_t.data[idx_max_hom])), max(abs(real(snr_t.data))))
-        with numpy.errstate(invalid="ignore", divide="ignore"):
+        with np.errstate(invalid="ignore", divide="ignore"):
             chisq, _ = self.power_chisq.values(
                 corr_t,
                 array([max_ds_hom]) / n_plus,
@@ -515,7 +515,7 @@ class TestChisq(unittest.TestCase):
         )
         self.assertEqual(idx_max_prec, abs(snr_t.data).argmax())
 
-        with numpy.errstate(divide="ignore", invalid="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore"):
             chisq, _ = self.power_chisq.values(
                 corr_t,
                 array([max_ds_prec]) / n_plus,

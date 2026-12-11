@@ -17,7 +17,7 @@ This modules provides functions for estimating the marginal
 likelihood or evidence of a model.
 """
 
-import numpy
+import numpy as np
 from scipy import integrate
 
 
@@ -42,14 +42,14 @@ def arithmetic_mean_estimator(log_likelihood):
 
     """
     num_samples = len(log_likelihood)
-    logl_max = numpy.max(log_likelihood)
+    logl_max = np.max(log_likelihood)
 
     log_evidence = 0.0
     for i, _ in enumerate(log_likelihood):
-        log_evidence += numpy.exp(log_likelihood[i] - logl_max)
+        log_evidence += np.exp(log_likelihood[i] - logl_max)
 
-    log_evidence = numpy.log(log_evidence)
-    log_evidence += logl_max - numpy.log(num_samples)
+    log_evidence = np.log(log_evidence)
+    log_evidence += logl_max - np.log(num_samples)
 
     return log_evidence
 
@@ -77,15 +77,15 @@ def harmonic_mean_estimator(log_likelihood):
 
     """
     num_samples = len(log_likelihood)
-    logl_max = numpy.max(-1.0 * log_likelihood)
+    logl_max = np.max(-1.0 * log_likelihood)
 
     log_evidence = 0.0
     for i, _ in enumerate(log_likelihood):
-        log_evidence += numpy.exp(-1.0 * log_likelihood[i] + logl_max)
+        log_evidence += np.exp(-1.0 * log_likelihood[i] + logl_max)
 
-    log_evidence = -1.0 * numpy.log(log_evidence)
+    log_evidence = -1.0 * np.log(log_evidence)
     log_evidence += logl_max
-    log_evidence += numpy.log(num_samples)
+    log_evidence += np.log(num_samples)
 
     return log_evidence
 
@@ -114,15 +114,15 @@ def mean_logl_by_temperature(logls, betas):
     mean_logls = []
     unique_betas = []
     for ti in range(betas.shape[0]):
-        ubti, idx = numpy.unique(betas[ti, :], return_inverse=True)
-        unique_idx = numpy.unique(idx)
+        ubti, idx = np.unique(betas[ti, :], return_inverse=True)
+        unique_idx = np.unique(idx)
         loglsti = logls[ti, :, :]
         for ii in unique_idx:
             # average over the walkers and iterations at this temperature
-            getiters = numpy.where(ii == unique_idx)[0]
+            getiters = np.where(ii == unique_idx)[0]
             mean_logls.append(loglsti[:, getiters].mean())
             unique_betas.append(ubti[ii])
-    return numpy.array(unique_betas), numpy.array(mean_logls)
+    return np.array(unique_betas), np.array(mean_logls)
 
 
 def ladder_thermodynamic_integration(betas, logls):
@@ -150,21 +150,21 @@ def ladder_thermodynamic_integration(betas, logls):
     """
     if len(betas) != len(logls):
         raise ValueError("Need the same number of log(L) values as temperatures.")
-    order = numpy.argsort(betas)[::-1]
+    order = np.argsort(betas)[::-1]
     betas = betas[order]
     logls = logls[order]
-    betas0 = numpy.copy(betas)
+    betas0 = np.copy(betas)
     if betas[-1] != 0:
-        betas = numpy.concatenate((betas0, [0]))
-        betas2 = numpy.concatenate((betas0[::2], [0]))
-        logls2 = numpy.concatenate((logls[::2], [logls[-1]]))
-        logls = numpy.concatenate((logls, [logls[-1]]))
+        betas = np.concatenate((betas0, [0]))
+        betas2 = np.concatenate((betas0[::2], [0]))
+        logls2 = np.concatenate((logls[::2], [logls[-1]]))
+        logls = np.concatenate((logls, [logls[-1]]))
     else:
-        betas2 = numpy.concatenate((betas0[:-1:2], [0]))
-        logls2 = numpy.concatenate((logls[:-1:2], [logls[-1]]))
-    logz = -numpy.trapezoid(logls, betas)
-    logz2 = -numpy.trapezoid(logls2, betas2)
-    return logz, numpy.abs(logz - logz2)
+        betas2 = np.concatenate((betas0[:-1:2], [0]))
+        logls2 = np.concatenate((logls[:-1:2], [logls[-1]]))
+    logz = -np.trapezoid(logls, betas)
+    logz2 = -np.trapezoid(logls2, betas2)
+    return logz, np.abs(logz - logz2)
 
 
 def thermodynamic_integration(log_likelihood, betas, method="simpsons"):
@@ -210,20 +210,20 @@ def thermodynamic_integration(log_likelihood, betas, method="simpsons"):
         raise ValueError(f"Method {method} not supported. Expected {method_list}")
     # Read in the data and ensure ordering of data.
     # Ascending order sort
-    order = numpy.argsort(betas)
+    order = np.argsort(betas)
     betas = betas[order]
     log_likelihood = log_likelihood[order]
 
     # Assume log likelihood is given in shape of beta, walker,
     # and iteration.
-    log_likelihood = numpy.reshape(
+    log_likelihood = np.reshape(
         log_likelihood, (len(betas), len(log_likelihood[0].flatten()))
     )
 
-    average_logl = numpy.average(log_likelihood, axis=1)
+    average_logl = np.average(log_likelihood, axis=1)
 
     if method in ("trapezoid", "trapezoid_corrected"):
-        log_evidence = numpy.trapezoid(average_logl, betas)
+        log_evidence = np.trapezoid(average_logl, betas)
 
     if method == "trapezoid_corrected":
         # var_correction holds the derivative correction terms
@@ -233,8 +233,8 @@ def thermodynamic_integration(log_likelihood, betas, method="simpsons"):
         for i in range(len(betas) - 1):
             delta_beta = betas[i + 1] - betas[i]
             pre_fac_var = (1.0 / 12.0) * (delta_beta**2.0)
-            var_diff = numpy.var(log_likelihood[i + 1])
-            var_diff -= numpy.var(log_likelihood[i])
+            var_diff = np.var(log_likelihood[i + 1])
+            var_diff -= np.var(log_likelihood[i])
             var_correction -= pre_fac_var * var_diff
 
         # Add the derivative correction term back to the log_evidence
@@ -251,7 +251,7 @@ def thermodynamic_integration(log_likelihood, betas, method="simpsons"):
     # Estimate the Monte Carlo variance of the evidence calculation
     # See Evans and Annis (2019):
     # https://www.sciencedirect.com/science/article/pii/S0022249617302651
-    ti_vec = numpy.zeros(len(log_likelihood[0]))
+    ti_vec = np.zeros(len(log_likelihood[0]))
 
     # Get log likelihood chains by sample and not by temperature.
     logl_per_samp = []
@@ -260,14 +260,14 @@ def thermodynamic_integration(log_likelihood, betas, method="simpsons"):
 
     if method in ("trapezoid", "trapezoid_corrected"):
         for i, _ in enumerate(log_likelihood[0]):
-            ti_vec[i] = numpy.trapezoid(logl_per_samp[i], betas)
+            ti_vec[i] = np.trapezoid(logl_per_samp[i], betas)
 
     elif method == "simpsons":
         for i, _ in enumerate(log_likelihood[0]):
             ti_vec[i] = integrate.simps(logl_per_samp[i], betas, even="last")
 
     # Standard error is sample std / sqrt(number of samples)
-    mcmc_std = numpy.std(ti_vec) / numpy.sqrt(float(len(log_likelihood[0])))
+    mcmc_std = np.std(ti_vec) / np.sqrt(float(len(log_likelihood[0])))
 
     return log_evidence, mcmc_std
 
@@ -297,27 +297,27 @@ def stepping_stone_algorithm(log_likelihood, betas):
 
     """
     # Reverse order sort
-    order = numpy.argsort(betas)[::-1]
+    order = np.argsort(betas)[::-1]
     betas = betas[order]
     log_likelihood = log_likelihood[order]
 
     # Assume log likelihood is given in shape of beta,
     # walker, iteration.
-    log_likelihood = numpy.reshape(
+    log_likelihood = np.reshape(
         log_likelihood, (len(betas), len(log_likelihood[0].flatten()))
     )
 
-    log_rk_pb = numpy.zeros(len(betas) - 1)
+    log_rk_pb = np.zeros(len(betas) - 1)
     for i in range(len(betas) - 1):
         delta_beta = betas[i] - betas[i + 1]
         # Max log likelihood for beta [i+1]
-        max_logl_pb = numpy.max(log_likelihood[i + 1])
+        max_logl_pb = np.max(log_likelihood[i + 1])
         val_1 = delta_beta * max_logl_pb
         val_2 = delta_beta * (log_likelihood[i + 1] - max_logl_pb)
-        val_2 = numpy.log(numpy.average(numpy.exp(val_2)))
+        val_2 = np.log(np.average(np.exp(val_2)))
         log_rk_pb[i] = val_1 + val_2
 
-    log_rk = numpy.sum(log_rk_pb)
+    log_rk = np.sum(log_rk_pb)
     log_evidence = log_rk
 
     # Calculate the Monte Carlo variation
@@ -325,12 +325,12 @@ def stepping_stone_algorithm(log_likelihood, betas):
     for i in range(len(betas) - 1):
         delta_beta = betas[i] - betas[i + 1]
         pre_fact = (delta_beta * log_likelihood[i + 1]) - log_rk_pb[i]
-        pre_fact = numpy.exp(pre_fact) - 1.0
-        val = numpy.sum(pre_fact**2)
+        pre_fact = np.exp(pre_fact) - 1.0
+        val = np.sum(pre_fact**2)
 
         mcmc_std += val
 
     mcmc_std /= float(len(log_likelihood[0])) ** 2.0
-    mcmc_std = numpy.sqrt(mcmc_std)
+    mcmc_std = np.sqrt(mcmc_std)
 
     return log_evidence, mcmc_std

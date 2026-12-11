@@ -17,7 +17,7 @@
 import copy
 import logging
 
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ def generate_hexagonal_lattice(maxv1, minv1, maxv2, minv2, mindist):
         init_line.append([tmpv1, minv2])
         v1s.append(tmpv1)
         v2s.append(minv2)
-    init_line = numpy.array(init_line)
+    init_line = np.array(init_line)
     init_line2 = copy.deepcopy(init_line)
     init_line2[:, 0] += 0.5 * (3 * mindist) ** 0.5
     init_line2[:, 1] += 1.5 * (mindist) ** 0.5
@@ -85,8 +85,8 @@ def generate_hexagonal_lattice(maxv1, minv1, maxv2, minv2, mindist):
         for i in range(len(init_line2)):
             v1s.append(init_line2[i, 0])
             v2s.append(init_line2[i, 1])
-    v1s = numpy.array(v1s)
-    v2s = numpy.array(v2s)
+    v1s = np.array(v1s)
+    v2s = np.array(v2s)
     return v1s, v2s
 
 

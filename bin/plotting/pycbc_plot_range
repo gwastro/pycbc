@@ -1,14 +1,14 @@
 #!/usr/bin/env python
 """Plot variation in PSD"""
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import pyplot as plt
 
 import pycbc.filter
@@ -56,7 +56,7 @@ for psd_file in args.psd_files:
         name = ifo + "/psds/" + str(i)
         psd = pycbc.types.load_frequencyseries(psd_file, group=name)
         delta_t = 1.0 / ((len(psd) - 1) * 2 * psd.delta_f)
-        out = pycbc.types.zeros(len(psd), dtype=numpy.complex64)
+        out = pycbc.types.zeros(len(psd), dtype=np.complex64)
 
         for m1, m2, apx in zip(args.mass1, args.mass2, args.approximant, strict=True):
             htilde = pycbc.waveform.get_waveform_filter(
@@ -69,7 +69,7 @@ for psd_file in args.psd_files:
                 delta_t=delta_t,
                 distance=1.0 / pycbc.DYN_RANGE_FAC,
             )
-            htilde = htilde.astype(numpy.complex64)
+            htilde = htilde.astype(np.complex64)
             sigma = pycbc.filter.sigma(htilde, psd=psd, low_frequency_cutoff=flow)
             horizon_distance = sigma / canonical_snr
             inspiral_range = horizon_distance / 2.26

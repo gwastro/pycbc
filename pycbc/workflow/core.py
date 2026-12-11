@@ -47,7 +47,7 @@ from urllib.request import pathname2url
 import igwn_segments as segments
 import lal
 import lal.utils
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
 from igwn_ligolw.utils import segments as ligolw_segments
@@ -1611,7 +1611,7 @@ class FileList(list):
         # Return the File with the biggest overlap
         # Note if two File have identical overlap, the first is used
         # to define the valid segment
-        overlap_windows = numpy.array(overlap_windows, dtype=int)
+        overlap_windows = np.array(overlap_windows, dtype=int)
         segment_lst = overlap_files[overlap_windows.argmax()].segment_list
 
         # Get all output files with the exact same segment definition
@@ -1663,7 +1663,7 @@ class FileList(list):
         # Return the File with the biggest overlap
         # Note if two File have identical overlap, this will return
         # the first File in the list
-        overlap_windows = numpy.array(overlap_windows, dtype=int)
+        overlap_windows = np.array(overlap_windows, dtype=int)
         return out_files[overlap_windows.argmax()]
 
     def find_all_output_in_range(self, ifo, curr_seg, use_split_lists=False):
@@ -2044,7 +2044,7 @@ class SegFile(File):
             ifo_list = list(ifo_set)
             ifo_list.sort()
         if valid_segment is None:
-            if seg_summ_dict and numpy.any([len(v) for _, v in seg_summ_dict.items()]):
+            if seg_summ_dict and np.any([len(v) for _, v in seg_summ_dict.items()]):
                 # Only come here if seg_summ_dict is supplied and it is
                 # not empty.
                 valid_segment = seg_summ_dict.extent_all()

@@ -19,7 +19,7 @@
 import argparse
 import sys
 
-import numpy
+import numpy as np
 
 import pycbc.version
 from pycbc import results
@@ -83,15 +83,15 @@ for idx, file_name in enumerate(opt.input_files):
     curr_fp.close()
 
 columns = [
-    numpy.array(m1),
-    numpy.array(m2),
-    numpy.array(srf),
-    numpy.array(eff_ff),
-    numpy.array(max_ff),
-    numpy.array(min_ff),
+    np.array(m1),
+    np.array(m2),
+    np.array(srf),
+    np.array(eff_ff),
+    np.array(max_ff),
+    np.array(min_ff),
 ]
 if opt.directory_links is not None:
-    columns = [numpy.array(dir_names), *columns]
+    columns = [np.array(dir_names), *columns]
 
 test_fp = HFile(opt.input_files[0], "r")
 if "filtered_points" in test_fp:
@@ -122,11 +122,11 @@ if "filtered_points" in test_fp:
             filt_min_ff.append(-1)
         curr_fp.close()
     columns += [
-        numpy.array(point_frac),
-        numpy.array(filt_srf),
-        numpy.array(filt_eff_ff),
-        numpy.array(filt_max_ff),
-        numpy.array(filt_min_ff),
+        np.array(point_frac),
+        np.array(filt_srf),
+        np.array(filt_eff_ff),
+        np.array(filt_max_ff),
+        np.array(filt_min_ff),
     ]
 else:
     test_fp.close()

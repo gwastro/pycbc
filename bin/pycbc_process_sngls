@@ -6,7 +6,7 @@ import argparse
 import logging
 
 import h5py
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc.events import coinc, stat, veto
@@ -105,7 +105,7 @@ if args.cluster_window is not None:
     logger.info("%d triggers remaining", len(out_idx))
     outgroup["cluster_window"] = args.cluster_window
 else:
-    out_idx = numpy.arange(len(sngls.end_time))
+    out_idx = np.arange(len(sngls.end_time))
 
 logger.info("Writing %i triggers", len(out_idx))
 

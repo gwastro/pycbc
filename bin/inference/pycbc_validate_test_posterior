@@ -7,7 +7,7 @@ test posterior model.
 import argparse
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("Agg")
@@ -19,7 +19,7 @@ from pycbc.distributions.utils import prior_from_config
 from pycbc.inference import io, models
 from pycbc.io import FieldArray
 
-numpy.random.seed(0)
+np.random.seed(0)
 
 parser = argparse.ArgumentParser()
 add_common_pycbc_options(parser)
@@ -60,7 +60,7 @@ fig, axs = plt.subplots(1, nparam, figsize=[6 * nparam, 4], dpi=100)
 result = d1.read_samples(model.variable_params)
 failed = False
 for param, ax in zip(model.variable_params, axs, strict=True):
-    rpart = numpy.random.choice(result[param], replace=False, size=args.ind_samples)
+    rpart = np.random.choice(result[param], replace=False, size=args.ind_samples)
     kv, pvalue = ks_2samp(ref[param], rpart)
     print(f"{param}, p-value={pvalue:.3f}")  # noqa: T201
 

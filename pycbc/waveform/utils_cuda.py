@@ -27,7 +27,7 @@ This module contains the CUDA-specific code for
 convenience utilities for manipulating waveforms
 """
 
-import numpy
+import numpy as np
 from mako.template import Template
 from pycuda.compiler import SourceModule
 
@@ -75,7 +75,7 @@ __global__ void fseries_ts(float2 *out, float phi,
 
 # Right now, hardcoding the number of threads per block
 nt = 1024
-nt_float = numpy.float32(nt)
+nt_float = np.float32(nt)
 mod = SourceModule(time_shift_kernel.render(ntpb=nt))
 fseries_ts_fn = mod.get_function("fseries_ts")
 fseries_ts_fn.prepare("Pfii")
@@ -93,13 +93,13 @@ def apply_fseries_time_shift(htilde, dt, kmin=0, copy=True):
 
     out = htilde.copy() if copy else htilde
 
-    kmin = numpy.int32(kmin)
-    kmax = numpy.int32(len(htilde))
-    nb = int(numpy.ceil(kmax / nt_float))
+    kmin = np.int32(kmin)
+    kmax = np.int32(len(htilde))
+    nb = int(np.ceil(kmax / nt_float))
     if nb > 1024:
         raise ValueError("More than 1024 blocks not supported yet")
 
-    phi = numpy.float32(-2 * numpy.pi * dt * htilde.delta_f)
+    phi = np.float32(-2 * np.pi * dt * htilde.delta_f)
     fseries_ts_fn.prepared_call((nb, 1), (nt, 1, 1), out.data.gpudata, phi, kmin, kmax)
     if copy:
         htilde = FrequencySeries(

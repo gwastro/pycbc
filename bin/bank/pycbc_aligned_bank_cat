@@ -25,7 +25,7 @@ xml file.
 import argparse
 import glob
 
-import numpy
+import numpy as np
 from igwn_ligolw import utils
 
 import pycbc
@@ -108,7 +108,7 @@ for inp_file in input_files:
     spin2z.extend(data[:, 3])
     inp_fp.close()
 
-temp_bank = numpy.array([mass1, mass2, spin1z, spin2z]).T
+temp_bank = np.array([mass1, mass2, spin1z, spin2z]).T
 
 if options.metadata_file:
     outdoc = utils.load_filename(

@@ -18,7 +18,7 @@ the draw through a model, against the pregenerated sky map.
 import copy
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc.detector import Detector
@@ -43,21 +43,21 @@ class TestDrawInCells(unittest.TestCase):
     """
 
     def setUp(self):
-        numpy.random.seed(4)
+        np.random.seed(4)
         self.n = 64
         # a peak in the middle, so restricting the bounds has to move the draw
-        self.logw = -0.02 * (numpy.arange(self.n) - 32.0) ** 2.0
-        self.rng = numpy.random.default_rng(9)
+        self.logw = -0.02 * (np.arange(self.n) - 32.0) ** 2.0
+        self.rng = np.random.default_rng(9)
 
     def draw(self, lo, hi, size=2000):
         return DistMarg._draw_in_cells(
-            self.logw, numpy.full(size, lo), numpy.full(size, hi), self.rng
+            self.logw, np.full(size, lo), np.full(size, hi), self.rng
         )
 
     def test_a_window_holding_no_cell_is_rejected(self):
         """Nothing to draw, so the sample must carry no weight."""
         idx, mass = self.draw(20, 20)
-        self.assertTrue(numpy.isneginf(mass).all(), "an empty window returned a weight")
+        self.assertTrue(np.isneginf(mass).all(), "an empty window returned a weight")
         self.assertTrue(
             (idx >= 0).all() and (idx < self.n).all(),
             "a rejected sample still has to return a valid cell",
@@ -68,21 +68,21 @@ class TestDrawInCells(unittest.TestCase):
         idx, mass = self.draw(10, 20)
         self.assertGreaterEqual(idx.min(), 10)
         self.assertLess(idx.max(), 20)
-        self.assertTrue(numpy.isfinite(mass).all())
+        self.assertTrue(np.isfinite(mass).all())
 
     def test_the_whole_series_is_the_usual_case(self):
         """Peak locking leaves the bounds at the ends most of the time."""
         idx, mass = self.draw(0, self.n)
-        self.assertTrue(numpy.isfinite(mass).all())
-        self.assertGreater(len(numpy.unique(idx)), 5)
+        self.assertTrue(np.isfinite(mass).all())
+        self.assertGreater(len(np.unique(idx)), 5)
 
     def test_the_mass_is_the_probability_within_the_window(self):
         """What it returns has to be the log probability it drew with."""
         lo, hi = 10, 20
         idx, mass = self.draw(lo, hi, size=20000)
-        p = numpy.exp(self.logw[lo:hi] - self.logw.max())
-        want = numpy.log(p / p.sum())
-        self.assertLess(numpy.abs(mass - want[idx - lo]).max(), 1e-12)
+        p = np.exp(self.logw[lo:hi] - self.logw.max())
+        want = np.log(p / p.sum())
+        self.assertLess(np.abs(mass - want[idx - lo]).max(), 1e-12)
 
 
 class TestEllipseSlice(unittest.TestCase):
@@ -97,7 +97,7 @@ class TestEllipseSlice(unittest.TestCase):
 
     def setUp(self):
         # a positive definite S, as the detector geometry always gives
-        self.smat = numpy.array([[9.0e3, 2.0e3], [2.0e3, 7.0e3]])
+        self.smat = np.array([[9.0e3, 2.0e3], [2.0e3, 7.0e3]])
 
     def quad(self, dt12, dt13):
         s = self.smat
@@ -105,31 +105,31 @@ class TestEllipseSlice(unittest.TestCase):
 
     def test_the_ends_sit_on_the_ellipse(self):
         """The ends are the most extreme dt13 a real direction can give."""
-        dt12 = numpy.linspace(-0.008, 0.008, 40)
+        dt12 = np.linspace(-0.008, 0.008, 40)
         mid, half, bad = DistMarg._ellipse_slice(self.smat, dt12)
         good = ~bad
         self.assertGreater(good.sum(), 10, "nothing to test")
         for end in (mid[good] - half[good], mid[good] + half[good]):
             self.assertLess(
-                numpy.abs(self.quad(dt12[good], end) - 1.0).max(),
+                np.abs(self.quad(dt12[good], end) - 1.0).max(),
                 1e-9,
                 "a segment end is not on the ellipse",
             )
 
     def test_the_middle_is_inside(self):
         """Between the ends, every dt13 is a real direction."""
-        dt12 = numpy.linspace(-0.008, 0.008, 40)
+        dt12 = np.linspace(-0.008, 0.008, 40)
         mid, _, bad = DistMarg._ellipse_slice(self.smat, dt12)
         good = ~bad
         self.assertLessEqual(self.quad(dt12[good], mid[good]).max(), 1.0)
 
     def test_a_dt12_outside_the_ellipse_has_no_slice(self):
         """Past the widest delay the baseline allows, nothing is physical."""
-        widest = (1.0 / numpy.linalg.inv(self.smat)[0, 0]) ** -0.5
-        dt12 = numpy.array([widest * 1.01, widest * 2.0, -widest * 1.5])
+        widest = (1.0 / np.linalg.inv(self.smat)[0, 0]) ** -0.5
+        dt12 = np.array([widest * 1.01, widest * 2.0, -widest * 1.5])
         _, _, bad = DistMarg._ellipse_slice(self.smat, dt12)
         self.assertTrue(bad.all(), "a dt12 outside the ellipse got a slice")
-        inside = numpy.array([0.0, widest * 0.5])
+        inside = np.array([0.0, widest * 0.5])
         _, _, bad2 = DistMarg._ellipse_slice(self.smat, inside)
         self.assertFalse(bad2.any(), "a dt12 inside the ellipse got none")
 
@@ -145,14 +145,14 @@ class TestAnalyticSkyDraw(unittest.TestCase):
     NUM = 200000
 
     def draw(self, ifos, tilt=1.0, sky=None, seed=0, tc_half=0.05, frame=None):
-        numpy.random.seed(seed)
+        np.random.seed(seed)
         marg = DistMarg()
         marg.data = dict.fromkeys(ifos)
         marg._current_params = None
         if frame is not None:
             marg.static_params = {"tc_ref_frame": frame}
         if sky is None:
-            sky = Uniform(ra=(0, 2 * numpy.pi)), CosAngle(dec=None)
+            sky = Uniform(ra=(0, 2 * np.pi)), CosAngle(dec=None)
         prior = JointDistribution(
             ["tc", "ra", "dec"],
             Uniform(tc=(self.TC - tc_half, self.TC + tc_half)),
@@ -167,11 +167,11 @@ class TestAnalyticSkyDraw(unittest.TestCase):
         )
         # a peak in each detector, at times that need not be consistent,
         # on top of noise
-        times = numpy.arange(-0.2, 0.2, 1 / 4096.0)
+        times = np.arange(-0.2, 0.2, 1 / 4096.0)
         snrs = {}
         for k, ifo in enumerate(ifos):
-            peak = numpy.exp(-(((times - 0.01 * (k - 1)) / 0.004) ** 2))
-            loglr = tilt * (peak + 0.2 * numpy.random.random(len(times)))
+            peak = np.exp(-(((times - 0.01 * (k - 1)) / 0.004) ** 2))
+            loglr = tilt * (peak + 0.2 * np.random.random(len(times)))
             snrs[ifo] = TimeSeries(
                 (2 * loglr) ** 0.5 + 0j, delta_t=1 / 4096.0, epoch=self.TC - 0.2
             )
@@ -193,8 +193,8 @@ class TestAnalyticSkyDraw(unittest.TestCase):
                 marg, ok = self.draw(ifos)
                 self.assertTrue(ok)
                 logw = marg.marginalize_vector_params["logw_partial"]
-                self.assertFalse(numpy.isnan(logw).any())
-                self.assertAlmostEqual(numpy.exp(logw).mean(), 1.0, delta=0.01)
+                self.assertFalse(np.isnan(logw).any())
+                self.assertAlmostEqual(np.exp(logw).mean(), 1.0, delta=0.01)
 
     def test_the_weighted_draws_follow_the_prior(self):
         """Moments of the isotropic sky and of the uniform tc prior.
@@ -205,12 +205,12 @@ class TestAnalyticSkyDraw(unittest.TestCase):
         """
         marg, _ = self.draw(["H1", "L1", "V1"])
         vec = marg.marginalize_vector_params
-        weight = numpy.exp(vec["logw_partial"])
-        sindec = numpy.sin(vec["dec"])
+        weight = np.exp(vec["logw_partial"])
+        sindec = np.sin(vec["dec"])
         for value, want in (
             (sindec, 0.0),
             (sindec**2, 1 / 3.0),
-            (numpy.cos(vec["dec"]) * numpy.cos(vec["ra"]), 0.0),
+            (np.cos(vec["dec"]) * np.cos(vec["ra"]), 0.0),
             ((vec["tc"] - self.TC) / 0.05, 0.0),
         ):
             self.assertAlmostEqual((weight * value).mean(), want, delta=0.01)
@@ -223,7 +223,7 @@ class TestAnalyticSkyDraw(unittest.TestCase):
         fplus, _, delay = marg.precalc_antenna_factors
         for ifo in ifos:
             det = Detector(ifo, reference_time=self.TC)
-            for i in numpy.flatnonzero(numpy.isfinite(vec["logw_partial"]))[:50]:
+            for i in np.flatnonzero(np.isfinite(vec["logw_partial"]))[:50]:
                 ra, dec, tc = vec["ra"][i], vec["dec"][i], vec["tc"][i]
                 # up to the earth's rotation across the tc prior
                 self.assertAlmostEqual(
@@ -242,7 +242,7 @@ class TestAnalyticSkyDraw(unittest.TestCase):
                 marg, ok = self.draw(ifos, sky=sky)
                 self.assertTrue(ok)
                 vec = marg.marginalize_vector_params
-                weight = numpy.exp(vec["logw_partial"])
+                weight = np.exp(vec["logw_partial"])
                 self.assertAlmostEqual(weight.mean(), 1.0, delta=0.03)
                 self.assertAlmostEqual((weight * vec["ra"]).mean(), 1.5, delta=0.04)
                 self.assertAlmostEqual((weight * vec["dec"]).mean(), 0.15, delta=0.03)
@@ -258,7 +258,7 @@ class TestAnalyticSkyDraw(unittest.TestCase):
                 marg, ok = self.draw(["H1", "L1", "V1"], tc_half=half, frame="H1")
                 self.assertTrue(ok)
                 vec = marg.marginalize_vector_params
-                weight = numpy.exp(vec["logw_partial"])
+                weight = np.exp(vec["logw_partial"])
                 # few draws survive the narrow prior, so the spread is 0.01
                 self.assertAlmostEqual(weight.mean(), 1.0, delta=0.04)
                 self.assertAlmostEqual(
@@ -333,13 +333,13 @@ class TestThroughAModel(unittest.TestCase):
     def loglr(self, analytic, data=None, point=None, static=None):
         """The mean of five marginalized likelihoods, and the model."""
         data = self.data if data is None else data
-        numpy.random.seed(5)
+        np.random.seed(5)
         prior = JointDistribution(
             list(self.VARIABLE),
             SinAngle(inclination=None),
             Uniform(distance=(10, 200)),
             Uniform(tc=(self.TC - 0.1, self.TC + 0.1)),
-            Uniform(ra=(0, 2 * numpy.pi)),
+            Uniform(ra=(0, 2 * np.pi)),
             CosAngle(dec=None),
         )
         model = models.RelativeTimeDom(
@@ -361,7 +361,7 @@ class TestThroughAModel(unittest.TestCase):
         for _ in range(5):
             model.update(**(self.POINT if point is None else point))
             values.append(model.loglr)
-        return numpy.array(values), model
+        return np.array(values), model
 
     def test_it_agrees_with_the_map(self):
         """The analytic draw is used, and gives the map's answer."""

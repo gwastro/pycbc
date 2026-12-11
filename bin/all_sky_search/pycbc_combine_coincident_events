@@ -6,7 +6,7 @@ The resulting file would contain triggers from the full set of input files
 
 import argparse
 
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc.io import HFile
@@ -14,11 +14,8 @@ from pycbc.io import HFile
 
 def com(f, files, group):
     """Combine the same column from multiple files into another file f"""
-    f[group] = numpy.concatenate(
-        [
-            fi[group][:] if group in fi else numpy.array([], dtype=numpy.uint32)
-            for fi in files
-        ]
+    f[group] = np.concatenate(
+        [fi[group][:] if group in fi else np.array([], dtype=np.uint32) for fi in files]
     )
 
 
@@ -56,7 +53,7 @@ def com_with_detector_key(f, files, group):
         new_group = group[:-1] + new_det_num
 
         data_for_catting.append(nfp[new_group][:])
-    f[group] = numpy.concatenate(data_for_catting)
+    f[group] = np.concatenate(data_for_catting)
 
 
 parser = argparse.ArgumentParser()

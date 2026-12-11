@@ -28,7 +28,7 @@ import logging
 from abc import ABCMeta, abstractmethod
 from configparser import NoSectionError
 
-import numpy
+import numpy as np
 
 from pycbc import distributions, transforms
 from pycbc.io import FieldArray
@@ -63,7 +63,7 @@ class ModelStats:
         """Returns the names of the stats that have been stored."""
         return list(self.__dict__.keys())
 
-    def getstats(self, names, default=numpy.nan):
+    def getstats(self, names, default=np.nan):
         """
         Get the requested stats as a tuple.
 
@@ -86,7 +86,7 @@ class ModelStats:
         """
         return tuple(getattr(self, n, default) for n in names)
 
-    def getstatsdict(self, names, default=numpy.nan):
+    def getstatsdict(self, names, default=np.nan):
         """
         Get the requested stats as a dictionary.
 
@@ -173,7 +173,7 @@ class SamplingTransforms:
             The value of the jacobian.
 
         """
-        return numpy.log(
+        return np.log(
             abs(
                 transforms.compute_jacobian(
                     params, self.sampling_transforms, inverse=True
@@ -611,8 +611,8 @@ class BaseModel(metaclass=ABCMeta):
         """Calculates the log prior at the current parameters."""
         logj = self.logjacobian
         logp = self.prior_distribution(**self.current_params) + logj
-        if numpy.isnan(logp):
-            logp = -numpy.inf
+        if np.isnan(logp):
+            logp = -np.inf
         return logp
 
     @property
@@ -625,7 +625,7 @@ class BaseModel(metaclass=ABCMeta):
         is not called.
         """
         logp = self.logprior
-        if logp == -numpy.inf:
+        if logp == -np.inf:
             return logp
         return logp + self.loglikelihood
 

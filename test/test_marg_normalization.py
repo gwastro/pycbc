@@ -24,7 +24,7 @@ the geocenter and in a detector's frame (tc_ref_frame).
 import copy
 import unittest
 
-import numpy
+import numpy as np
 from scipy.special import logsumexp
 from utils import simple_exit
 
@@ -49,7 +49,7 @@ MODELS = {
 
 def grid(lo, hi, n):
     """The midpoints of n equal cells between lo and hi."""
-    return lo + (numpy.arange(n) + 0.5) * (hi - lo) / n
+    return lo + (np.arange(n) + 0.5) * (hi - lo) / n
 
 
 _FRAME_DETECTORS = {}
@@ -146,19 +146,19 @@ class TestMargNormalization(unittest.TestCase):
         model = self.model(models.Relative, bounds)
         axes = [grid(*bounds[k], cells[k]) for k in bounds]
         lr = []
-        for values in zip(*[a.ravel() for a in numpy.meshgrid(*axes)], strict=True):
+        for values in zip(*[a.ravel() for a in np.meshgrid(*axes)], strict=True):
             p = dict(zip(bounds, values, strict=True))
             ra, dec = p.get("ra", RA), p.get("dec", DEC)
             p["tc"] -= frame_delay(frame, ra, dec, p["tc"])
             model.update(**p, **POINT)
             lr.append(model.loglr)
-        return logsumexp(lr) - numpy.log(len(lr))
+        return logsumexp(lr) - np.log(len(lr))
 
     def marginal(self, name, bounds, frame="geocentric", nseed=6, **kwargs):
         """The marginalized log likelihood ratio and its error."""
         values = []
         for seed in range(nseed):
-            numpy.random.seed(seed)
+            np.random.seed(seed)
             model = self.model(
                 getattr(models, name),
                 bounds,
@@ -170,7 +170,7 @@ class TestMargNormalization(unittest.TestCase):
             )
             model.update(**POINT)
             values.append(model.loglr)
-        return numpy.mean(values), numpy.std(values) / nseed**0.5
+        return np.mean(values), np.std(values) / nseed**0.5
 
     def test_time(self):
         for frame in FRAMES:

@@ -8,7 +8,7 @@
 import json
 import logging
 
-import numpy
+import numpy as np
 from matplotlib import figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 
@@ -66,13 +66,13 @@ def plotfdr(p_b, ntop):
     # False dismissal rate vs p_terr
     fig, ax = plot_setup()
     # get smallest N p_terr values
-    p_b = numpy.sort(p_b)[:ntop]
+    p_b = np.sort(p_b)[:ntop]
     # cumulative probable noise/signal counts
     cum_false = p_b.cumsum()
     cum_true = (1.0 - p_b).cumsum()
     ax.semilogy()
     ax.plot(p_b, cum_false / cum_true, "b+")
-    ax.plot(p_b, 1.0 / (numpy.arange(len(p_b)) + 1), "c--", label=r"1 noise event")
+    ax.plot(p_b, 1.0 / (np.arange(len(p_b)) + 1), "c--", label=r"1 noise event")
     ax.legend()
     ax.set_xlabel(r"$p_{\rm terr}$")
     ax.set_ylabel(r"Cumulative $p_{\rm terr}$ / Cumulative $p_{\rm astro}$")
@@ -104,7 +104,7 @@ def odds_summary(
     print(f"\nSummary of Top {int(ntop)} {name.title()}")  # noqa: T201
 
     # do sort in reverse order
-    statsort = numpy.argsort(1.0 / numpy.array(rankstats))
+    statsort = np.argsort(1.0 / np.array(rankstats))
     topn = statsort[:ntop]  # indices giving top n
     topgps = []
     topstat = []
@@ -125,9 +125,9 @@ def odds_summary(
         toppastro.append(1.0 - p_b[i])
 
     if args.p_astro_txt is not None:
-        numpy.savetxt(
+        np.savetxt(
             args.p_astro_txt,
-            numpy.column_stack((topgps, topstat, topifar, toppastro)),
+            np.column_stack((topgps, topstat, topifar, toppastro)),
             fmt=["%.3F", "%.2F", "%.2F", "%.5F"],
             delimiter=",",
             header="GPS seconds, stat, IFAR/yr, p_astro",
@@ -186,9 +186,9 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
         ylabel = r"$p(" + symb + r")$"
 
         def space(a, b):
-            return numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+            return np.logspace(np.log10(a), np.log10(b), 100)
 
-        func = numpy.vectorize(rv.pdf)
+        func = np.vectorize(rv.pdf)
         xmin = a
         ymin = rv.pdf(b)
 
@@ -197,9 +197,9 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
         ylabel = r"$" + symb + r"\,p(" + symb + r")$"
 
         def space(a, b):
-            return numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+            return np.logspace(np.log10(a), np.log10(b), 100)
 
-        func = numpy.vectorize(lambda x: x * rv.pdf(x))
+        func = np.vectorize(lambda x: x * rv.pdf(x))
         xmin = a
         ymin = 0.0
 
@@ -208,9 +208,9 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
         ylabel = r"$p(" + symb + r")$"
 
         def space(a, b):
-            return numpy.linspace(a, b, 100)
+            return np.linspace(a, b, 100)
 
-        func = numpy.vectorize(rv.pdf)
+        func = np.vectorize(rv.pdf)
         xmin = 0.0
         ymin = 0.0
 

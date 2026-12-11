@@ -24,7 +24,7 @@
 #
 """Generate ringdown templates in the time and frequency domain."""
 
-import numpy
+import numpy as np
 
 from pycbc.constants import C_SI, G_SI, MSUN_SI, PC_SI
 from pycbc.conversions import get_lm_f0tau_allmodes
@@ -43,9 +43,9 @@ fd_args = {"t_0": 0, "delta_f": None, "f_lower": 0, "f_final": None}
 
 max_freq = 16384 / 2.0
 min_dt = 1.0 / (2 * max_freq)
-pi = numpy.pi
-two_pi = 2 * numpy.pi
-pi_sq = numpy.pi * numpy.pi
+pi = np.pi
+two_pi = 2 * np.pi
+pi_sq = np.pi * np.pi
 
 
 # Input parameters ############################################################
@@ -246,7 +246,7 @@ def qnm_time_decay(tau, decay):
         ringdown falls to decay of the peak amplitude.
 
     """
-    return -tau * numpy.log(decay)
+    return -tau * np.log(decay)
 
 
 def qnm_freq_decay(f_0, tau, decay):
@@ -275,10 +275,8 @@ def qnm_freq_decay(f_0, tau, decay):
     alpha_sq = 1.0 / decay / decay
     # Expression obtained analytically under the assumption
     # that 1./alpha_sq, q_0^2 >> 1
-    q_sq = (
-        alpha_sq + 4 * q_0 * q_0 + alpha * numpy.sqrt(alpha_sq + 16 * q_0 * q_0)
-    ) / 4.0
-    return numpy.sqrt(q_sq) / pi / tau
+    q_sq = (alpha_sq + 4 * q_0 * q_0 + alpha * np.sqrt(alpha_sq + 16 * q_0 * q_0)) / 4.0
+    return np.sqrt(q_sq) / pi / tau
 
 
 def lm_tfinal(damping_times):
@@ -476,8 +474,8 @@ def spher_harms(
     elif harmonics == "arbitrary":
         if pol is None or polnm is None:
             raise ValueError("must provide a pol and a polnm for arbitrary harmonics")
-        xlm = numpy.exp(1j * pol)
-        xlnm = numpy.exp(1j * polnm)
+        xlm = np.exp(1j * pol)
+        xlnm = np.exp(1j * polnm)
     else:
         raise ValueError("harmonics must be either spherical, spheroidal, or arbitrary")
     return xlm, xlnm
@@ -639,20 +637,20 @@ def td_damped_sinusoid(
         damping[mask] = 10 * times[mask] / tau
     if m == 0:
         # no -m, just calculate
-        hlm = xlm * amp * numpy.exp(damping + 1j * (omegalm + phi))
+        hlm = xlm * amp * np.exp(damping + 1j * (omegalm + phi))
     else:
         # amplitude
         if dbeta == 0:
             alm = alnm = amp
         else:
             beta = pi / 4 + dbeta
-            alm = 2**0.5 * amp * numpy.cos(beta)
-            alnm = 2**0.5 * amp * numpy.sin(beta)
+            alm = 2**0.5 * amp * np.cos(beta)
+            alnm = 2**0.5 * amp * np.sin(beta)
         # phase
         phinm = l * pi + dphi - phi
-        hlm = xlm * alm * numpy.exp(
-            damping + 1j * (omegalm + phi)
-        ) + xlnm * alnm * numpy.exp(damping - 1j * (omegalm - phinm))
+        hlm = xlm * alm * np.exp(damping + 1j * (omegalm + phi)) + xlnm * alnm * np.exp(
+            damping - 1j * (omegalm - phinm)
+        )
     return hlm.real, hlm.imag
 
 
@@ -763,13 +761,13 @@ def fd_damped_sinusoid(
     )
     norm = amp * tau / denominator
     if t_0 != 0:
-        time_shift = numpy.exp(-1j * two_pi * freqs * t_0)
+        time_shift = np.exp(-1j * two_pi * freqs * t_0)
         norm *= time_shift
     a1 = 1 + 2j * pi * freqs * tau
     a2 = two_pi * f_0 * tau
     # Analytical expression for the Fourier transform of the ringdown
-    hptilde = norm * xp * (a1 * numpy.cos(phi) - a2 * numpy.sin(phi))
-    hctilde = norm * xc * (a1 * numpy.sin(phi) + a2 * numpy.cos(phi))
+    hptilde = norm * xp * (a1 * np.cos(phi) - a2 * np.sin(phi))
+    hctilde = norm * xc * (a1 * np.sin(phi) + a2 * np.cos(phi))
     return hptilde, hctilde
 
 

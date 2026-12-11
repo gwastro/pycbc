@@ -7,7 +7,7 @@ follow-up.
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc.io import HFile
@@ -50,12 +50,12 @@ else:
 
 slide = sfile.attrs["timeslide_interval"]
 
-odtype = [(ifo, numpy.float64) for ifo in ifos]
+odtype = [(ifo, np.float64) for ifo in ifos]
 dtype = [
     *odtype,
-    ("time", numpy.float64),
-    ("template_id", numpy.uint64),
-    ("stat", numpy.float32),
+    ("time", np.float64),
+    ("template_id", np.uint64),
+    ("stat", np.float32),
 ]
 
 # Determine which events we will include in our followup file
@@ -68,15 +68,15 @@ values = []
 for k in sfile:
     if k in sections:
         if "detector_1" in sfile.attrs:
-            tpivot = sfile[k]["time1"][:].astype(numpy.float64)
-            tfixed = sfile[k]["time2"][:].astype(numpy.float64)
+            tpivot = sfile[k]["time1"][:].astype(np.float64)
+            tfixed = sfile[k]["time2"][:].astype(np.float64)
         else:
-            tpivot = sfile[k][pivot]["time"][:].astype(numpy.float64)
-            tfixed = sfile[k][fixed]["time"][:].astype(numpy.float64)
+            tpivot = sfile[k][pivot]["time"][:].astype(np.float64)
+            tfixed = sfile[k][fixed]["time"][:].astype(np.float64)
 
         template = sfile[k]["template_id"][:]
 
-        value = numpy.zeros(len(tpivot), dtype=dtype)
+        value = np.zeros(len(tpivot), dtype=dtype)
 
         if k != "foreground":
             tfixed += sfile[k]["timeslide_id"][:] * slide
@@ -97,8 +97,8 @@ for k in sfile:
 
 # Compress to only the unique candidates (as there is overlap due to the
 # multiple background types)
-values = numpy.concatenate(values)
-values, invmap = numpy.unique(values, return_inverse=True)
+values = np.concatenate(values)
+values, invmap = np.unique(values, return_inverse=True)
 logger.info("%s triggers to follow up", len(values))
 
 f = HFile(args.output_file, "w")
@@ -106,14 +106,14 @@ f["inverse"] = invmap
 f.attrs["sections"] = sections
 f["time"] = values["time"]
 
-offsets = numpy.zeros(len(values), dtype=odtype)
+offsets = np.zeros(len(values), dtype=odtype)
 for ifo in ifos:
     offsets[ifo] = values[ifo]
 f["offsets"] = offsets
 f["stat"] = values["stat"]
 
-wdtype = [(k, numpy.float64) for k in bank]
-wparam = numpy.zeros(len(values), dtype=wdtype)
+wdtype = [(k, np.float64) for k in bank]
+wparam = np.zeros(len(values), dtype=wdtype)
 for k in bank:
     wparam[k] = bank[k][:][values["template_id"]]
 

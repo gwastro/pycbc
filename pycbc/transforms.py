@@ -20,7 +20,7 @@ import configparser
 import logging
 import os
 
-import numpy
+import numpy as np
 
 from pycbc import VARARGS_DELIM, conversions, coordinates, cosmology
 from pycbc.boundaries import Bounds
@@ -238,7 +238,7 @@ class CustomTransform(BaseTransform):
             # as the maps; in that case, re-create the scratch space with the
             # appropriate size and try again
             invals = maps[next(iter(self.inputs))]
-            shape = invals.shape if isinstance(invals, numpy.ndarray) else len(invals)
+            shape = invals.shape if isinstance(invals, np.ndarray) else len(invals)
             self._createscratch(shape)
             for p in self.inputs:
                 self._scratch[p][:] = maps[p]
@@ -246,7 +246,7 @@ class CustomTransform(BaseTransform):
     def _getslice(self, maps):
         """Determines how to slice the scratch for returning values."""
         invals = maps[next(iter(self.inputs))]
-        if not isinstance(invals, (numpy.ndarray, list)):
+        if not isinstance(invals, (np.ndarray, list)):
             getslice = 0
         else:
             getslice = slice(None, None)
@@ -287,7 +287,7 @@ class CustomTransform(BaseTransform):
         # copy values to scratch
         self._copytoscratch(maps)
         out = self._scratch[self._jacobian]
-        if isinstance(out, numpy.ndarray):
+        if isinstance(out, np.ndarray):
             out = out[self._getslice(maps)]
         return out
 
@@ -792,7 +792,7 @@ class AlignTotalSpin(BaseTransform):
             maps = record.FieldArray.from_kwargs(**maps)
         newfields = [n for n in self._outputs if n not in maps.fieldnames]
         newmaps = maps.add_fields(
-            [numpy.zeros(len(maps))] * len(newfields), names=newfields
+            [np.zeros(len(maps))] * len(newfields), names=newfields
         )
         for item in newmaps:
             if not all(
@@ -822,7 +822,7 @@ class AlignTotalSpin(BaseTransform):
                     item[parameters.f_ref],
                     phiref=item["phi_ref"],
                     thetajn=item[parameters.thetajn],
-                    phijl=numpy.pi,
+                    phijl=np.pi,
                     spin1_a=s1_a,
                     spin2_a=s2_a,
                     spin1_polar=s1_pol,
@@ -1148,20 +1148,20 @@ class PrecessionMassSpinToCartesianSpin(BaseTransform):
 
         # map parameters from primary/secondary to indices
         out = {}
-        if isinstance(m_p, numpy.ndarray):
-            mass1, mass2 = map(numpy.array, [maps["mass1"], maps["mass2"]])
+        if isinstance(m_p, np.ndarray):
+            mass1, mass2 = map(np.array, [maps["mass1"], maps["mass2"]])
             mask_mass1_gte_mass2 = mass1 >= mass2
             mask_mass1_lt_mass2 = mass1 < mass2
-            out[parameters.spin1x] = numpy.concatenate(
+            out[parameters.spin1x] = np.concatenate(
                 (spinx_p[mask_mass1_gte_mass2], spinx_s[mask_mass1_lt_mass2])
             )
-            out[parameters.spin1y] = numpy.concatenate(
+            out[parameters.spin1y] = np.concatenate(
                 (spiny_p[mask_mass1_gte_mass2], spiny_s[mask_mass1_lt_mass2])
             )
-            out[parameters.spin2x] = numpy.concatenate(
+            out[parameters.spin2x] = np.concatenate(
                 (spinx_p[mask_mass1_lt_mass2], spinx_s[mask_mass1_gte_mass2])
             )
-            out[parameters.spin2y] = numpy.concatenate(
+            out[parameters.spin2y] = np.concatenate(
                 (spinx_p[mask_mass1_lt_mass2], spinx_s[mask_mass1_gte_mass2])
             )
         elif maps["mass1"] > maps["mass2"]:
@@ -1227,16 +1227,16 @@ class PrecessionMassSpinToCartesianSpin(BaseTransform):
         )
 
         # map parameters from primary/secondary to indices
-        if isinstance(xi1, numpy.ndarray):
+        if isinstance(xi1, np.ndarray):
             mass1, mass2 = map(
-                numpy.array, [maps[parameters.mass1], maps[parameters.mass2]]
+                np.array, [maps[parameters.mass1], maps[parameters.mass2]]
             )
             mask_mass1_gte_mass2 = mass1 >= mass2
             mask_mass1_lt_mass2 = mass1 < mass2
-            out["xi1"] = numpy.concatenate(
+            out["xi1"] = np.concatenate(
                 (xi1[mask_mass1_gte_mass2], xi2[mask_mass1_lt_mass2])
             )
-            out["xi2"] = numpy.concatenate(
+            out["xi2"] = np.concatenate(
                 (xi1[mask_mass1_gte_mass2], xi2[mask_mass1_lt_mass2])
             )
         elif maps["mass1"] > maps["mass2"]:
@@ -1389,7 +1389,7 @@ class LambdaFromTOVFile(BaseTransform):
         if file_columns is None:
             file_columns = ["mass", "lambda"]
         dtype = [(fname, float) for fname in file_columns]
-        data = numpy.loadtxt(self._mass_lambda_file, dtype=dtype)
+        data = np.loadtxt(self._mass_lambda_file, dtype=dtype)
         self._data = data
         super().__init__()
 
@@ -1456,7 +1456,7 @@ class LambdaFromTOVFile(BaseTransform):
             # assume black hole
             lambdav = 0.0
         else:
-            lambdav = numpy.interp(m_src, mass_data, lambda_data)
+            lambdav = np.interp(m_src, mass_data, lambda_data)
         return lambdav
 
     def transform(self, maps):
@@ -1629,7 +1629,7 @@ class LambdaFromMultipleTOVFiles(BaseTransform):
         if eos is not None:
             return eos.transform(maps)
         # no eos, just return nan
-        out = {self._lambda_param: numpy.nan}
+        out = {self._lambda_param: np.nan}
         return self.format_output(maps, out)
 
     @classmethod
@@ -2194,7 +2194,7 @@ class Log(BaseTransform):
 
         """
         x = maps[self._inputvar]
-        out = {self._outputvar: numpy.log(x)}
+        out = {self._outputvar: np.log(x)}
         return self.format_output(maps, out)
 
     def inverse_transform(self, maps):
@@ -2215,7 +2215,7 @@ class Log(BaseTransform):
 
         """
         y = maps[self._outputvar]
-        out = {self._inputvar: numpy.exp(y)}
+        out = {self._inputvar: np.exp(y)}
         return self.format_output(maps, out)
 
     def jacobian(self, maps):
@@ -2266,7 +2266,7 @@ class Log(BaseTransform):
 
         """
         x = maps[self._outputvar]
-        return numpy.exp(x)
+        return np.exp(x)
 
 
 class Logit(BaseTransform):
@@ -2347,7 +2347,7 @@ class Logit(BaseTransform):
             The logit of x.
 
         """
-        return numpy.log(x - a) - numpy.log(b - x)
+        return np.log(x - a) - np.log(b - x)
 
     @staticmethod
     def logistic(x, a=0.0, b=1.0):
@@ -2380,7 +2380,7 @@ class Logit(BaseTransform):
             The logistic of x.
 
         """
-        expx = numpy.exp(x)
+        expx = np.exp(x)
         return (a + b * expx) / (1.0 + expx)
 
     def transform(self, maps):
@@ -2404,7 +2404,7 @@ class Logit(BaseTransform):
         """
         x = maps[self._inputvar]
         # check that x is in bounds
-        if not numpy.all(self._bounds.contains(x)):
+        if not np.all(self._bounds.contains(x)):
             raise ValueError("one or more values are not in bounds")
         out = {self._outputvar: self.logit(x, self._a, self._b)}
         return self.format_output(maps, out)
@@ -2458,7 +2458,7 @@ class Logit(BaseTransform):
         """
         x = maps[self._inputvar]
         # check that x is in bounds
-        if not numpy.all(self._bounds.contains(x)):
+        if not np.all(self._bounds.contains(x)):
             raise ValueError("one or more values are not in bounds")
         return (self._b - self._a) / ((x - self._a) * (self._b - x))
 
@@ -2487,7 +2487,7 @@ class Logit(BaseTransform):
 
         """
         x = maps[self._outputvar]
-        expx = numpy.exp(x)
+        expx = np.exp(x)
         return expx * (self._b - self._a) / (1.0 + expx) ** 2.0
 
     @classmethod

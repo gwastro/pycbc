@@ -50,7 +50,7 @@ required for the given parameter.
 
 import os
 
-import numpy
+import numpy as np
 from scipy.stats import gaussian_kde
 
 import pycbc
@@ -207,12 +207,12 @@ for file in opts.input_file:
 
     # if in log scale, rescale the distributions
     if "log" in prior.name:
-        pos = numpy.log10(pos_samples)
-        pri = numpy.log10(prior_samples)
-        null = numpy.log10(null)
+        pos = np.log10(pos_samples)
+        pri = np.log10(prior_samples)
+        null = np.log10(null)
         bounds = Bounds(
-            min_bound=numpy.log10(bounds.min),
-            max_bound=numpy.log10(bounds.max),
+            min_bound=np.log10(bounds.min),
+            max_bound=np.log10(bounds.max),
             cyclic=bounds.cyclic,
         )
     else:
@@ -224,14 +224,14 @@ for file in opts.input_file:
     net_pri = pri
     if opts.reflect_kde_on_left:
         left_pos = 2 * bounds.min - pos
-        net_pos = numpy.append(net_pos, left_pos)
+        net_pos = np.append(net_pos, left_pos)
         left_pri = 2 * bounds.min - pri
-        net_pri = numpy.append(net_pri, left_pri)
+        net_pri = np.append(net_pri, left_pri)
     if opts.reflect_kde_on_right:
         right_pos = 2 * bounds.max - pos
-        net_pos = numpy.append(net_pos, right_pos)
+        net_pos = np.append(net_pos, right_pos)
         right_pri = 2 * bounds.max - pri
-        net_pri = numpy.append(net_pri, right_pri)
+        net_pri = np.append(net_pri, right_pri)
 
     # generate KDEs
     bw = opts.kde_bandwidth
@@ -269,19 +269,19 @@ for file in opts.input_file:
             plt.plot(bins, prior_pdf(bins) / prior_norm, color="red", label="Prior KDE")
         else:
             # special handling for log distributions
-            bins = numpy.logspace(bounds.min, bounds.max, 100)
-            log_bins = numpy.log10(bins)
+            bins = np.logspace(bounds.min, bounds.max, 100)
+            log_bins = np.log10(bins)
             plt.hist(
                 10**pos, bins=bins, density=True, alpha=0.4, label="Posterior Samples"
             )
             plt.hist(10**pri, bins=bins, density=True, alpha=0.4, label="Prior Samples")
             # convert log scale KDEs to linear scale
             # p(x) = p(y) / (x ln 10), where y = log x
-            jac = 1 / bins / numpy.log(10)
+            jac = 1 / bins / np.log(10)
             pos_plot = pos_pdf(log_bins) * jac
             pri_plot = prior_pdf(log_bins) * jac
-            pos_plot_norm = numpy.trapezoid(pos_plot, bins)
-            pri_plot_norm = numpy.trapezoid(pri_plot, bins)
+            pos_plot_norm = np.trapezoid(pos_plot, bins)
+            pri_plot_norm = np.trapezoid(pri_plot, bins)
             plt.plot(
                 bins, pos_plot / pos_plot_norm, color="green", label="Posterior KDE"
             )

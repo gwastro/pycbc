@@ -31,8 +31,8 @@ import unittest
 from types import SimpleNamespace
 
 import lalsimulation
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 from utils import _check_scheme_cpu, simple_exit
 
 from pycbc.constants import PI
@@ -117,7 +117,7 @@ print(72 * "=")
 print("Running CPU unit tests for Lalsimulation Waveforms:")
 
 if not opt.show_plots:
-    matplotlib.use("Agg")
+    mpl.use("Agg")
 # The backend depends on --show-plots, so pyplot is imported once it is set
 from matplotlib import pyplot as plt  # noqa: E402
 
@@ -327,7 +327,7 @@ class TestLALSimulation(unittest.TestCase):
         # """ Test that the waveform is consistent for changes in inclination
         # """
         sigmas = []
-        incs = numpy.arange(0, 21, 1.0) * PI / 10.0
+        incs = np.arange(0, 21, 1.0) * PI / 10.0
 
         for inc in incs:
             # WARNING: This does not properly handle the case of SpinTaylor*
@@ -388,8 +388,8 @@ class TestLALSimulation(unittest.TestCase):
         hp, hc = get_waveform(self.p)
         hp2dec, hc2dec = get_waveform(self.p, delta_t=self.p.delta_t * 2.0)
 
-        hpdec = numpy.zeros(len(hp2dec.data))
-        hcdec = numpy.zeros(len(hp2dec.data))
+        hpdec = np.zeros(len(hp2dec.data))
+        hcdec = np.zeros(len(hp2dec.data))
 
         for idx in range(min(len(hp2dec.data), int(len(hp.data) / 2))):
             hpdec[idx] = hp.data[2 * idx]

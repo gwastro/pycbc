@@ -27,7 +27,7 @@ from collections import defaultdict
 from functools import reduce
 
 import h5py
-import numpy
+import numpy as np
 import tqdm
 from gwdatafind.utils import filename_metadata
 from igwn_segments import segmentlist
@@ -98,7 +98,7 @@ def read_hdf5_triggers(inputfiles):
         shape = obj.shape
         dtype = obj.dtype
         try:
-            shape = numpy.sum(datasets[name][0] + shape, keepdims=True)
+            shape = np.sum(datasets[name][0] + shape, keepdims=True)
         except KeyError:
             pass
         else:
@@ -118,7 +118,7 @@ def read_hdf5_triggers(inputfiles):
 
     # create datasets
     for dset, (shape, dtype) in datasets.items():
-        out_dict[dset] = numpy.empty(shape, dtype=dtype)
+        out_dict[dset] = np.empty(shape, dtype=dtype)
 
     # copy dataset contents
     for filename in inputfiles:
@@ -240,8 +240,8 @@ with tqdm.tqdm(
 
         # read injections and filter by exclude segments
         tmpinj = InjectionSet(injf).table
-        injtime = numpy.array([inj.tc for inj in tmpinj])
-        keep = numpy.asarray([t not in exclude for t in injtime])
+        injtime = np.array([inj.tc for inj in tmpinj])
+        keep = np.asarray([t not in exclude for t in injtime])
         nexcluded += (~keep).sum()
         injections = tmpinj[keep]
         injtime = injtime[keep]
@@ -254,12 +254,12 @@ with tqdm.tqdm(
         event_id = triggers["network/event_id"][time_sorting]
 
         # determine found or missed
-        _left = numpy.searchsorted(
+        _left = np.searchsorted(
             time[time_sorting],
             injtime - args.time_window,
             side="left",
         )
-        _right = numpy.searchsorted(
+        _right = np.searchsorted(
             time[time_sorting],
             injtime + args.time_window,
             side="right",

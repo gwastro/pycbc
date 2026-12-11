@@ -7,10 +7,10 @@ that compare two approximants and compute the match between them.
 
 import argparse
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
-import matplotlib.cm
+mpl.use("Agg")
+import matplotlib as mpl
 import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.ticker import MultipleLocator
@@ -46,7 +46,7 @@ def basic_scatter(
     if colormap != "jet":
         cmap = colormap
     else:
-        cmap = matplotlib.cm.jet
+        cmap = mpl.cm.jet
         cmap.set_under(color="gray")
 
     if vmin is not None:
@@ -76,7 +76,7 @@ def basic_scatter(
             marker="x",
             label="Unable to generate waveforms",
         )
-        matplotlib.pyplot.legend()
+        mpl.pyplot.legend()
 
     if cval is not None:
         bar = plt.colorbar()

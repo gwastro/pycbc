@@ -30,7 +30,9 @@ import os as _os
 from functools import wraps
 
 import h5py
-import numpy as _numpy
+
+# A private name, so that `import *` from this module doesn't export numpy
+import numpy as _numpy  # noqa: ICN001
 from numpy import complex64, complex128, float32, float64, ones
 from numpy.linalg import norm
 

@@ -19,7 +19,7 @@ import logging
 import os
 
 import h5py
-import numpy
+import numpy as np
 from igwn_segments import segment, segmentlist
 
 import pycbc
@@ -185,13 +185,13 @@ with h5py.File(args.output_file, "w") as destination:
             continue
 
         logger.info("Calculating template boundaries")
-        sorted_indices = numpy.argsort(template_ids)
+        sorted_indices = np.argsort(template_ids)
         sorted_template_ids = template_ids[sorted_indices]
-        unique_template_ids, template_id_counts = numpy.unique(
+        unique_template_ids, template_id_counts = np.unique(
             sorted_template_ids, return_counts=True
         )
-        template_boundaries = numpy.searchsorted(
-            sorted_template_ids, numpy.arange(n_templates)
+        template_boundaries = np.searchsorted(
+            sorted_template_ids, np.arange(n_templates)
         )
         triggers["template_boundaries"] = template_boundaries
 
@@ -224,7 +224,7 @@ with h5py.File(args.output_file, "w") as destination:
             region_ref_datasets += ("dq_state",)
 
         start_boundaries = template_boundaries
-        end_boundaries = numpy.roll(start_boundaries, -1)
+        end_boundaries = np.roll(start_boundaries, -1)
         end_boundaries[-1] = len(template_ids)
 
         for dataset in region_ref_datasets:

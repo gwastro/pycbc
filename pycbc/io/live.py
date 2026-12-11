@@ -3,7 +3,7 @@ import logging
 import os
 import pathlib
 
-import numpy
+import numpy as np
 
 from pycbc.time import gps_to_utc_datetime
 
@@ -25,13 +25,13 @@ def maximum_string(numbers):
     """
     # The max length of the number will be the integer above log10
     # of the biggest number
-    maxlen = int(numpy.ceil(numpy.log10(max(numbers))))
+    maxlen = int(np.ceil(np.log10(max(numbers))))
     # Convert the numbers to (possibly leading zero-padded) strings
     strings = [f"{{n:0{maxlen:d}d}}".format(n=n) for n in numbers]
     # Count how many digits are the same:
     n_digits = 0
     for str_digit in zip(*strings, strict=True):
-        if len(numpy.unique(str_digit)) == 1:
+        if len(np.unique(str_digit)) == 1:
             # This digit is the same for all numbers
             n_digits += 1
         else:

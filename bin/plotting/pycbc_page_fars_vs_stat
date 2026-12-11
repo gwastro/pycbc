@@ -2,9 +2,9 @@
 import sys
 
 import h5py
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("agg")
+mpl.use("agg")
 import argparse
 import logging
 

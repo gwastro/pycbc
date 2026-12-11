@@ -1,7 +1,7 @@
 import bisect
 import logging
 
-import numpy
+import numpy as np
 
 from . import bin_utils
 
@@ -55,7 +55,7 @@ def compute_upper_limit(mu_in, post, alpha=0.9):
         # post.cumsum()/post.sum() will always begin at 0 and end at 1
         mu_high = mu_in[high_idx]
     elif alpha == 1:
-        mu_high = numpy.max(mu_in[post > 0])
+        mu_high = np.max(mu_in[post > 0])
     else:
         raise ValueError("Confidence level must be in (0,1].")
 
@@ -76,7 +76,7 @@ def compute_lower_limit(mu_in, post, alpha=0.9):
         # post.cumsum()/post.sum() will always begin at 0 and end at 1
         mu_low = mu_in[low_idx]
     elif alpha == 1:
-        mu_low = numpy.min(mu_in[post > 0])
+        mu_low = np.min(mu_in[post > 0])
     else:
         raise ValueError("Confidence level must be in (0,1].")
 
@@ -95,11 +95,11 @@ def confidence_interval_min_width(mu, post, alpha=0.9):
     alpha_step = 0.01
 
     # initialize the lower and upper limits
-    mu_low = numpy.min(mu)
-    mu_high = numpy.max(mu)
+    mu_low = np.min(mu)
+    mu_high = np.max(mu)
 
     # find the smallest window (by delta-mu) stepping by dalpha
-    for ai in numpy.arange(0, 1 - alpha, alpha_step):
+    for ai in np.arange(0, 1 - alpha, alpha_step):
         ml = compute_lower_limit(mu, post, 1 - ai)
         mh = compute_upper_limit(mu, post, alpha + ai)
         if mh - ml < mu_high - mu_low:
@@ -167,15 +167,15 @@ def hpd_credible_interval(mu_in, post, alpha=0.9, tolerance=1e-3):
     """
     if alpha == 1:
         nonzero_samples = mu_in[post > 0]
-        mu_low = numpy.min(nonzero_samples)
-        mu_high = numpy.max(nonzero_samples)
+        mu_low = np.min(nonzero_samples)
+        mu_high = np.max(nonzero_samples)
     elif 0 < alpha < 1:
         # determine the highest PDF for which the region with
         # higher density has sufficient coverage
         pthresh = hpd_threshold(mu_in, post, alpha, tol=tolerance)
         samples_over_threshold = mu_in[post > pthresh]
-        mu_low = numpy.min(samples_over_threshold)
-        mu_high = numpy.max(samples_over_threshold)
+        mu_low = np.min(samples_over_threshold)
+        mu_high = np.max(samples_over_threshold)
 
     return mu_low, mu_high
 
@@ -188,19 +188,19 @@ def hpd_credible_interval(mu_in, post, alpha=0.9, tolerance=1e-3):
 def integrate_efficiency(dbins, eff, err=0, logbins=False):
 
     if logbins:
-        logd = numpy.log(dbins)
+        logd = np.log(dbins)
         dlogd = logd[1:] - logd[:-1]
         # use log midpoint of bins
-        dreps = numpy.exp((numpy.log(dbins[1:]) + numpy.log(dbins[:-1])) / 2.0)
-        vol = numpy.sum(4.0 * numpy.pi * dreps**3.0 * eff * dlogd)
+        dreps = np.exp((np.log(dbins[1:]) + np.log(dbins[:-1])) / 2.0)
+        vol = np.sum(4.0 * np.pi * dreps**3.0 * eff * dlogd)
         # propagate errors in eff to errors in v
-        verr = numpy.sqrt(numpy.sum((4.0 * numpy.pi * dreps**3.0 * err * dlogd) ** 2.0))
+        verr = np.sqrt(np.sum((4.0 * np.pi * dreps**3.0 * err * dlogd) ** 2.0))
     else:
         dd = dbins[1:] - dbins[:-1]
         dreps = (dbins[1:] + dbins[:-1]) / 2.0
-        vol = numpy.sum(4.0 * numpy.pi * dreps**2.0 * eff * dd)
+        vol = np.sum(4.0 * np.pi * dreps**2.0 * eff * dd)
         # propagate errors
-        verr = numpy.sqrt(numpy.sum((4.0 * numpy.pi * dreps**2.0 * err * dd) ** 2.0))
+        verr = np.sqrt(np.sum((4.0 * np.pi * dreps**2.0 * err * dd) ** 2.0))
 
     return vol, verr
 
@@ -211,17 +211,17 @@ def compute_efficiency(f_dist, m_dist, dbins):
     and missed injection distances.
     Note that injections that do not fit into any dbin get lost :(
     """
-    efficiency = numpy.zeros(len(dbins) - 1)
-    error = numpy.zeros(len(dbins) - 1)
+    efficiency = np.zeros(len(dbins) - 1)
+    error = np.zeros(len(dbins) - 1)
     for j, dlow in enumerate(dbins[:-1]):
         dhigh = dbins[j + 1]
-        found = numpy.sum((dlow <= f_dist) * (f_dist < dhigh))
-        missed = numpy.sum((dlow <= m_dist) * (m_dist < dhigh))
+        found = np.sum((dlow <= f_dist) * (f_dist < dhigh))
+        missed = np.sum((dlow <= m_dist) * (m_dist < dhigh))
         if found + missed == 0:
             # avoid divide by 0 in empty bins
             missed = 1.0
         efficiency[j] = float(found) / (found + missed)
-        error[j] = numpy.sqrt(efficiency[j] * (1 - efficiency[j]) / (found + missed))
+        error[j] = np.sqrt(efficiency[j] * (1 - efficiency[j]) / (found + missed))
 
     return efficiency, error
 
@@ -230,11 +230,11 @@ def mean_efficiency_volume(found, missed, dbins):
 
     if len(found) == 0:
         # no efficiency here
-        return numpy.zeros(len(dbins) - 1), numpy.zeros(len(dbins) - 1), 0, 0
+        return np.zeros(len(dbins) - 1), np.zeros(len(dbins) - 1), 0, 0
 
     # only need distances
-    f_dist = numpy.array([inj.distance for inj in found])
-    m_dist = numpy.array([inj.distance for inj in missed])
+    f_dist = np.array([inj.distance for inj in found])
+    m_dist = np.array([inj.distance for inj in missed])
 
     # compute the efficiency and its variance
     eff, err = compute_efficiency(f_dist, m_dist, dbins)
@@ -249,14 +249,10 @@ def filter_injections_by_mass(injs, mbins, bin_num, bin_type, bin_num2=None):
     of injections that fall within the given mass range.
     """
     if bin_type == "Mass1_Mass2":
-        m1bins = numpy.concatenate(
-            (mbins.lower()[0], numpy.array([mbins.upper()[0][-1]]))
-        )
+        m1bins = np.concatenate((mbins.lower()[0], np.array([mbins.upper()[0][-1]])))
         m1lo = m1bins[bin_num]
         m1hi = m1bins[bin_num + 1]
-        m2bins = numpy.concatenate(
-            (mbins.lower()[1], numpy.array([mbins.upper()[1][-1]]))
-        )
+        m2bins = np.concatenate((mbins.lower()[1], np.array([mbins.upper()[1][-1]])))
         m2lo = m2bins[bin_num2]
         m2hi = m2bins[bin_num2 + 1]
         return [
@@ -268,7 +264,7 @@ def filter_injections_by_mass(injs, mbins, bin_num, bin_type, bin_num2=None):
             )
         ]
 
-    mbins = numpy.concatenate((mbins.lower()[0], numpy.array([mbins.upper()[0][-1]])))
+    mbins = np.concatenate((mbins.lower()[0], np.array([mbins.upper()[0][-1]])))
     mlow = mbins[bin_num]
     mhigh = mbins[bin_num + 1]
     if bin_type == "Chirp_Mass":

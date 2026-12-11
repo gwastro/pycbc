@@ -5,7 +5,7 @@ segment.
 
 import logging
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw import utils as ligolw_utils
 from igwn_segments import segment, segmentlist
@@ -19,7 +19,7 @@ def start_end_to_segments(start, end):
 
 def segments_to_start_end(segs):
     segs.coalesce()
-    return (numpy.array([s[0] for s in segs]), numpy.array([s[1] for s in segs]))
+    return (np.array([s[0] for s in segs]), np.array([s[1] for s in segs]))
 
 
 def start_end_from_segments(segment_file):
@@ -42,10 +42,10 @@ def start_end_from_segments(segment_file):
         segment_file, False, contenthandler=LIGOLWContentHandler
     )
     segment_table = lsctables.SegmentTable.get_table(indoc)
-    start = numpy.array(segment_table.getColumnByName("start_time"))
-    start_ns = numpy.array(segment_table.getColumnByName("start_time_ns"))
-    end = numpy.array(segment_table.getColumnByName("end_time"))
-    end_ns = numpy.array(segment_table.getColumnByName("end_time_ns"))
+    start = np.array(segment_table.getColumnByName("start_time"))
+    start_ns = np.array(segment_table.getColumnByName("start_time_ns"))
+    end = np.array(segment_table.getColumnByName("end_time"))
+    end_ns = np.array(segment_table.getColumnByName("end_time_ns"))
     return start + start_ns * 1e-9, end + end_ns * 1e-9
 
 
@@ -74,15 +74,13 @@ def indices_within_times(times, start, end):
 
     tsort = times.argsort()
     times_sorted = times[tsort]
-    left = numpy.searchsorted(times_sorted, start)
-    right = numpy.searchsorted(times_sorted, end)
+    left = np.searchsorted(times_sorted, start)
+    right = np.searchsorted(times_sorted, end)
 
     if len(left) == 0:
-        return numpy.array([], dtype=numpy.uint32)
+        return np.array([], dtype=np.uint32)
 
-    return tsort[
-        numpy.hstack([numpy.r_[s:e] for s, e in zip(left, right, strict=True)])
-    ]
+    return tsort[np.hstack([np.r_[s:e] for s, e in zip(left, right, strict=True)])]
 
 
 def indices_outside_times(times, start, end):
@@ -106,8 +104,8 @@ def indices_outside_times(times, start, end):
 
     """
     exclude = indices_within_times(times, start, end)
-    indices = numpy.arange(0, len(times))
-    return numpy.delete(indices, exclude)
+    indices = np.arange(0, len(times))
+    return np.delete(indices, exclude)
 
 
 def select_segments_by_definer(segment_file, segment_name=None, ifo=None):
@@ -148,14 +146,14 @@ def select_segments_by_definer(segment_file, segment_name=None, ifo=None):
             continue
         valid_id += [def_id]
 
-    start = numpy.array(segment_table.getColumnByName("start_time"))
-    start_ns = numpy.array(segment_table.getColumnByName("start_time_ns"))
-    end = numpy.array(segment_table.getColumnByName("end_time"))
-    end_ns = numpy.array(segment_table.getColumnByName("end_time_ns"))
+    start = np.array(segment_table.getColumnByName("start_time"))
+    start_ns = np.array(segment_table.getColumnByName("start_time_ns"))
+    end = np.array(segment_table.getColumnByName("end_time"))
+    end_ns = np.array(segment_table.getColumnByName("end_time_ns"))
     start, end = start + 1e-9 * start_ns, end + 1e-9 * end_ns
     did = segment_table.getColumnByName("segment_def_id")
 
-    keep = numpy.array([d in valid_id for d in did])
+    keep = np.array([d in valid_id for d in did])
     if sum(keep) > 0:
         return start_end_to_segments(start[keep], end[keep])
     return segmentlist([])
@@ -187,7 +185,7 @@ def indices_within_segments(times, segment_files, ifo=None, segment_name=None):
 
     """
     veto_segs = segmentlist([])
-    indices = numpy.array([], dtype=numpy.uint32)
+    indices = np.array([], dtype=np.uint32)
     for veto_file in segment_files:
         veto_segs += select_segments_by_definer(veto_file, segment_name, ifo)
     veto_segs.coalesce()
@@ -195,7 +193,7 @@ def indices_within_segments(times, segment_files, ifo=None, segment_name=None):
     start, end = segments_to_start_end(veto_segs)
     if len(start) > 0:
         idx = indices_within_times(times, start, end)
-        indices = numpy.union1d(indices, idx)
+        indices = np.union1d(indices, idx)
 
     return indices, veto_segs.coalesce()
 
@@ -228,8 +226,8 @@ def indices_outside_segments(times, segment_files, ifo=None, segment_name=None):
     exclude, segs = indices_within_segments(
         times, segment_files, ifo=ifo, segment_name=segment_name
     )
-    indices = numpy.arange(0, len(times))
-    return numpy.delete(indices, exclude), segs
+    indices = np.arange(0, len(times))
+    return np.delete(indices, exclude), segs
 
 
 def get_segment_definer_comments(xml_file, include_version=True):

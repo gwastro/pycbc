@@ -31,7 +31,7 @@ import logging
 import time
 
 import dynesty
-import numpy
+import numpy as np
 from dynesty.utils import apply_reflect, get_random_generator, unitcheck
 
 from pycbc.inference.io import DynestyFile, loadfile, validate_checkpoint_files
@@ -515,7 +515,7 @@ class DynestySampler(BaseSampler):
             state = fp.read_random_state()
             # Dynesty handles most randomeness through rstate which is
             # pickled along with the class instance
-            numpy.random.set_state(state)
+            np.random.set_state(state)
 
     def finalize(self):
         """Finalze and write it to the results file"""
@@ -623,7 +623,7 @@ def sample_rwalk_mod(args):
     accept = 0
     reject = 0
     nfail = 0
-    act = numpy.inf
+    act = np.inf
     u_list = []
     v_list = []
     logl_list = []
@@ -634,18 +634,18 @@ def sample_rwalk_mod(args):
 
         # Propose a direction on the unit n-sphere.
         drhat = rstate.standard_normal(n)
-        drhat /= numpy.linalg.norm(drhat)
+        drhat /= np.linalg.norm(drhat)
 
         # Scale based on dimensionality.
         dr = drhat * rstate.random() ** (1.0 / n)
 
         # Transform to proposal distribution.
-        du = numpy.dot(axes, dr)
+        du = np.dot(axes, dr)
         u_prop = u + scale * du
 
         # Wrap periodic parameters
         if periodic is not None:
-            u_prop[periodic] = numpy.mod(u_prop[periodic], 1)
+            u_prop[periodic] = np.mod(u_prop[periodic], 1)
         # Reflect
         if reflective is not None:
             u_prop[reflective] = apply_reflect(u_prop[reflective])
@@ -665,8 +665,8 @@ def sample_rwalk_mod(args):
             continue
 
         # Check proposed point.
-        v_prop = prior_transform(numpy.array(u_prop))
-        logl_prop = loglikelihood(numpy.array(v_prop))
+        v_prop = prior_transform(np.array(u_prop))
+        logl_prop = loglikelihood(np.array(v_prop))
         if logl_prop > loglstar:
             u = u_prop
             v = v_prop
@@ -704,7 +704,7 @@ def sample_rwalk_mod(args):
             break
 
     # If the act is finite, pick randomly from within the chain
-    if numpy.isfinite(act) and int(0.5 * nact * act) < len(u_list):
+    if np.isfinite(act) and int(0.5 * nact * act) < len(u_list):
         idx = rstate.integers(int(0.5 * nact * act), len(u_list))
         u = u_list[idx]
         v = v_list[idx]

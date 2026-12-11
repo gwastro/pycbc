@@ -19,7 +19,7 @@
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc import strain as _strain
@@ -86,7 +86,7 @@ strain = _strain.from_cli(opts, precision=opts.precision)
 
 # load data
 logger.info("Reading the hardware injection data")
-initial_array = numpy.loadtxt(opts.hwinj_file)
+initial_array = np.loadtxt(opts.hwinj_file)
 initial_array *= opts.scale_factor
 
 # figure out how much to pad

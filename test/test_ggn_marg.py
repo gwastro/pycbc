@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc.inference import models
@@ -177,7 +177,7 @@ class TestMargModels(unittest.TestCase):
 
     def test_multimargphase(self):
         """Test the multimargphase model under change of fiducial amplitude."""
-        log_fid_amps = numpy.arange(-25, 1).astype(numpy.float64)
+        log_fid_amps = np.arange(-25, 1).astype(np.float64)
         fid_amps = 10.0**log_fid_amps
         for fa in fid_amps:
             self._test_multimargphase(fid_amp=fa)
@@ -190,7 +190,7 @@ class TestMargModels(unittest.TestCase):
             "gated_gaussian_margphase", phase_samples=1000
         )
         bruteforce_model, _ = self.load_model("brute_force")
-        brute_samples = numpy.linspace(0, 2 * numpy.pi, 1000, endpoint=False)
+        brute_samples = np.linspace(0, 2 * np.pi, 1000, endpoint=False)
 
         # cycle over sample points and brute-force marginalize
         bf_logls = []
@@ -199,7 +199,7 @@ class TestMargModels(unittest.TestCase):
             params["phi220"] = phi
             bruteforce_model.update(**params)
             bf_logls.append(bruteforce_model.loglr)
-        bf_margl = logsumexp(bf_logls) + bruteforce_model.lognl - numpy.log(1000)
+        bf_margl = logsumexp(bf_logls) + bruteforce_model.lognl - np.log(1000)
 
         self.assertAlmostEqual(
             bf_margl,
@@ -211,7 +211,7 @@ class TestMargModels(unittest.TestCase):
         )
 
         # test that maxl occurs at correct point
-        maxlidx = numpy.array(bf_logls).argmax()
+        maxlidx = np.array(bf_logls).argmax()
         bf_phase = brute_samples[maxlidx]
         mp_phase = margphase_model.current_stats["maxl_phase"]
         self.assertAlmostEqual(

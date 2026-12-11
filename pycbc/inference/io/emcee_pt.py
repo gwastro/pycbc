@@ -16,7 +16,7 @@
 
 """Provides I/O support for emcee_pt."""
 
-import numpy
+import numpy as np
 
 from .base_mcmc import EnsembleMCMCMetadataIO
 from .base_multitemper import (
@@ -116,16 +116,16 @@ class EmceePTFile(
         """
         group = self.sampler_group + "/acceptance_fraction"
         if walkers is None:
-            wmask = numpy.ones(self.nwalkers, dtype=bool)
+            wmask = np.ones(self.nwalkers, dtype=bool)
         else:
-            wmask = numpy.zeros(self.nwalkers, dtype=bool)
+            wmask = np.zeros(self.nwalkers, dtype=bool)
             wmask[walkers] = True
         if temps is None:
-            tmask = numpy.ones(self.ntemps, dtype=bool)
+            tmask = np.ones(self.ntemps, dtype=bool)
         else:
-            tmask = numpy.zeros(self.ntemps, dtype=bool)
+            tmask = np.zeros(self.ntemps, dtype=bool)
             tmask[temps] = True
-        return self[group][:][numpy.ix_(tmask, wmask)]
+        return self[group][:][np.ix_(tmask, wmask)]
 
     def write_acceptance_fraction(self, acceptance_fraction):
         """

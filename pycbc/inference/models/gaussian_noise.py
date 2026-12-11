@@ -20,7 +20,7 @@ import shlex
 from abc import ABCMeta
 from functools import wraps
 
-import numpy
+import numpy as np
 
 from pycbc import filter as pyfilter
 from pycbc.inject import InjectionSet
@@ -184,8 +184,8 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
                 )
 
         # check that the data sets all have the same delta fs and delta ts
-        dts = numpy.array([d.delta_t for d in self.data.values()])
-        dfs = numpy.array([d.delta_f for d in self.data.values()])
+        dts = np.array([d.delta_t for d in self.data.values()])
+        dfs = np.array([d.delta_f for d in self.data.values()])
         if all(dts == dts[0]) and all(dfs == dfs[0]):
             self.all_ifodata_same_rate_length = True
         else:
@@ -308,7 +308,7 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             if psds is None:
                 # No psd means assume white PSD
                 p = FrequencySeries(
-                    numpy.ones(int(self._N[det] / 2 + 1)), delta_f=d.delta_f
+                    np.ones(int(self._N[det] / 2 + 1)), delta_f=d.delta_f
                 )
             else:
                 # copy for storage
@@ -318,10 +318,10 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             # only set weight in band we will analyze
             kmin = self._kmin[det]
             kmax = self._kmax[det]
-            invp = FrequencySeries(numpy.zeros(len(p)), delta_f=p.delta_f)
+            invp = FrequencySeries(np.zeros(len(p)), delta_f=p.delta_f)
             invp[kmin:kmax] = 1.0 / p[kmin:kmax]
             self._invpsds[det] = invp
-            self._weight[det] = numpy.sqrt(4 * invp.delta_f * invp)
+            self._weight[det] = np.sqrt(4 * invp.delta_f * invp)
             self._whitened_data[det] = d.copy()
             self._whitened_data[det] *= self._weight[det]
         # set the lognl and lognorm; we'll get this by just calling lognl
@@ -398,8 +398,8 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             kmin = self._kmin[det]
             kmax = self._kmax[det]
             lognorm = -float(
-                self._N[det] * numpy.log(numpy.pi * self._N[det] * dt) / 2.0
-                + numpy.log(p[kmin:kmax]).sum()
+                self._N[det] * np.log(np.pi * self._N[det] * dt) / 2.0
+                + np.log(p[kmin:kmax]).sum()
             )
             self._lognorm[det] = lognorm
             return self._lognorm[det]
@@ -1004,11 +1004,11 @@ class GaussianNoise(BaseGaussianNoise):
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
         for det in self._data:
-            self._current_stats.loglikelihood = -numpy.inf
-            setattr(self._current_stats, f"{det}_cplx_loglr", -numpy.inf)
+            self._current_stats.loglikelihood = -np.inf
+            setattr(self._current_stats, f"{det}_cplx_loglr", -np.inf)
             # snr can't be < 0 by definition, so return 0
             setattr(self._current_stats, f"{det}_optimal_snrsq", 0.0)
-        return -numpy.inf
+        return -np.inf
 
     @property
     def multi_signal_support(self):

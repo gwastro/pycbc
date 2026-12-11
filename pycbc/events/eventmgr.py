@@ -33,7 +33,7 @@ import os.path
 import pickle
 
 import h5py
-import numpy
+import numpy as np
 
 from pycbc.detector import Detector
 from pycbc.scheme import schemed
@@ -69,7 +69,7 @@ def threshold_only(series, value):
 # FIXME: This should be under schemed, but I don't understand that yet!
 def threshold_real_numpy(series, value):
     arr = series.data
-    locs = numpy.where(arr > value)[0]
+    locs = np.where(arr > value)[0]
     vals = arr[locs]
     return locs, vals
 
@@ -162,10 +162,10 @@ def findchirp_cluster_over_window(times, values, window_length):
     """
     assert window_length > 0, "Clustering window length is not positive"
 
-    indices = numpy.zeros(len(times), dtype=numpy.int32)
+    indices = np.zeros(len(times), dtype=np.int32)
     tlen = len(times)
-    absvalues = numpy.asarray(abs(values))
-    times = numpy.asarray(times, dtype=numpy.int32)
+    absvalues = np.asarray(abs(values))
+    times = np.asarray(times, dtype=np.int32)
     k = findchirp_cluster_over_window_cython(
         times, absvalues, window_length, indices, tlen
     )
@@ -228,11 +228,11 @@ class EventManager:
         for col, coltype in zip(column, column_types, strict=True):
             self.event_dtype.append((col, coltype))
 
-        self._events = numpy.zeros([self.array_minsize], dtype=self.event_dtype)
+        self._events = np.zeros([self.array_minsize], dtype=self.event_dtype)
         self._events_size = 0
         self.template_params = []
         self.template_index = -1
-        self.template_events = numpy.zeros([self.array_minsize], dtype=self.event_dtype)
+        self.template_events = np.zeros([self.array_minsize], dtype=self.event_dtype)
         self.template_event_size = 0
         self.write_performance = False
 
@@ -294,7 +294,7 @@ class EventManager:
 
     # num_bins is unused, but kept so that existing calls keep working
     def chisq_threshold(self, value, num_bins, delta=0):  # noqa: ARG002
-        keep = numpy.ones(self._events_size, dtype=bool)
+        keep = np.ones(self._events_size, dtype=bool)
         for i, event in enumerate(self.events):
             xi = event["chisq"] / (
                 event["chisq_dof"] + delta * event["snr"].conj() * event["snr"]
@@ -321,8 +321,8 @@ class EventManager:
         if len(self.events) == 0:
             return
 
-        inj_time = numpy.array(injections.end_times())
-        gpstime = self.events["time_index"].astype(numpy.float64)
+        inj_time = np.array(injections.end_times())
+        gpstime = self.events["time_index"].astype(np.float64)
         gpstime = gpstime / self.opt.sample_rate + self.opt.gps_start_time
         i = indices_within_times(gpstime, inj_time - window, inj_time + window)
         self.cut_events_via_indices(i)
@@ -344,33 +344,33 @@ class EventManager:
 
         # Convert trigger time to integer bin number
         # NB time_index and window are in units of samples
-        wtime = (e_copy["time_index"] / window).astype(numpy.int32)
-        bins = numpy.unique(wtime)
+        wtime = (e_copy["time_index"] / window).astype(np.int32)
+        bins = np.unique(wtime)
 
         if log_chirp_width:
             from pycbc.conversions import mchirp_from_mass1_mass2
 
-            m1 = numpy.array([p["tmplt"].mass1 for p in self.template_params])
-            m2 = numpy.array([p["tmplt"].mass2 for p in self.template_params])
+            m1 = np.array([p["tmplt"].mass1 for p in self.template_params])
+            m2 = np.array([p["tmplt"].mass2 for p in self.template_params])
             mc = mchirp_from_mass1_mass2(m1, m2)[e_copy["template_id"]]
 
             # convert chirp mass to integer bin number
-            imc = (numpy.log(mc) / log_chirp_width).astype(numpy.int32)
-            cbins = numpy.unique(imc)
+            imc = (np.log(mc) / log_chirp_width).astype(np.int32)
+            cbins = np.unique(imc)
 
         keep = []
         for b in bins:
             if log_chirp_width:
                 for b2 in cbins:
-                    bloc = numpy.where((wtime == b) & (imc == b2))[0]
+                    bloc = np.where((wtime == b) & (imc == b2))[0]
                     bloudest = statv[bloc].argsort()[-num_keep:]
                     keep.append(bloc[bloudest])
             else:
-                bloc = numpy.where(wtime == b)[0]
+                bloc = np.where(wtime == b)[0]
                 bloudest = statv[bloc].argsort()[-num_keep:]
                 keep.append(bloc[bloudest])
 
-        keep = numpy.concatenate(keep)
+        keep = np.concatenate(keep)
         self.cut_events_via_indices(keep)
 
     def add_template_events(self, columns, vectors):
@@ -380,7 +380,7 @@ class EventManager:
         new_events = None
         for v in vectors:
             if v is not None:
-                new_events = numpy.zeros(len(v), dtype=self.event_dtype)
+                new_events = np.zeros(len(v), dtype=self.event_dtype)
                 break
         # they shouldn't all be None
         assert new_events is not None
@@ -499,7 +499,7 @@ class EventManager:
 
     def write_to_hdf(self, outname, mode="w"):
         self.events.sort(order="template_id")
-        th = numpy.array([p["tmplt"].template_hash for p in self.template_params])
+        th = np.array([p["tmplt"].template_hash for p in self.template_params])
         tid = self.events["template_id"]
         ifo = self.ifo if self.ifo is not None else self.opt.channel_name[0:2]
         f = H5FileSyntSugar(outname, ifo, mode=mode)
@@ -513,7 +513,7 @@ class EventManager:
                 f["hplus_cross_corr"] = self.events["hplus_cross_corr"]
             except (KeyError, ValueError):
                 # Not precessing: no such field in the events
-                f["coa_phase"] = numpy.angle(self.events["snr"])
+                f["coa_phase"] = np.angle(self.events["snr"])
             f["chisq"] = self.events["chisq"]
             f["bank_chisq"] = self.events["bank_chisq"]
             f["bank_chisq_dof"] = self.events["bank_chisq_dof"]
@@ -524,14 +524,14 @@ class EventManager:
             )
             try:
                 # Precessing
-                template_sigmasq_plus = numpy.array(
+                template_sigmasq_plus = np.array(
                     [t["sigmasq_plus"] for t in self.template_params],
-                    dtype=numpy.float32,
+                    dtype=np.float32,
                 )
                 f["sigmasq_plus"] = template_sigmasq_plus[tid]
-                template_sigmasq_cross = numpy.array(
+                template_sigmasq_cross = np.array(
                     [t["sigmasq_cross"] for t in self.template_params],
-                    dtype=numpy.float32,
+                    dtype=np.float32,
                 )
                 f["sigmasq_cross"] = template_sigmasq_cross[tid]
                 # FIXME: I want to put something here, but I haven't yet
@@ -550,9 +550,7 @@ class EventManager:
             template_durations = [
                 p["tmplt"].template_duration for p in self.template_params
             ]
-            f["template_duration"] = numpy.array(
-                template_durations, dtype=numpy.float32
-            )[tid]
+            f["template_duration"] = np.array(template_durations, dtype=np.float32)[tid]
 
             # FIXME: Can we get this value from the autochisq instance?
             cont_dof = self.opt.autochi_number_points
@@ -562,12 +560,12 @@ class EventManager:
                 cont_dof = cont_dof * 2
             if self.opt.autochi_max_valued_dof:
                 cont_dof = self.opt.autochi_max_valued_dof
-            f["cont_chisq_dof"] = numpy.repeat(cont_dof, len(self.events))
+            f["cont_chisq_dof"] = np.repeat(cont_dof, len(self.events))
 
             if "chisq_dof" in self.events.dtype.names:
                 f["chisq_dof"] = self.events["chisq_dof"] / 2 + 1
             else:
-                f["chisq_dof"] = numpy.zeros(len(self.events))
+                f["chisq_dof"] = np.zeros(len(self.events))
 
             f["template_hash"] = th[tid]
 
@@ -578,20 +576,20 @@ class EventManager:
                 f["psd_var_val"] = self.events["psd_var_val"]
 
         if self.opt.trig_start_time:
-            f["search/start_time"] = numpy.array([self.opt.trig_start_time])
+            f["search/start_time"] = np.array([self.opt.trig_start_time])
             search_start_time = float(self.opt.trig_start_time)
         else:
-            f["search/start_time"] = numpy.array(
+            f["search/start_time"] = np.array(
                 [self.opt.gps_start_time + self.opt.segment_start_pad]
             )
             search_start_time = float(
                 self.opt.gps_start_time + self.opt.segment_start_pad
             )
         if self.opt.trig_end_time:
-            f["search/end_time"] = numpy.array([self.opt.trig_end_time])
+            f["search/end_time"] = np.array([self.opt.trig_end_time])
             search_end_time = float(self.opt.trig_end_time)
         else:
-            f["search/end_time"] = numpy.array(
+            f["search/end_time"] = np.array(
                 [self.opt.gps_end_time - self.opt.segment_end_pad]
             )
             search_end_time = float(self.opt.gps_end_time - self.opt.segment_end_pad)
@@ -601,14 +599,14 @@ class EventManager:
             time_ratio = float(self.analysis_time) / float(self.run_time)
             temps_per_core = float(self.ntemplates) / float(self.ncores)
             filters_per_core = float(self.nfilters) / float(self.ncores)
-            f["search/templates_per_core"] = numpy.array([temps_per_core * time_ratio])
-            f["search/filter_rate_per_core"] = numpy.array(
+            f["search/templates_per_core"] = np.array([temps_per_core * time_ratio])
+            f["search/filter_rate_per_core"] = np.array(
                 [filters_per_core / float(self.run_time)]
             )
-            f["search/setup_time_fraction"] = numpy.array(
+            f["search/setup_time_fraction"] = np.array(
                 [float(self.setup_time) / float(self.run_time)]
             )
-            f["search/run_time"] = numpy.array([float(self.run_time)])
+            f["search/run_time"] = np.array([float(self.run_time)])
 
         if "q_trans" in self.global_params:
             qtrans = self.global_params["q_trans"]
@@ -625,13 +623,13 @@ class EventManager:
             gating_info = self.global_params["gating_info"]
             for gate_type in ["file", "auto"]:
                 if gate_type in gating_info:
-                    f["gating/" + gate_type + "/time"] = numpy.array(
+                    f["gating/" + gate_type + "/time"] = np.array(
                         [float(g[0]) for g in gating_info[gate_type]]
                     )
-                    f["gating/" + gate_type + "/width"] = numpy.array(
+                    f["gating/" + gate_type + "/width"] = np.array(
                         [g[1] for g in gating_info[gate_type]]
                     )
-                    f["gating/" + gate_type + "/pad"] = numpy.array(
+                    f["gating/" + gate_type + "/pad"] = np.array(
                         [g[2] for g in gating_info[gate_type]]
                     )
 
@@ -657,7 +655,7 @@ class EventManagerMultiDetBase(EventManager):
         for col, coltype in zip(column, column_types, strict=True):
             self.event_dtype.append((col, coltype))
 
-        self._events = numpy.zeros([self.array_minsize], dtype=self.event_dtype)
+        self._events = np.zeros([self.array_minsize], dtype=self.event_dtype)
         self._events_size = 0
 
         self.event_id_map = {}
@@ -668,7 +666,7 @@ class EventManagerMultiDetBase(EventManager):
         self.coinc_list = []
         self.write_performance = False
         for ifo in ifos:
-            self.template_event_dict[ifo] = numpy.zeros(
+            self.template_event_dict[ifo] = np.zeros(
                 [self.array_minsize], dtype=self.event_dtype
             )
             self.template_event_size_dict[ifo] = 0
@@ -700,13 +698,13 @@ class EventManagerMultiDetBase(EventManager):
         for ifo, gate_type in itertools.product(self.ifos, ["file", "auto"]):
             if gate_type not in gates[ifo]:
                 continue
-            hf[f"{ifo}/gating/{gate_type}/time"] = numpy.array(
+            hf[f"{ifo}/gating/{gate_type}/time"] = np.array(
                 [float(g[0]) for g in gates[ifo][gate_type]]
             )
-            hf[f"{ifo}/gating/{gate_type}/width"] = numpy.array(
+            hf[f"{ifo}/gating/{gate_type}/width"] = np.array(
                 [g[1] for g in gates[ifo][gate_type]]
             )
-            hf[f"{ifo}/gating/{gate_type}/pad"] = numpy.array(
+            hf[f"{ifo}/gating/{gate_type}/pad"] = np.array(
                 [g[2] for g in gates[ifo][gate_type]]
             )
 
@@ -730,7 +728,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         self.network_event_dtype.append(("event_id", int))
         for col, coltype in zip(network_column, network_column_types, strict=True):
             self.network_event_dtype.append((col, coltype))
-        self.network_events = numpy.zeros(
+        self.network_events = np.zeros(
             [self.array_minsize], dtype=self.network_event_dtype
         )
         self.network_events_size = 0
@@ -738,7 +736,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         for ifo in self.ifos:
             self.event_index[ifo] = 0
         self.event_index["network"] = 0
-        self.template_event_dict["network"] = numpy.zeros(
+        self.template_event_dict["network"] = np.zeros(
             [self.array_minsize], dtype=self.network_event_dtype
         )
         self.template_event_size_dict["network"] = 0
@@ -780,10 +778,10 @@ class EventManagerCoherent(EventManagerMultiDetBase):
 
             # if a slide_indices = 0
             if any(~slide_indices):
-                indices = numpy.concatenate(
+                indices = np.concatenate(
                     (
-                        numpy.flatnonzero(~slide_indices),
-                        numpy.flatnonzero(slide_indices)[indices],
+                        np.flatnonzero(~slide_indices),
+                        np.flatnonzero(slide_indices)[indices],
                     )
                 )
                 indices.sort()
@@ -797,7 +795,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         """Add a vector indexed"""
         # initialize with zeros - since vectors can be None, look for the
         # longest one that isn't
-        new_events = numpy.zeros(
+        new_events = np.zeros(
             max([len(v) for v in vectors if v is not None]),
             dtype=self.network_event_dtype,
         )
@@ -830,7 +828,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
     def write_to_hdf(self, outname, mode="w"):
         sort_order = self.events.argsort(order="template_id")
         self._events[: self._events_size] = self.events[sort_order]
-        th = numpy.array([p["tmplt"].template_hash for p in self.template_params])
+        th = np.array([p["tmplt"].template_hash for p in self.template_params])
         f = H5FileSyntSugar(outname, mode=mode)
         self.write_gating_info_to_hdf(f)
         # Output network stuff
@@ -856,7 +854,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         for i, ifo in enumerate(self.ifos):
             tid = self.events["template_id"][self.events["ifo"] == i]
             f.prefix = ifo
-            ifo_events = numpy.array(
+            ifo_events = np.array(
                 [e for e in self.events if e["ifo"] == self.ifo_dict[ifo]],
                 dtype=self.event_dtype,
             )
@@ -870,7 +868,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
                     f["hplus_cross_corr"] = ifo_events["hplus_cross_corr"]
                 except (KeyError, ValueError):
                     # Not precessing: no such field in the events
-                    f["coa_phase"] = numpy.angle(ifo_events["snr"])
+                    f["coa_phase"] = np.angle(ifo_events["snr"])
                 f["chisq"] = ifo_events["chisq"]
                 f["bank_chisq"] = ifo_events["bank_chisq"]
                 f["bank_chisq_dof"] = ifo_events["bank_chisq_dof"]
@@ -884,14 +882,14 @@ class EventManagerCoherent(EventManagerMultiDetBase):
                 f["slide_id"] = ifo_events["slide_id"]
                 try:
                     # Precessing
-                    template_sigmasq_plus = numpy.array(
+                    template_sigmasq_plus = np.array(
                         [t["sigmasq_plus"] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq_plus"] = template_sigmasq_plus[tid]
-                    template_sigmasq_cross = numpy.array(
+                    template_sigmasq_cross = np.array(
                         [t["sigmasq_cross"] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq_cross"] = template_sigmasq_cross[tid]
                     # FIXME: I want to put something here, but I haven't yet
@@ -901,41 +899,41 @@ class EventManagerCoherent(EventManagerMultiDetBase):
                     f["sigmasq"] = template_sigmasq_plus[tid]
                 except (KeyError, ValueError):
                     # Not precessing: no sigmasq_plus in the template parameters
-                    template_sigmasq = numpy.array(
+                    template_sigmasq = np.array(
                         [t["sigmasq"][ifo] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq"] = template_sigmasq[tid]
 
                 if "chisq_dof" in ifo_events.dtype.names:
                     f["chisq_dof"] = ifo_events["chisq_dof"] / 2 + 1
                 else:
-                    f["chisq_dof"] = numpy.zeros(len(ifo_events))
+                    f["chisq_dof"] = np.zeros(len(ifo_events))
 
                 f["template_hash"] = th[tid]
-            f["search/time_slides"] = numpy.array(self.time_slides[ifo])
+            f["search/time_slides"] = np.array(self.time_slides[ifo])
             if self.opt.trig_start_time:
-                f["search/start_time"] = numpy.array(
-                    [self.opt.trig_start_time[ifo]], dtype=numpy.int32
+                f["search/start_time"] = np.array(
+                    [self.opt.trig_start_time[ifo]], dtype=np.int32
                 )
                 search_start_time = float(self.opt.trig_start_time[ifo])
             else:
-                f["search/start_time"] = numpy.array(
+                f["search/start_time"] = np.array(
                     [self.opt.gps_start_time[ifo] + self.opt.segment_start_pad[ifo]],
-                    dtype=numpy.int32,
+                    dtype=np.int32,
                 )
                 search_start_time = float(
                     self.opt.gps_start_time[ifo] + self.opt.segment_start_pad[ifo]
                 )
             if self.opt.trig_end_time:
-                f["search/end_time"] = numpy.array(
-                    [self.opt.trig_end_time[ifo]], dtype=numpy.int32
+                f["search/end_time"] = np.array(
+                    [self.opt.trig_end_time[ifo]], dtype=np.int32
                 )
                 search_end_time = float(self.opt.trig_end_time[ifo])
             else:
-                f["search/end_time"] = numpy.array(
+                f["search/end_time"] = np.array(
                     [self.opt.gps_end_time[ifo] - self.opt.segment_end_pad[ifo]],
-                    dtype=numpy.int32,
+                    dtype=np.int32,
                 )
                 search_end_time = float(
                     self.opt.gps_end_time[ifo] - self.opt.segment_end_pad[ifo]
@@ -946,13 +944,11 @@ class EventManagerCoherent(EventManagerMultiDetBase):
                 time_ratio = float(self.analysis_time) / float(self.run_time)
                 temps_per_core = float(self.ntemplates) / float(self.ncores)
                 filters_per_core = float(self.nfilters) / float(self.ncores)
-                f["search/templates_per_core"] = numpy.array(
-                    [temps_per_core * time_ratio]
-                )
-                f["search/filter_rate_per_core"] = numpy.array(
+                f["search/templates_per_core"] = np.array([temps_per_core * time_ratio])
+                f["search/filter_rate_per_core"] = np.array(
                     [filters_per_core / float(self.run_time)]
                 )
-                f["search/setup_time_fraction"] = numpy.array(
+                f["search/setup_time_fraction"] = np.array(
                     [float(self.setup_time) / float(self.run_time)]
                 )
 
@@ -970,7 +966,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         new_template_event_mask = {}
         existing_template_event_mask = {}
         for i, ifo in enumerate(self.ifos):
-            ifo_events = numpy.where(self.events["ifo"] == i)
+            ifo_events = np.where(self.events["ifo"] == i)
             existing_times[ifo] = self.events["time_index"][ifo_events]
             curr_ev_dict = self.template_event_dict[ifo]
             curr_ev_size = self.template_event_size_dict[ifo]
@@ -979,30 +975,30 @@ class EventManagerCoherent(EventManagerMultiDetBase):
             new_template_id[ifo] = curr_ev_dict[:curr_ev_size]["template_id"]
             # This is true for each existing event that has the same time index
             # and template id as a template trigger.
-            existing_events_mask[ifo] = numpy.argwhere(
-                numpy.logical_and(
-                    numpy.isin(existing_times[ifo], new_times[ifo]),
-                    numpy.isin(existing_template_id[ifo], new_template_id[ifo]),
+            existing_events_mask[ifo] = np.argwhere(
+                np.logical_and(
+                    np.isin(existing_times[ifo], new_times[ifo]),
+                    np.isin(existing_template_id[ifo], new_template_id[ifo]),
                 )
             ).reshape(
                 -1,
             )
             # This is true for each template event that has either a new
             # trigger time or a new template id.
-            new_template_event_mask[ifo] = numpy.argwhere(
-                numpy.logical_or(
-                    ~numpy.isin(new_times[ifo], existing_times[ifo]),
-                    ~numpy.isin(new_template_id[ifo], existing_template_id[ifo]),
+            new_template_event_mask[ifo] = np.argwhere(
+                np.logical_or(
+                    ~np.isin(new_times[ifo], existing_times[ifo]),
+                    ~np.isin(new_template_id[ifo], existing_template_id[ifo]),
                 )
             ).reshape(
                 -1,
             )
             # This is true for each template event that has the same time index
             # and template id as an exisitng event trigger.
-            existing_template_event_mask[ifo] = numpy.argwhere(
-                numpy.logical_and(
-                    numpy.isin(new_times[ifo], existing_times[ifo]),
-                    numpy.isin(new_template_id[ifo], existing_template_id[ifo]),
+            existing_template_event_mask[ifo] = np.argwhere(
+                np.logical_and(
+                    np.isin(new_times[ifo], existing_times[ifo]),
+                    np.isin(new_template_id[ifo], existing_template_id[ifo]),
                 )
             ).reshape(
                 -1,
@@ -1010,7 +1006,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
             # Set ids (These show how each trigger in the single ifo trigger
             # list correspond to the network triggers)
             num_events = len(new_template_event_mask[ifo])
-            new_event_ids = numpy.arange(
+            new_event_ids = np.arange(
                 self.event_index[ifo], self.event_index[ifo] + num_events
             )
             # Every template event that corresponds to a new trigger gets a new
@@ -1034,7 +1030,7 @@ class EventManagerCoherent(EventManagerMultiDetBase):
 
         # Add the network event ids for the events with this template.
         num_events = self.template_event_size_dict["network"]
-        new_event_ids = numpy.arange(
+        new_event_ids = np.arange(
             self.event_index["network"], self.event_index["network"] + num_events
         )
         self.event_index["network"] = self.event_index["network"] + num_events
@@ -1089,9 +1085,7 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
             temp_ev_dict = self.template_event_dict[ifo]
             temp_ev_size = self.template_event_size_dict[ifo]
             num_events = len(temp_ev_dict[:temp_ev_size])
-            new_event_ids = numpy.arange(
-                self.event_index, self.event_index + num_events
-            )
+            new_event_ids = np.arange(self.event_index, self.event_index + num_events)
             temp_ev_dict[:temp_ev_size]["event_id"] = new_event_ids
             self.event_index = self.event_index + num_events
 
@@ -1144,13 +1138,13 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
     def write_to_hdf(self, outname, mode="w"):
         sort_order = self.events.argsort(order="template_id")
         self._events[: self._events_size] = self.events[sort_order]
-        th = numpy.array([p["tmplt"].template_hash for p in self.template_params])
+        th = np.array([p["tmplt"].template_hash for p in self.template_params])
         tid = self.events["template_id"]
         f = H5FileSyntSugar(outname, mode=mode)
         self.write_gating_info_to_hdf(f)
         for ifo in self.ifos:
             f.prefix = ifo
-            ifo_events = numpy.array(
+            ifo_events = np.array(
                 [e for e in self.events if e["ifo"] == self.ifo_dict[ifo]],
                 dtype=self.event_dtype,
             )
@@ -1163,7 +1157,7 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                     f["hplus_cross_corr"] = ifo_events["hplus_cross_corr"]
                 except (KeyError, ValueError):
                     # Not precessing: no such field in the events
-                    f["coa_phase"] = numpy.angle(ifo_events["snr"])
+                    f["coa_phase"] = np.angle(ifo_events["snr"])
                 f["chisq"] = ifo_events["chisq"]
                 f["bank_chisq"] = ifo_events["bank_chisq"]
                 f["bank_chisq_dof"] = ifo_events["bank_chisq_dof"]
@@ -1174,14 +1168,14 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                 )
                 try:
                     # Precessing
-                    template_sigmasq_plus = numpy.array(
+                    template_sigmasq_plus = np.array(
                         [t["sigmasq_plus"] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq_plus"] = template_sigmasq_plus[tid]
-                    template_sigmasq_cross = numpy.array(
+                    template_sigmasq_cross = np.array(
                         [t["sigmasq_cross"] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq_cross"] = template_sigmasq_cross[tid]
                     # FIXME: I want to put something here, but I haven't yet
@@ -1191,9 +1185,9 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                     f["sigmasq"] = template_sigmasq_plus[tid]
                 except (KeyError, ValueError):
                     # Not precessing: no sigmasq_plus in the template parameters
-                    template_sigmasq = numpy.array(
+                    template_sigmasq = np.array(
                         [t["sigmasq"][ifo] for t in self.template_params],
-                        dtype=numpy.float32,
+                        dtype=np.float32,
                     )
                     f["sigmasq"] = template_sigmasq[tid]
 
@@ -1201,12 +1195,12 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                 cont_dof = self.opt.autochi_number_points
                 if self.opt.autochi_onesided is None:
                     cont_dof = cont_dof * 2
-                f["cont_chisq_dof"] = numpy.repeat(cont_dof, len(ifo_events))
+                f["cont_chisq_dof"] = np.repeat(cont_dof, len(ifo_events))
 
                 if "chisq_dof" in ifo_events.dtype.names:
                     f["chisq_dof"] = ifo_events["chisq_dof"] / 2 + 1
                 else:
-                    f["chisq_dof"] = numpy.zeros(len(ifo_events))
+                    f["chisq_dof"] = np.zeros(len(ifo_events))
 
                 f["template_hash"] = th[tid]
 
@@ -1214,27 +1208,27 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                     f["psd_var_val"] = ifo_events["psd_var_val"]
 
             if self.opt.trig_start_time:
-                f["search/start_time"] = numpy.array(
-                    [self.opt.trig_start_time[ifo]], dtype=numpy.int32
+                f["search/start_time"] = np.array(
+                    [self.opt.trig_start_time[ifo]], dtype=np.int32
                 )
                 search_start_time = float(self.opt.trig_start_time[ifo])
             else:
-                f["search/start_time"] = numpy.array(
+                f["search/start_time"] = np.array(
                     [self.opt.gps_start_time[ifo] + self.opt.segment_start_pad[ifo]],
-                    dtype=numpy.int32,
+                    dtype=np.int32,
                 )
                 search_start_time = float(
                     self.opt.gps_start_time[ifo] + self.opt.segment_start_pad[ifo]
                 )
             if self.opt.trig_end_time:
-                f["search/end_time"] = numpy.array(
-                    [self.opt.trig_end_time[ifo]], dtype=numpy.int32
+                f["search/end_time"] = np.array(
+                    [self.opt.trig_end_time[ifo]], dtype=np.int32
                 )
                 search_end_time = float(self.opt.trig_end_time[ifo])
             else:
-                f["search/end_time"] = numpy.array(
+                f["search/end_time"] = np.array(
                     [self.opt.gps_end_time[ifo] - self.opt.segment_end_pad[ifo]],
-                    dtype=numpy.int32,
+                    dtype=np.int32,
                 )
                 search_end_time = float(
                     self.opt.gps_end_time[ifo] - self.opt.segment_end_pad[ifo]
@@ -1245,13 +1239,11 @@ class EventManagerMultiDet(EventManagerMultiDetBase):
                 time_ratio = float(self.analysis_time) / float(self.run_time)
                 temps_per_core = float(self.ntemplates) / float(self.ncores)
                 filters_per_core = float(self.nfilters) / float(self.ncores)
-                f["search/templates_per_core"] = numpy.array(
-                    [temps_per_core * time_ratio]
-                )
-                f["search/filter_rate_per_core"] = numpy.array(
+                f["search/templates_per_core"] = np.array([temps_per_core * time_ratio])
+                f["search/filter_rate_per_core"] = np.array(
                     [filters_per_core / float(self.run_time)]
                 )
-                f["search/setup_time_fraction"] = numpy.array(
+                f["search/setup_time_fraction"] = np.array(
                     [float(self.setup_time) / float(self.run_time)]
                 )
 

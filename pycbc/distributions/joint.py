@@ -16,7 +16,7 @@
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.io.record import FieldArray
 
@@ -150,7 +150,7 @@ class JointDistribution:
 
         # since Distributions will return logpdf we keep the scale factor
         # in log scale as well for self.__call__
-        self._logpdf_scale = numpy.log(self._pdf_scale)
+        self._logpdf_scale = np.log(self._pdf_scale)
 
     def apply_boundary_conditions(self, **params):
         """
@@ -193,10 +193,10 @@ class JointDistribution:
 
         """
         if isinstance(params, dict):
-            return not any(isinstance(val, numpy.ndarray) for val in params.values())
-        if isinstance(params, numpy.record):
+            return not any(isinstance(val, np.ndarray) for val in params.values())
+        if isinstance(params, np.record):
             return True
-        if isinstance(params, numpy.ndarray):
+        if isinstance(params, np.ndarray):
             return False
             params = params.view(type=FieldArray)
         if isinstance(params, FieldArray):
@@ -224,9 +224,9 @@ class JointDistribution:
         """
         if isinstance(params, dict):
             return FieldArray.from_kwargs(**params)
-        if isinstance(params, numpy.record):
+        if isinstance(params, np.record):
             return FieldArray.from_records(tuple(params), names=params.dtype.names)
-        if isinstance(params, numpy.ndarray):
+        if isinstance(params, np.ndarray):
             return params.view(type=FieldArray)
         if isinstance(params, FieldArray):
             return params
@@ -254,7 +254,7 @@ class JointDistribution:
         params = self._ensure_fieldarray(params)
         return_atomic = self._return_atomic(params)
         # convert params to a field array if it isn't one
-        result = numpy.ones(params.shape, dtype=bool)
+        result = np.ones(params.shape, dtype=bool)
         for constraint in self._constraints:
             result &= constraint(params)
         if return_atomic:
@@ -295,18 +295,14 @@ class JointDistribution:
             parray = self._ensure_fieldarray(params)
             isin = self.within_constraints(parray)
             if not isin.any():
-                if return_atomic:
-                    out = -numpy.inf
-                else:
-                    out = numpy.full(parray.shape, -numpy.inf)
-                return out
+                return -np.inf if return_atomic else np.full(parray.shape, -np.inf)
 
         # evaluate
-        logps = numpy.array([d(**params) for d in self.distributions])
+        logps = np.array([d(**params) for d in self.distributions])
         logp = logps.sum(axis=0)
 
         if len(self._constraints) != 0:
-            logp += numpy.log(isin.astype(float))
+            logp += np.log(isin.astype(float))
 
         if return_atomic:
             logp = logp.item()
@@ -340,7 +336,7 @@ class JointDistribution:
             remaining = max(0, remaining - nkeep)
             # to try to speed up next go around, we'll increase the draw
             # size by the fraction of values that were kept, but cap at 1e6
-            ndraw = int(min(1e6, ndraw * numpy.ceil(ndraw / (nkeep + 1.0))))
+            ndraw = int(min(1e6, ndraw * np.ceil(ndraw / (nkeep + 1.0))))
         return out
 
     @property

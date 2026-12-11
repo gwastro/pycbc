@@ -28,7 +28,7 @@
 import logging
 import shlex
 
-import numpy
+import numpy as np
 
 from pycbc import transforms
 from pycbc.workflow import WorkflowConfigParser
@@ -766,7 +766,7 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
         self.primary_model._current_stats.loglr = self.primary_model.marginalize_loglr(
             sh_primary, hh_primary
         )
-        nums = len(sh_primary) if isinstance(sh_primary, numpy.ndarray) else 1
+        nums = len(sh_primary) if isinstance(sh_primary, np.ndarray) else 1
 
         margin_params = {}
         if self.static_margin_params_in_other_models:
@@ -778,9 +778,9 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
             # inclination has a very strong degeneracy, change of inclination
             # will change best match distance, so change the amplitude of
             # waveform. Using SNR will cancel out the effect of amplitude.err
-            i_max_extrinsic = numpy.argmax(numpy.abs(sh_primary) / hh_primary**0.5)
+            i_max_extrinsic = np.argmax(np.abs(sh_primary) / hh_primary**0.5)
             for p in self.primary_model.marginalized_params_name:
-                if isinstance(self.primary_model.current_params[p], numpy.ndarray):
+                if isinstance(self.primary_model.current_params[p], np.ndarray):
                     margin_params[p] = self.primary_model.current_params[p][
                         i_max_extrinsic
                     ]
@@ -798,8 +798,8 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
 
         # add likelihood contribution from other_models, we
         # calculate sh/hh for each marginalized parameter point
-        sh_others = numpy.full(nums, 0 + 0.0j)
-        hh_others = numpy.zeros(nums)
+        sh_others = np.full(nums, 0 + 0.0j)
+        hh_others = np.zeros(nums)
 
         # update parameters in other_models
         for _, other_model in enumerate(self.other_models):
@@ -810,7 +810,7 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
                 for i in range(nums):
                     current_params_other.update(
                         {
-                            key: value[i] if isinstance(value, numpy.ndarray) else value
+                            key: value[i] if isinstance(value, np.ndarray) else value
                             for key, value in margin_params.items()
                         }
                     )
@@ -828,7 +828,7 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
                 # use one margin point set to approximate all the others
                 current_params_other.update(
                     {
-                        key: value[0] if isinstance(value, numpy.ndarray) else value
+                        key: value[0] if isinstance(value, np.ndarray) else value
                         for key, value in margin_params.items()
                     }
                 )
@@ -1076,7 +1076,7 @@ class JointPrimaryMarginalizedModel(HierarchicalModel):
         model's reconstruct method, total_loglr, and others_lognl.
         """
         if seed is not None:
-            numpy.random.seed(seed)
+            np.random.seed(seed)
 
         if rec is None:
             rec = {}

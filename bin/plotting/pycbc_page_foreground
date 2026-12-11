@@ -9,7 +9,7 @@ import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.results
@@ -53,8 +53,8 @@ with hdf.HFile(args.trigger_file, "r") as f:
 h_num_rm = args.use_hierarchical_level
 
 if h_num_rm is not None and (h_iterations is None or h_num_rm > h_iterations):
-    col_one = numpy.array([h_num_rm])
-    col_two = numpy.array([h_iterations])
+    col_one = np.array([h_num_rm])
+    col_two = np.array([h_iterations])
     columns = [col_one, col_two]
     names = ["Hierarchical Removals Requested", "Hierarchical Removals Performed"]
     format_strings = ["#", "#"]
@@ -146,8 +146,8 @@ if args.output_file.endswith(".html"):
                 if trig_id1[i] == trig_id1_hrm[j]:
                     idx1_list.append(i)  # noqa: PERF401
 
-        ifar_exc = numpy.zeros(len(ifar), dtype=numpy.float64)
-        fap_exc = numpy.zeros(len(ifar), dtype=numpy.float64)
+        ifar_exc = np.zeros(len(ifar), dtype=np.float64)
+        fap_exc = np.zeros(len(ifar), dtype=np.float64)
         for k in range(len(idx1_list)):
             ifar_exc[k] = ifar_exc_orig[idx1_list[k]]
             fap_exc[k] = fap_exc_orig[idx1_list[k]]
@@ -219,10 +219,10 @@ if args.output_file.endswith(".html"):
                 else:
                     snrs.append(" ")
                     chisqs.append(" ")
-            columns.append(numpy.array(snrs))
+            columns.append(np.array(snrs))
             names.append(f"{ifo} SNR")
             format_strings.append("##.##")
-            columns.append(numpy.array(chisqs))
+            columns.append(np.array(chisqs))
             names.append(f"{ifo} Red. Chisq")
             format_strings.append("##.##")
 

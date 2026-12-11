@@ -18,7 +18,7 @@
 import logging
 import sys
 
-import numpy
+import numpy as np
 
 # import dependencies that are not standard to pycbc
 from foton import Filter, iir2z
@@ -75,7 +75,7 @@ def filter_data(
     """
     # if filterbank is off then return a time series of zeroes
     if filterbank_off:
-        return numpy.zeros(len(data))
+        return np.zeros(len(data))
 
     # loop over the 10 filters in the filterbank
     for i in range(10):

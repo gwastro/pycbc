@@ -1,6 +1,6 @@
 """PSD Variation"""
 
-import numpy
+import numpy as np
 import scipy.signal as sig
 from numpy.fft import irfft, rfft
 from scipy.interpolate import interp1d
@@ -36,13 +36,13 @@ def create_full_filt(freqs, filt, plong, srate, psd_duration):
     # and whiten. The normalization is chosen so that the variance
     # will be one if this filter is applied to white noise which
     # already has a variance of one.
-    fweight = freqs ** (-7.0 / 6.0) * filt / numpy.sqrt(plong)
+    fweight = freqs ** (-7.0 / 6.0) * filt / np.sqrt(plong)
     fweight[0] = 0.0
     norm = (sum(abs(fweight) ** 2) / (len(fweight) - 1.0)) ** -0.5
     fweight = norm * fweight
-    fwhiten = numpy.sqrt(2.0 / srate) / numpy.sqrt(plong)
+    fwhiten = np.sqrt(2.0 / srate) / np.sqrt(plong)
     fwhiten[0] = 0.0
-    return sig.windows.hann(int(psd_duration * srate)) * numpy.roll(
+    return sig.windows.hann(int(psd_duration * srate)) * np.roll(
         irfft(fwhiten * fweight), int(psd_duration / 2) * srate
     )
 
@@ -80,7 +80,7 @@ def mean_square(data, delta_t, srate, short_stride, stride):
     """
     # Calculate mean square of data once per short stride and replace
     # outliers
-    short_ms = numpy.mean(data.reshape(-1, int(srate * short_stride)) ** 2, axis=1)
+    short_ms = np.mean(data.reshape(-1, int(srate * short_stride)) ** 2, axis=1)
     # Define an array of averages that is used to substitute outliers
     ave = 0.5 * (short_ms[2:] + short_ms[:-2])
     outliers = short_ms[1:-1] > (2.0 * ave)
@@ -90,7 +90,7 @@ def mean_square(data, delta_t, srate, short_stride, stride):
     # stride seconds
     inv_time = int(1.0 / short_stride)
     return [
-        numpy.mean(short_ms[inv_time * index : inv_time * int(index + stride)])
+        np.mean(short_ms[inv_time * index : inv_time * int(index + stride)])
         for index in range(int(delta_t - stride + 1))
     ]
 
@@ -152,9 +152,9 @@ def calc_filt_psd_variation(
     """
     # Calculate strain precision
     if strain.precision == "single":
-        fs_dtype = numpy.float32
+        fs_dtype = np.float32
     elif strain.precision == "double":
-        fs_dtype = numpy.float64
+        fs_dtype = np.float64
 
     # Convert start and end times immediately to floats
     start_time = float(strain.start_time)
@@ -167,7 +167,7 @@ def calc_filt_psd_variation(
     strain_crop = 8.0
 
     # Find the times of the long segments
-    times_long = numpy.arange(
+    times_long = np.arange(
         start_time, end_time, psd_long_segment - 2 * strain_crop - segment + step
     )
 
@@ -200,7 +200,7 @@ def calc_filt_psd_variation(
                 avg_method=psd_avg_method,
             )
         astrain = astrain.numpy()
-        freqs = numpy.array(plong.sample_frequencies, dtype=fs_dtype)
+        freqs = np.array(plong.sample_frequencies, dtype=fs_dtype)
         plong = plong.numpy()
 
         full_filt = create_full_filt(freqs, filt, plong, srate, psd_duration)
@@ -210,11 +210,11 @@ def calc_filt_psd_variation(
         # compute the mean square of the chunk of data
         delta_t = len(wstrain) * strain.delta_t
         variation = mean_square(wstrain, delta_t, srate, short_segment, segment)
-        psd_var_list.append(numpy.array(variation, dtype=wstrain.dtype))
+        psd_var_list.append(np.array(variation, dtype=wstrain.dtype))
 
     # Package up the time series to return
     return TimeSeries(
-        numpy.concatenate(psd_var_list),
+        np.concatenate(psd_var_list),
         delta_t=step,
         epoch=start_time + strain_crop + segment,
     )
@@ -304,7 +304,7 @@ def live_create_filter(
     filt = abs(rfft(filt))
 
     # Extract the psd frequencies to create a representative filter.
-    freqs = numpy.array(psd_estimated.sample_frequencies, dtype=numpy.float32)
+    freqs = np.array(psd_estimated.sample_frequencies, dtype=np.float32)
     plong = psd_estimated.numpy()
     return create_full_filt(freqs, filt, plong, sample_rate, psd_duration)
 
@@ -357,7 +357,7 @@ def live_calc_psd_variation(
 
     # Create a PSD variation array by taking the mean square of the PSD
     #  variation timeseries every short_stride
-    short_ms = numpy.mean(
+    short_ms = np.mean(
         wstrain.reshape(-1, int(sample_rate * short_stride)) ** 2, axis=1
     )
 
@@ -373,9 +373,9 @@ def live_calc_psd_variation(
     for idx in range(int(len(short_ms) / samples_per_second)):
         start = int(samples_per_second * idx)
         end = int(samples_per_second * (idx + 1))
-        m_s.append(numpy.mean(short_ms[start:end]))
+        m_s.append(np.mean(short_ms[start:end]))
 
-    m_s = numpy.array(m_s, dtype=wstrain.dtype)
+    m_s = np.array(m_s, dtype=wstrain.dtype)
     return TimeSeries(
         m_s, delta_t=1.0, epoch=strain.end_time - increment - (data_trim * 2)
     )

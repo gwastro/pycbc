@@ -31,7 +31,7 @@ import logging
 import threading
 import time as timemod
 
-import numpy
+import numpy as np
 
 import pycbc.pnutils
 from pycbc import conversions as conv
@@ -70,7 +70,7 @@ def background_bin_from_string(background_bins, data):
         Dictionary of location indices indexed by a bin name
 
     """
-    used = numpy.array([], dtype=numpy.uint32)
+    used = np.array([], dtype=np.uint32)
     bins = {}
     # Some duration/peak frequency functions are expensive.
     # Do not want to recompute many times, if using lots of bins.
@@ -100,10 +100,10 @@ def background_bin_from_string(background_bins, data):
                 vals = cached_values[bin_type]
             elif bin_type == "component" and boundary[0:2] == "lt":
                 # maximum component mass is less than boundary value
-                vals = numpy.maximum(data["mass1"], data["mass2"])
+                vals = np.maximum(data["mass1"], data["mass2"])
             elif bin_type == "component" and boundary[0:2] == "gt":
                 # minimum component mass is greater than bdary
-                vals = numpy.minimum(data["mass1"], data["mass2"])
+                vals = np.minimum(data["mass1"], data["mass2"])
             elif bin_type == "total":
                 vals = data["mass1"] + data["mass2"]
             elif bin_type == "chirp":
@@ -143,13 +143,13 @@ def background_bin_from_string(background_bins, data):
                 raise ValueError(f"Invalid bin type {bin_type}")
 
             sub_locs = member_func(vals)
-            sub_locs = numpy.where(sub_locs)[0]
+            sub_locs = np.where(sub_locs)[0]
             # find intersection of boundary conditions
-            locs = numpy.intersect1d(locs, sub_locs) if locs is not None else sub_locs
+            locs = np.intersect1d(locs, sub_locs) if locs is not None else sub_locs
 
         # make sure we don't reuse anything from an earlier bin
-        locs = numpy.delete(locs, numpy.where(numpy.isin(locs, used))[0])
-        used = numpy.concatenate([used, locs])
+        locs = np.delete(locs, np.where(np.isin(locs, used))[0])
+        used = np.concatenate([used, locs])
         bins[name] = locs
 
     return bins
@@ -188,7 +188,7 @@ def timeslide_durations(start1, start2, end1, end2, timeslide_offsets):
     for offset in timeslide_offsets:
         seg1 = veto.start_end_to_segments(start1 + offset, end1 + offset)
         durations.append(abs((seg1 & seg2).coalesce()))
-    return numpy.array(durations)
+    return np.array(durations)
 
 
 def time_coincidence(t1, t2, window, slide_step=0):
@@ -220,8 +220,8 @@ def time_coincidence(t1, t2, window, slide_step=0):
     if slide_step:
         length1 = len(t1)
         length2 = len(t2)
-        fold1 = numpy.zeros(length1, dtype=numpy.float64)
-        fold2 = numpy.zeros(length2, dtype=numpy.float64)
+        fold1 = np.zeros(length1, dtype=np.float64)
+        fold2 = np.zeros(length2, dtype=np.float64)
         timecoincidence_constructfold(
             fold1, fold2, t1, t2, slide_step, length1, length2
         )
@@ -236,23 +236,23 @@ def time_coincidence(t1, t2, window, slide_step=0):
 
     if slide_step:
         # FIXME explain this
-        fold2 = numpy.concatenate([fold2 - slide_step, fold2, fold2 + slide_step])
+        fold2 = np.concatenate([fold2 - slide_step, fold2, fold2 + slide_step])
 
     left = fold2.searchsorted(fold1 - window)
     right = fold2.searchsorted(fold1 + window)
 
     lenidx = timecoincidence_findidxlen(left, right, len(left))
-    idx1 = numpy.zeros(lenidx, dtype=numpy.uint32)
-    idx2 = numpy.zeros(lenidx, dtype=numpy.uint32)
+    idx1 = np.zeros(lenidx, dtype=np.uint32)
+    idx2 = np.zeros(lenidx, dtype=np.uint32)
     timecoincidence_constructidxs(
         idx1, idx2, sort1, sort2, left, right, len(left), len(sort2)
     )
 
-    slide = numpy.zeros(lenidx, dtype=numpy.int32)
+    slide = np.zeros(lenidx, dtype=np.int32)
     if slide_step:
         timecoincidence_getslideint(slide, t1, t2, idx1, idx2, slide_step)
     else:
-        slide = numpy.zeros(len(idx1))
+        slide = np.zeros(len(idx1))
 
     return idx1, idx2, slide
 
@@ -398,9 +398,9 @@ def cluster_coincs(stat, time1, time2, timeslide_id, slide, window, **kwargs):
     """
     if len(time1) == 0 or len(time2) == 0:
         logger.info("No coinc triggers in one, or both, ifos.")
-        return numpy.array([])
+        return np.array([])
 
-    if numpy.isfinite(slide):
+    if np.isfinite(slide):
         # for a time shifted coinc, time1 is greater than time2 by approximately
         # timeslide_id*slide. Adding this quantity gives a mean coinc time located
         # around time1
@@ -408,8 +408,8 @@ def cluster_coincs(stat, time1, time2, timeslide_id, slide, window, **kwargs):
     else:
         time = 0.5 * (time2 + time1)
 
-    tslide = timeslide_id.astype(numpy.longdouble)
-    time = time.astype(numpy.longdouble)
+    tslide = timeslide_id.astype(np.longdouble)
+    time = time.astype(np.longdouble)
 
     span = (time.max() - time.min()) + window * 10
     time = time + span * tslide
@@ -446,24 +446,24 @@ def cluster_coincs_multiifo(stat, time_coincs, timeslide_id, slide, window, **kw
     time_coinc_zip = list(zip(*time_coincs, strict=True))
     if len(time_coinc_zip) == 0:
         logger.info("No coincident triggers.")
-        return numpy.array([])
+        return np.array([])
 
     # find number of ifos and mean time over participating ifos for each coinc
     time_avg_num = [mean_if_greater_than_zero(tc) for tc in time_coinc_zip]
 
     time_avg, num_ifos = zip(*time_avg_num, strict=True)
 
-    time_avg = numpy.array(time_avg)
-    num_ifos = numpy.array(num_ifos)
+    time_avg = np.array(time_avg)
+    num_ifos = np.array(num_ifos)
 
     # shift all but the pivot ifo by (num_ifos-1) * timeslide_id * slide
     # this leads to a mean coinc time located around pivot time
-    if numpy.isfinite(slide):
-        nifos_minusone = num_ifos - numpy.ones_like(num_ifos)
+    if np.isfinite(slide):
+        nifos_minusone = num_ifos - np.ones_like(num_ifos)
         time_avg = time_avg + (nifos_minusone * timeslide_id * slide) / num_ifos
 
-    tslide = timeslide_id.astype(numpy.longdouble)
-    time_avg = time_avg.astype(numpy.longdouble)
+    tslide = timeslide_id.astype(np.longdouble)
+    time_avg = time_avg.astype(np.longdouble)
 
     span = (time_avg.max() - time_avg.min()) + window * 10
     time_avg = time_avg + span * tslide
@@ -494,12 +494,12 @@ def mean_if_greater_than_zero(vals):
         The number of entries in the vector which are above zero
 
     """
-    vals = numpy.array(vals)
+    vals = np.array(vals)
     above_zero = vals > 0
     return vals[above_zero].mean(), above_zero.sum()
 
 
-def cluster_over_time(stat, time, window, method="python", argmax=numpy.argmax):
+def cluster_over_time(stat, time, window, method="python", argmax=np.argmax):
     """
     Cluster generalized transient events over time via maximum stat over a
     symmetric sliding window
@@ -531,7 +531,7 @@ def cluster_over_time(stat, time, window, method="python", argmax=numpy.argmax):
 
     left = time.searchsorted(time - window)
     right = time.searchsorted(time + window)
-    indices = numpy.zeros(len(left), dtype=numpy.uint32)
+    indices = np.zeros(len(left), dtype=np.uint32)
 
     logger.debug("%d triggers before clustering", len(time))
 
@@ -625,8 +625,8 @@ class MultiRingBuffer:
         self.buffer_increment = buffer_increment
         self.resize_invalid_fraction = resize_invalid_fraction
         for _ in range(num_rings):
-            self.buffer.append(numpy.zeros(self.min_buffer_size, dtype=dtype))
-            self.buffer_expire.append(numpy.zeros(self.min_buffer_size, dtype=int))
+            self.buffer.append(np.zeros(self.min_buffer_size, dtype=dtype))
+            self.buffer_expire.append(np.zeros(self.min_buffer_size, dtype=int))
             self.valid_ends.append(0)
             self.valid_starts.append(0)
         self.time = 0
@@ -669,14 +669,14 @@ class MultiRingBuffer:
                 self.check_expired_triggers(i)
 
                 # Then increase arrays by buffer_increment
-                self.buffer[i] = numpy.resize(
+                self.buffer[i] = np.resize(
                     self.buffer[i],
                     max(
                         len(self.buffer[i]) + self.buffer_increment,
                         self.min_buffer_size,
                     ),
                 )
-                self.buffer_expire[i] = numpy.resize(
+                self.buffer_expire[i] = np.resize(
                     self.buffer_expire[i],
                     max(
                         len(self.buffer[i]) + self.buffer_increment,
@@ -747,7 +747,7 @@ class CoincExpireBuffer:
     multiple expiration vectors.
     """
 
-    def __init__(self, expiration, ifos, initial_size=2**20, dtype=numpy.float32):
+    def __init__(self, expiration, ifos, initial_size=2**20, dtype=np.float32):
         """
         Parameters
         ----------
@@ -763,7 +763,7 @@ class CoincExpireBuffer:
 
         """
         self.expiration = expiration
-        self.buffer = numpy.zeros(initial_size, dtype=dtype)
+        self.buffer = np.zeros(initial_size, dtype=dtype)
         self.index = 0
         self.ifos = ifos
 
@@ -771,7 +771,7 @@ class CoincExpireBuffer:
         self.timer = {}
         for ifo in self.ifos:
             self.time[ifo] = 0
-            self.timer[ifo] = numpy.zeros(initial_size, dtype=numpy.int32)
+            self.timer[ifo] = np.zeros(initial_size, dtype=np.int32)
 
     def __len__(self):
         return self.index
@@ -839,7 +839,7 @@ class CoincExpireBuffer:
             keep = None
             for ifo in ifos:
                 kt = self.timer[ifo][: self.index] >= self.time[ifo] - self.expiration
-                keep = numpy.logical_and(keep, kt) if keep is not None else kt
+                keep = np.logical_and(keep, kt) if keep is not None else kt
 
             self.buffer[: keep.sum()] = self.buffer[: self.index][keep]
             for ifo in self.ifos:
@@ -1000,7 +1000,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         self.lookback_time = (
             ifar_limit / conv.sec_to_year(1.0) * timeslide_interval
         ) ** 0.5
-        self.buffer_size = int(numpy.ceil(self.lookback_time / analysis_block))
+        self.buffer_size = int(np.ceil(self.lookback_time / analysis_block))
 
         self.dets = {ifo: Detector(ifo) for ifo in ifos}
 
@@ -1093,9 +1093,9 @@ class LiveCoincTimeslideBackgroundEstimator:
         injection_veto_chunks = None
         veto_file = getattr(args, "veto_injection_time_file", None)
         if veto_file:
-            times = numpy.atleast_1d(numpy.loadtxt(veto_file))
+            times = np.atleast_1d(np.loadtxt(veto_file))
             injection_veto_chunks = (
-                numpy.floor(times / analysis_chunk).astype(numpy.int64).tolist()
+                np.floor(times / analysis_chunk).astype(np.int64).tolist()
             )
 
         return cls(
@@ -1181,11 +1181,11 @@ class LiveCoincTimeslideBackgroundEstimator:
             return slice(None)
         # Exclude background (timeslide) coincs in any loud/vetoed chunk;
         # zerolag coincs are kept so candidates are always reported.
-        chunk0 = (ctime0 // self.analysis_block).astype(numpy.int64)
-        chunk1 = (ctime1 // self.analysis_block).astype(numpy.int64)
-        loud = numpy.fromiter(all_loud, dtype=numpy.int64)
-        in_loud_block = numpy.isin(chunk0, loud) | numpy.isin(chunk1, loud)
-        good = numpy.flatnonzero(~(in_loud_block & (offsets != 0)))
+        chunk0 = (ctime0 // self.analysis_block).astype(np.int64)
+        chunk1 = (ctime1 // self.analysis_block).astype(np.int64)
+        loud = np.fromiter(all_loud, dtype=np.int64)
+        in_loud_block = np.isin(chunk0, loud) | np.isin(chunk1, loud)
+        good = np.flatnonzero(~(in_loud_block & (offsets != 0)))
         if len(good) < len(cstat):
             logger.info(
                 "Removing %d background coincs in loud chunks",
@@ -1334,13 +1334,13 @@ class LiveCoincTimeslideBackgroundEstimator:
                 single_stat = self.stat_calculator.single(trigsc)
                 del trigsc["ifo"]
             else:
-                single_stat = numpy.array(
+                single_stat = np.array(
                     [], ndmin=1, dtype=self.stat_calculator.single_dtype
                 )
             trigs["stat"] = single_stat
 
             # add each single detector trigger to the and advance the buffer
-            data = numpy.zeros(len(single_stat), dtype=self.singles_dtype)
+            data = np.zeros(len(single_stat), dtype=self.singles_dtype)
             for key, value in trigs.items():
                 data[key] = value
 
@@ -1422,7 +1422,7 @@ class LiveCoincTimeslideBackgroundEstimator:
                 # have one trigger in the fixed_ifo.)
                 i1, _, slide = time_coincidence(
                     times,
-                    numpy.array(trig_time, ndmin=1, dtype=numpy.float64),
+                    np.array(trig_time, ndmin=1, dtype=np.float64),
                     self.time_window,
                     self.timeslide_interval,
                 )
@@ -1432,9 +1432,9 @@ class LiveCoincTimeslideBackgroundEstimator:
                 # a ranking number. E.g. for the phase time consistency test,
                 # it must also contain the phase, time and sensitivity.
                 if self.trig_stat_memory is None:
-                    self.trig_stat_memory = numpy.zeros(1, dtype=trig_stat.dtype)
+                    self.trig_stat_memory = np.zeros(1, dtype=trig_stat.dtype)
                 while len(self.trig_stat_memory) < len(i1):
-                    self.trig_stat_memory = numpy.resize(
+                    self.trig_stat_memory = np.resize(
                         self.trig_stat_memory, len(self.trig_stat_memory) * 2
                     )
                 self.trig_stat_memory[: len(i1)] = trig_stat
@@ -1461,7 +1461,7 @@ class LiveCoincTimeslideBackgroundEstimator:
                 offsets.append(slide)
                 cstat.append(c)
                 ctimes[shift_ifo].append(times[i1])
-                ctimes[fixed_ifo].append(numpy.zeros(len(c), dtype=numpy.float64))
+                ctimes[fixed_ifo].append(np.zeros(len(c), dtype=np.float64))
                 ctimes[fixed_ifo][-1].fill(trig_time)
 
                 # As background triggers are removed after a certain time, we
@@ -1469,21 +1469,21 @@ class LiveCoincTimeslideBackgroundEstimator:
                 single_expire[shift_ifo].append(
                     self.singles[shift_ifo].expire_vector(template)[i1]
                 )
-                single_expire[fixed_ifo].append(numpy.zeros(len(c), dtype=numpy.int32))
+                single_expire[fixed_ifo].append(np.zeros(len(c), dtype=np.int32))
                 single_expire[fixed_ifo][-1].fill(self.singles[fixed_ifo].time - 1)
 
                 # Save the template and trigger ids to keep association
                 # to singles. The trigger was just added so it must be in
                 # the last position: we mark this with -1 so the
                 # slicing picks the right point
-                template_ids.append(numpy.zeros(len(c)) + template)
+                template_ids.append(np.zeros(len(c)) + template)
                 trigger_ids[shift_ifo].append(i1)
-                trigger_ids[fixed_ifo].append(numpy.zeros(len(c)) - 1)
+                trigger_ids[fixed_ifo].append(np.zeros(len(c)) - 1)
 
-        cstat = numpy.concatenate(cstat)
-        template_ids = numpy.concatenate(template_ids).astype(numpy.int32)
+        cstat = np.concatenate(cstat)
+        template_ids = np.concatenate(template_ids).astype(np.int32)
         for ifo in valid_ifos:
-            trigger_ids[ifo] = numpy.concatenate(trigger_ids[ifo]).astype(numpy.int32)
+            trigger_ids[ifo] = np.concatenate(trigger_ids[ifo]).astype(np.int32)
 
         logger.info(
             "%s: %s background and zerolag coincs", ppdets(self.ifos, "-"), len(cstat)
@@ -1496,9 +1496,9 @@ class LiveCoincTimeslideBackgroundEstimator:
         _bkg_info = None
 
         if len(cstat) > 0:
-            offsets = numpy.concatenate(offsets)
-            ctime0 = numpy.concatenate(ctimes[self.ifos[0]]).astype(numpy.float64)
-            ctime1 = numpy.concatenate(ctimes[self.ifos[1]]).astype(numpy.float64)
+            offsets = np.concatenate(offsets)
+            ctime0 = np.concatenate(ctimes[self.ifos[0]]).astype(np.float64)
+            ctime1 = np.concatenate(ctimes[self.ifos[1]]).astype(np.float64)
             good = slice(None)
             cur_max_time = max(ctime0.max(), ctime1.max())
             min_end = cur_max_time - self.lookback_time
@@ -1535,9 +1535,9 @@ class LiveCoincTimeslideBackgroundEstimator:
                     cluster_window,
                     method="cython",
                 )
-                cidx = numpy.arange(len(cstat), dtype=numpy.int64)[good][sub]
+                cidx = np.arange(len(cstat), dtype=np.int64)[good][sub]
             else:
-                cidx = numpy.array([], dtype=numpy.int64)
+                cidx = np.array([], dtype=np.int64)
 
             offsets = offsets[cidx]
             zerolag_idx = offsets == 0
@@ -1574,13 +1574,13 @@ class LiveCoincTimeslideBackgroundEstimator:
                 if new_loud:
                     # Drop this update's background coincs involving the
                     # newly loud chunks before they enter the buffer
-                    nd = numpy.array(new_loud, dtype=numpy.int64)
-                    tc0 = (ctime0[cidx] // self.analysis_block).astype(numpy.int64)
-                    tc1 = (ctime1[cidx] // self.analysis_block).astype(numpy.int64)
-                    bkg_idx &= ~(numpy.isin(tc0, nd) | numpy.isin(tc1, nd))
+                    nd = np.array(new_loud, dtype=np.int64)
+                    tc0 = (ctime0[cidx] // self.analysis_block).astype(np.int64)
+                    tc1 = (ctime1[cidx] // self.analysis_block).astype(np.int64)
+                    bkg_idx &= ~(np.isin(tc0, nd) | np.isin(tc1, nd))
 
             for ifo in self.ifos:
-                single_expire[ifo] = numpy.concatenate(single_expire[ifo])
+                single_expire[ifo] = np.concatenate(single_expire[ifo])
                 single_expire[ifo] = single_expire[ifo][cidx][bkg_idx]
 
             self.coincs.add(cstat[cidx][bkg_idx], single_expire, valid_ifos)
@@ -1596,7 +1596,7 @@ class LiveCoincTimeslideBackgroundEstimator:
                     "stat": cstat[bkg_cidx],
                     "end_time_0": ctime0[bkg_cidx],
                     "end_time_1": ctime1[bkg_cidx],
-                    "template_id": template_ids[bkg_cidx].astype(numpy.int32),
+                    "template_id": template_ids[bkg_cidx].astype(np.int32),
                     "offset": offsets[bkg_idx],
                 }
         elif len(valid_ifos) > 0:
@@ -1625,7 +1625,7 @@ class LiveCoincTimeslideBackgroundEstimator:
             coinc_results.update(zerolag_results)
 
         # Save some summary statistics about the background
-        coinc_results["background/time"] = numpy.array([self.background_time])
+        coinc_results["background/time"] = np.array([self.background_time])
         coinc_results["background/count"] = len(self.coincs.data)
 
         # Save all the background triggers

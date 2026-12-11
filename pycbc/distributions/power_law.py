@@ -19,7 +19,7 @@ probability density function is a power law.
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.distributions import bounded
 
@@ -130,7 +130,7 @@ class UniformPowerLaw(bounded.BoundedDist):
             self._norm *= self.dim / (
                 self._bounds[p][1] ** (self.dim) - self._bounds[p][0] ** (self.dim)
             )
-        self._lognorm = numpy.log(self._norm)
+        self._lognorm = np.log(self._norm)
 
     @property
     def norm(self):
@@ -160,7 +160,7 @@ class UniformPowerLaw(bounded.BoundedDist):
         for p in self._params:
             if p not in kwargs:
                 raise ValueError(f"Missing parameter {p} to construct pdf.")
-        return self._norm * numpy.prod(
+        return self._norm * np.prod(
             [(kwargs[p]) ** (self.dim - 1) for p in self._params], axis=0
         )
 
@@ -173,7 +173,7 @@ class UniformPowerLaw(bounded.BoundedDist):
         for p in self._params:
             if p not in kwargs:
                 raise ValueError(f"Missing parameter {p} to construct pdf.")
-        return self._lognorm + (self.dim - 1) * numpy.log(
+        return self._lognorm + (self.dim - 1) * np.log(
             [kwargs[p] for p in self._params]
         ).sum(axis=0)
 

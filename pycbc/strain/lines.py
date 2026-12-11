@@ -15,7 +15,7 @@
 # 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 """Functions for removing frequency lines from real data."""
 
-import numpy
+import numpy as np
 
 from pycbc.types import TimeSeries, zeros
 
@@ -35,8 +35,8 @@ def complex_median(complex_list):
         The median of the real and imaginary parts.
 
     """
-    median_real = numpy.median([complex_number.real for complex_number in complex_list])
-    median_imag = numpy.median([complex_number.imag for complex_number in complex_list])
+    median_real = np.median([complex_number.real for complex_number in complex_list])
+    median_imag = np.median([complex_number.imag for complex_number in complex_list])
     return median_real + 1.0j * median_imag
 
 
@@ -73,7 +73,7 @@ def avg_inner_product(data1, data2, bin_size):
         norm = len(data1[start:end])
         bin_prod = (
             2
-            * sum(data1.data[start:end].real * numpy.conjugate(data2.data[start:end]))
+            * sum(data1.data[start:end].real * np.conjugate(data2.data[start:end]))
             / norm
         )
         inner_prod.append(bin_prod)
@@ -81,7 +81,7 @@ def avg_inner_product(data1, data2, bin_size):
     # Get the median over all bins to avoid outliers due to the presence
     # of a signal in a particular bin.
     inner_median = complex_median(inner_prod)
-    return inner_prod, numpy.abs(inner_median), numpy.angle(inner_median)
+    return inner_prod, np.abs(inner_median), np.angle(inner_median)
 
 
 def line_model(freq, data, tref, amp=1, phi=0):
@@ -115,8 +115,8 @@ def line_model(freq, data, tref, amp=1, phi=0):
     )
 
     times = data.sample_times - float(tref)
-    alpha = 2 * numpy.pi * freq * times + phi
-    freq_line.data = amp * numpy.exp(1.0j * alpha)
+    alpha = 2 * np.pi * freq * times + phi
+    freq_line.data = amp * np.exp(1.0j * alpha)
 
     return freq_line
 
@@ -209,7 +209,7 @@ def clean_data(freqs, data, chunk, avg_bin):
         )
     if chunk >= data.duration:
         raise ValueError("The chunk size must be less than the data duration.")
-    steps = numpy.arange(0, int(data.duration / chunk) - 0.5, 0.5)
+    steps = np.arange(0, int(data.duration / chunk) - 0.5, 0.5)
     seglen = chunk * data.sample_rate
 
     tref = float(data.start_time)
@@ -220,9 +220,9 @@ def clean_data(freqs, data, chunk, avg_bin):
 
             # Apply hann window on sides of chunk_line to smooth boundaries
             # and avoid discontinuities
-            hann_window = numpy.hanning(len(chunk_line))
+            hann_window = np.hanning(len(chunk_line))
             apply_hann = TimeSeries(
-                numpy.ones(len(chunk_line)),
+                np.ones(len(chunk_line)),
                 delta_t=chunk_line.delta_t,
                 epoch=chunk_line.start_time,
             )
