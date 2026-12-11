@@ -89,6 +89,7 @@ class LiveSingle:
 
         self.time_stat_refreshed = time.time()
         self.stat_calculator_lock = threading.Lock()
+        self.refresh_exception = None
         self.statistic_refresh_rate = statistic_refresh_rate
 
         stat_class = stat.get_statistic(statistic)
@@ -304,6 +305,7 @@ class LiveSingle:
         Look for a single detector trigger that passes the thresholds in
         the current data.
         """
+        self.check_refresh_thread()
         # Apply cuts to trigs before clustering
         # Cut on snr so that triggers which could not reach the ranking
         # threshold do not have ranking calculated
@@ -407,6 +409,16 @@ class LiveSingle:
 
         return min(conv.sec_to_year(1.0 / rate_louder), self.maximum_ifar)
 
+    def check_refresh_thread(self):
+        """
+        Raise an error if the statistic refresh thread has failed, so that
+        the analysis does not continue with a stale or partially updated
+        statistic
+        """
+        if self.refresh_exception is not None:
+            msg = f"{self.ifo} statistic refresh thread failed"
+            raise RuntimeError(msg) from self.refresh_exception
+
     def start_refresh_thread(self):
         """
         Start a thread managing whether the stat_calculator will be updated
@@ -424,21 +436,27 @@ class LiveSingle:
         """
         Function to refresh the stat_calculator at regular intervals
         """
-        while True:
-            # How long since the statistic was last updated?
-            since_stat_refresh = time.time() - self.time_stat_refreshed
-            if since_stat_refresh > self.statistic_refresh_rate:
-                self.time_stat_refreshed = time.time()
-                logger.info("Checking %s statistic for updated files", self.ifo)
-                with self.stat_calculator_lock:
-                    self.stat_calculator.check_update_files()
-            # Sleep one second for safety
-            time.sleep(1)
-            # Now use the time it took the check / update the statistic
-            since_stat_refresh = time.time() - self.time_stat_refreshed
-            logger.debug(
-                "%s statistic: Waiting %.3fs for next refresh",
-                self.ifo,
-                self.statistic_refresh_rate - since_stat_refresh,
-            )
-            time.sleep(self.statistic_refresh_rate - since_stat_refresh)
+        try:
+            while True:
+                # How long since the statistic was last updated?
+                since_stat_refresh = time.time() - self.time_stat_refreshed
+                if since_stat_refresh > self.statistic_refresh_rate:
+                    self.time_stat_refreshed = time.time()
+                    logger.info("Checking %s statistic for updated files", self.ifo)
+                    with self.stat_calculator_lock:
+                        self.stat_calculator.check_update_files()
+                # Sleep one second for safety
+                time.sleep(1)
+                # Now use the time it took the check / update the statistic
+                since_stat_refresh = time.time() - self.time_stat_refreshed
+                logger.debug(
+                    "%s statistic: Waiting %.3fs for next refresh",
+                    self.ifo,
+                    self.statistic_refresh_rate - since_stat_refresh,
+                )
+                time.sleep(self.statistic_refresh_rate - since_stat_refresh)
+        except Exception as exc:
+            # Record the failure so that the analysis thread can raise it
+            logger.exception("%s statistic refresh failed", self.ifo)
+            self.refresh_exception = exc
+            raise
