@@ -1314,6 +1314,14 @@ parser.add_argument(
     help="How often to refresh the statistic object, "
     "in seconds. If omitted, no refreshing is done.",
 )
+parser.add_argument(
+    "--fail-on-thread-error",
+    action="store_true",
+    help="Stop the analysis with an error if any background thread "
+    "(statistic refresh, GraceDB upload or SNR optimization) raises an "
+    "exception. Without this option such errors are logged at CRITICAL "
+    "level and the analysis continues. Intended for testing.",
+)
 
 scheme.insert_processing_option_group(parser)
 LiveSingle.insert_args(parser)
@@ -1344,6 +1352,26 @@ pycbc.init_logging(
     args.verbose,
     format=f"%(asctime)s {platform.node()} {MPI.COMM_WORLD.Get_rank()} %(message)s",
 )
+
+# Exceptions raised in background threads in this process
+thread_errors = []
+
+
+def log_thread_exception(hook_args):
+    """
+    Log uncaught exceptions from background threads through the logger, and
+    record them so that the main loop can stop if --fail-on-thread-error is set
+    """
+    thread_name = hook_args.thread.name if hook_args.thread else "unknown"
+    logger.critical(
+        "Uncaught exception in thread %s",
+        thread_name,
+        exc_info=(hook_args.exc_type, hook_args.exc_value, hook_args.exc_traceback),
+    )
+    thread_errors.append((thread_name, hook_args.exc_value))
+
+
+threading.excepthook = log_thread_exception
 
 ctx = scheme.from_cli(args)
 fft.from_cli(args)
@@ -1526,6 +1554,11 @@ with ctx:
     psd_var_filts = dict.fromkeys(evnt.trigg_ifos)
 
     while data_end() < args.end_time:
+        if args.fail_on_thread_error and thread_errors:
+            failed_thread, thread_exc = thread_errors[0]
+            msg = f"Thread {failed_thread} failed and --fail-on-thread-error is set"
+            raise RuntimeError(msg) from thread_exc
+
         t1 = pycbc.gps_now()
         logger.info("Analyzing from %s", data_end())
 

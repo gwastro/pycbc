@@ -903,6 +903,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         timeslide_interval=0.035,
         coinc_window_pad=0.002,
         statistic_refresh_rate=None,
+        fail_on_thread_error=False,
         return_background=False,
         return_background_info=False,
         ifar_remove_threshold=None,
@@ -938,6 +939,10 @@ class LiveCoincTimeslideBackgroundEstimator:
         statistic_refresh_rate: float
             How regularly to run the update_files method on the statistic
             class (in seconds), default not do do this
+        fail_on_thread_error: bool
+            If True, a failed statistic refresh stops the refresh thread and
+            the error is raised by the next call to add_singles. If False, the
+            failure is logged and the refresh is retried.
         return_background: boolean
             If true, background triggers will also be included in the file
             output.
@@ -977,6 +982,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         self.time_stat_refreshed = timemod.time()
         self.stat_calculator_lock = threading.Lock()
         self.refresh_exception = None
+        self.fail_on_thread_error = fail_on_thread_error
         self.statistic_refresh_rate = statistic_refresh_rate
 
         self.timeslide_interval = timeslide_interval
@@ -1111,6 +1117,7 @@ class LiveCoincTimeslideBackgroundEstimator:
             ifos=ifos,
             coinc_window_pad=args.coinc_window_pad,
             statistic_refresh_rate=args.statistic_refresh_rate,
+            fail_on_thread_error=args.fail_on_thread_error,
             ifar_remove_threshold=args.ifar_remove_threshold,
             injection_veto_chunks=injection_veto_chunks,
             **kwargs,
@@ -1714,13 +1721,26 @@ class LiveCoincTimeslideBackgroundEstimator:
 
     def check_refresh_thread(self):
         """
-        Raise an error if the statistic refresh thread has failed, so that
-        the analysis does not continue with a stale or partially updated
-        statistic
+        Raise an error if the statistic refresh failed while
+        fail_on_thread_error is set
         """
         if self.refresh_exception is not None:
             msg = f"{ppdets(self.ifos, '-')} statistic refresh thread failed"
             raise RuntimeError(msg) from self.refresh_exception
+
+    def update_statistic(self):
+        """
+        Update the statistic from any changed files. If the update fails, the
+        previous statistic is restored so that it is never left partially
+        updated, and the update is retried at the next refresh
+        """
+        with self.stat_calculator_lock:
+            previous = copy.deepcopy(self.stat_calculator)
+            try:
+                self.stat_calculator.check_update_files()
+            except Exception:
+                self.stat_calculator = previous
+                raise
 
     def start_refresh_thread(self):
         """
@@ -1741,33 +1761,37 @@ class LiveCoincTimeslideBackgroundEstimator:
         """
         Function to refresh the stat_calculator at regular intervals
         """
-        try:
-            while True:
-                # How long since the statistic was last updated?
-                since_stat_refresh = timemod.time() - self.time_stat_refreshed
-                if since_stat_refresh > self.statistic_refresh_rate:
-                    self.time_stat_refreshed = timemod.time()
-                    logger.info(
-                        "Checking %s statistic for updated files",
-                        ppdets(self.ifos, "-"),
-                    )
-                    with self.stat_calculator_lock:
-                        self.stat_calculator.check_update_files()
-                # Sleep one second for safety
-                timemod.sleep(1)
-                # Now include the time it took the check / update the statistic
-                since_stat_refresh = timemod.time() - self.time_stat_refreshed
-                logger.debug(
-                    "%s statistic: Waiting %.3fs for next refresh",
+        while True:
+            # How long since the statistic was last updated?
+            since_stat_refresh = timemod.time() - self.time_stat_refreshed
+            if since_stat_refresh > self.statistic_refresh_rate:
+                self.time_stat_refreshed = timemod.time()
+                logger.info(
+                    "Checking %s statistic for updated files",
                     ppdets(self.ifos, "-"),
-                    self.statistic_refresh_rate - since_stat_refresh,
                 )
-                timemod.sleep(self.statistic_refresh_rate - since_stat_refresh + 1)
-        except Exception as exc:
-            # Record the failure so that the analysis thread can raise it
-            logger.exception("%s statistic refresh failed", ppdets(self.ifos, "-"))
-            self.refresh_exception = exc
-            raise
+                try:
+                    self.update_statistic()
+                except Exception as exc:
+                    logger.critical(
+                        "%s statistic refresh failed, keeping the previous statistic",
+                        ppdets(self.ifos, "-"),
+                        exc_info=True,
+                    )
+                    if self.fail_on_thread_error:
+                        # Stop refreshing; the analysis raises this error
+                        self.refresh_exception = exc
+                        return
+            # Sleep one second for safety
+            timemod.sleep(1)
+            # Now include the time it took the check / update the statistic
+            since_stat_refresh = timemod.time() - self.time_stat_refreshed
+            logger.debug(
+                "%s statistic: Waiting %.3fs for next refresh",
+                ppdets(self.ifos, "-"),
+                self.statistic_refresh_rate - since_stat_refresh,
+            )
+            timemod.sleep(max(self.statistic_refresh_rate - since_stat_refresh + 1, 0))
 
 
 __all__ = [

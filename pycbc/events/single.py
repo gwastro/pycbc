@@ -34,6 +34,7 @@ class LiveSingle:
         sngl_ranking=None,
         stat_files=None,
         statistic_refresh_rate=None,
+        fail_on_thread_error=False,
         **kwargs,
     ):
         """
@@ -76,6 +77,10 @@ class LiveSingle:
         statistic_refresh_rate: float
             How regularly to run the update_files method on the statistic
             class (in seconds), default not do do this
+        fail_on_thread_error: bool
+            If True, a failed statistic refresh stops the refresh thread and
+            the error is raised by the next call to check. If False, the
+            failure is logged and the refresh is retried.
         kwargs: dict
             Additional options for the statistic to use. See stat.py
             for more details on statistic options.
@@ -90,6 +95,7 @@ class LiveSingle:
         self.time_stat_refreshed = time.time()
         self.stat_calculator_lock = threading.Lock()
         self.refresh_exception = None
+        self.fail_on_thread_error = fail_on_thread_error
         self.statistic_refresh_rate = statistic_refresh_rate
 
         stat_class = stat.get_statistic(statistic)
@@ -298,6 +304,7 @@ class LiveSingle:
             stat_keywords=stat_keywords,
             stat_files=stat_files,
             statistic_refresh_rate=args.statistic_refresh_rate,
+            fail_on_thread_error=args.fail_on_thread_error,
         )
 
     def check(self, trigs, data_reader):
@@ -411,13 +418,26 @@ class LiveSingle:
 
     def check_refresh_thread(self):
         """
-        Raise an error if the statistic refresh thread has failed, so that
-        the analysis does not continue with a stale or partially updated
-        statistic
+        Raise an error if the statistic refresh failed while
+        fail_on_thread_error is set
         """
         if self.refresh_exception is not None:
             msg = f"{self.ifo} statistic refresh thread failed"
             raise RuntimeError(msg) from self.refresh_exception
+
+    def update_statistic(self):
+        """
+        Update the statistic from any changed files. If the update fails, the
+        previous statistic is restored so that it is never left partially
+        updated, and the update is retried at the next refresh
+        """
+        with self.stat_calculator_lock:
+            previous = copy.deepcopy(self.stat_calculator)
+            try:
+                self.stat_calculator.check_update_files()
+            except Exception:
+                self.stat_calculator = previous
+                raise
 
     def start_refresh_thread(self):
         """
@@ -436,27 +456,31 @@ class LiveSingle:
         """
         Function to refresh the stat_calculator at regular intervals
         """
-        try:
-            while True:
-                # How long since the statistic was last updated?
-                since_stat_refresh = time.time() - self.time_stat_refreshed
-                if since_stat_refresh > self.statistic_refresh_rate:
-                    self.time_stat_refreshed = time.time()
-                    logger.info("Checking %s statistic for updated files", self.ifo)
-                    with self.stat_calculator_lock:
-                        self.stat_calculator.check_update_files()
-                # Sleep one second for safety
-                time.sleep(1)
-                # Now use the time it took the check / update the statistic
-                since_stat_refresh = time.time() - self.time_stat_refreshed
-                logger.debug(
-                    "%s statistic: Waiting %.3fs for next refresh",
-                    self.ifo,
-                    self.statistic_refresh_rate - since_stat_refresh,
-                )
-                time.sleep(self.statistic_refresh_rate - since_stat_refresh)
-        except Exception as exc:
-            # Record the failure so that the analysis thread can raise it
-            logger.exception("%s statistic refresh failed", self.ifo)
-            self.refresh_exception = exc
-            raise
+        while True:
+            # How long since the statistic was last updated?
+            since_stat_refresh = time.time() - self.time_stat_refreshed
+            if since_stat_refresh > self.statistic_refresh_rate:
+                self.time_stat_refreshed = time.time()
+                logger.info("Checking %s statistic for updated files", self.ifo)
+                try:
+                    self.update_statistic()
+                except Exception as exc:
+                    logger.critical(
+                        "%s statistic refresh failed, keeping the previous statistic",
+                        self.ifo,
+                        exc_info=True,
+                    )
+                    if self.fail_on_thread_error:
+                        # Stop refreshing; the analysis raises this error
+                        self.refresh_exception = exc
+                        return
+            # Sleep one second for safety
+            time.sleep(1)
+            # Now use the time it took the check / update the statistic
+            since_stat_refresh = time.time() - self.time_stat_refreshed
+            logger.debug(
+                "%s statistic: Waiting %.3fs for next refresh",
+                self.ifo,
+                self.statistic_refresh_rate - since_stat_refresh,
+            )
+            time.sleep(max(self.statistic_refresh_rate - since_stat_refresh, 0))
