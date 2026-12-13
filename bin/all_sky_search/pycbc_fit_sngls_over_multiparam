@@ -328,11 +328,12 @@ median_sigma = numpy.array([], dtype=float)
 
 logger.info("Loading input template fits")
 
-# Check on fit files having the same number of templates, as expected if
-# they use the same bank
+# Loop over fit by template files for veto-removed times
 num_templates = None
 for filename in args.template_fit_file:
     with HFile(filename, "r") as fits:
+        # Check on fit files having the same number of templates, as expected if
+        # they use the same bank
         if num_templates is None:
             num_templates = fits["template_id"].size
         elif num_templates != fits["template_id"].size:
@@ -484,18 +485,19 @@ if len(veto_fit) > 0:
 
     # These end up as n_files * num_templates arrays
     tid_veto = numpy.array([], dtype=int)
-    nabove_veto = numpy.array([], dtype=int)
+    nabove_veto = numpy.array([], dtype=float)
     ntotal_veto = numpy.array([], dtype=int)
     alpha_veto = numpy.array([], dtype=float)
     median_sigma_veto = numpy.array([], dtype=float)
 
     logger.info("Loading input template fits on veto-times")
 
-    # Check on fit files on veto-times having the same number of templates, as
-    # expected if they use the same bank, if provided
+    # Loop over fit by template files for vetoed times
     num_templates = None
     for filename in veto_fit:
         with HFile(filename, "r") as fits_veto:
+            # Check on fit files on veto-times having the same number of templates, as
+            # expected if they use the same bank, if provided
             if num_templates is None:
                 num_templates = fits_veto["template_id"].size
             elif num_templates != fits_veto["template_id"].size:
@@ -740,6 +742,29 @@ elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
     smoothed_vals = smoothed_vals[unsort, :]
 
     if len(veto_fit) > 0:
+        logger.info("Sorting / Cutting on dimension %s", parnames[sort_dim])
+
+        # Sort parvals by the sort dimension
+        par_sort = numpy.argsort(parvals[sort_dim])
+        parvals = [p[par_sort] for p in parvals]
+
+        # For each template, find the range of nearby templates which fall within
+        # the chosen window.
+        lefts = numpy.searchsorted(
+            parvals[sort_dim], parvals[sort_dim] - cut_lengths[sort_dim]
+        )
+        rights = numpy.searchsorted(
+            parvals[sort_dim], parvals[sort_dim] + cut_lengths[sort_dim]
+        )
+        n_removed = num_templates - rights + lefts
+        logger.info(
+            "Cutting between %d and %d templates for each smoothing",
+            n_removed.min(),
+            n_removed.max(),
+        )
+
+        # Sort the values to be smoothed by parameter value
+        logger.info("Smoothing ...")
         nabove_veto_sort = nabove_veto[par_sort]
         invalphan_veto_sort = invalphan_veto[par_sort]
         ntotal_veto_sort = ntotal_veto[par_sort]
@@ -759,6 +784,8 @@ elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
             )
 
         # Undo the sorts
+        unsort = numpy.argsort(par_sort)
+        parvals = [p[unsort] for p in parvals]
         smoothed_vals_veto = smoothed_vals_veto[unsort, :]
 
 else:
