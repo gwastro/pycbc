@@ -5,9 +5,13 @@ ADD docker/etc/profile.d/pycbc.csh /etc/profile.d/pycbc.csh
 ADD docker/etc/cvmfs/default.local /etc/cvmfs/default.local
 ADD docker/etc/cvmfs/60-osg.conf /etc/cvmfs/60-osg.conf
 ADD docker/etc/cvmfs/config-osg.opensciencegrid.org.conf /etc/cvmfs/config-osg.opensciencegrid.org.conf
+ADD docker/etc/pip-constraints.txt /etc/pip/constraints.txt
 
 # We are going to use pip as root a lot; tell it not to complain
 ENV PIP_ROOT_USER_ACTION=ignore
+
+# Make sure our custom pip constraints are applied to all pip invocations
+ENV PIP_CONSTRAINT=/etc/pip/constraints.txt
 
 # Set up extra repositories
 RUN <<EOF
