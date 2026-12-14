@@ -11,6 +11,7 @@ ENV PIP_ROOT_USER_ACTION=ignore
 
 # Set up extra repositories
 RUN <<EOF
+set -e
 dnf -y install https://cvmrepo.s3.cern.ch/cvmrepo/yum/cvmfs-release-latest.noarch.rpm
 dnf -y install cvmfs cvmfs-config-default
 dnf makecache
@@ -47,6 +48,7 @@ EOF
 
 # set up environment
 RUN <<EOF
+set -e
 mkdir -p /cvmfs/config-osg.opensciencegrid.org /cvmfs/software.igwn.org /cvmfs/gwosc.osgstorage.org
 echo "config-osg.opensciencegrid.org /cvmfs/config-osg.opensciencegrid.org cvmfs ro,noauto 0 0" >> /etc/fstab
 echo "software.igwn.org /cvmfs/software.igwn.org cvmfs ro,noauto 0 0" >> /etc/fstab
@@ -58,6 +60,7 @@ EOF
 
 # Install MPI software needed for pycbc_inference at the end.
 RUN <<EOF
+set -e
 dnf -y install \
     libibmad \
     libibmad-devel \
