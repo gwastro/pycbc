@@ -571,9 +571,9 @@ if len(veto_fit) > 0:
 
     # Replacement of inverse of alpha from veto-removed times to vetoed times
     invalpha_veto[iidx] = invalpha[iidx]
-    # Replacement of number above threshold proportionately from veto-removed times
-    # to vetoed times
-    nabove_veto[iidx] = nabove[iidx] * analysis_time_veto / analysis_time
+    # Assignment of a number above threshold to vetoed times using that estimated \
+    # in veto-removed times
+    nabove_veto[iidx] = numpy.random.poisson(nabove[iidx])
     invalphan_veto = invalpha_veto * nabove_veto
 
     if len(veto_fit) > 1:
