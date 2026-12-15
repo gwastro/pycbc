@@ -274,12 +274,6 @@ def add_osg_site(sitecat, cp):
         key="LAL_DATA_PATH",
         value="/cvmfs/software.igwn.org/pycbc/lalsuite-extra/current/share/lalsimulation",
     )
-    # Add MKL location to LD_LIBRARY_PATH for OSG
-    site.add_profiles(
-        Namespace.ENV,
-        key="LD_LIBRARY_PATH",
-        value="/usr/local/lib:/.singularity.d/libs",
-    )
     sitecat.add_sites(site)
 
 
