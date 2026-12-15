@@ -13,6 +13,12 @@ ENV PIP_ROOT_USER_ACTION=ignore
 # Make sure our custom pip constraints are applied to all pip invocations
 ENV PIP_CONSTRAINT=/etc/pip/constraints.txt
 
+# Libs installed via pip (notably MKL) will be installed in /usr/local/lib,
+# so make that location visible to PyCBC.
+COPY <<EOF /etc/ld.so.conf.d/usr-local.conf
+/usr/local/lib
+EOF
+
 # Set up extra repositories
 RUN <<EOF
 set -e
