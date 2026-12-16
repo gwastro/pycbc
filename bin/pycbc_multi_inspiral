@@ -1026,9 +1026,9 @@ with ctx:
                                     template,
                                 )
                                 power_chisq_arrays[ifo][new_needed_idx] = new_chisq
-                                power_chisq_dof_arrays[ifo][new_needed_idx] = (
-                                    new_chisq_dof
-                                )
+                                power_chisq_dof_arrays[ifo][
+                                    new_needed_idx
+                                ] = new_chisq_dof
                                 del new_chisq, new_chisq_dof, new_needed_idx
                             chisq[ifo] = power_chisq_arrays[ifo][needed_idx]
                             chisq_dof[ifo] = power_chisq_dof_arrays[ifo][needed_idx]
