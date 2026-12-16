@@ -34,7 +34,7 @@ from .gaussian_noise import (
     catch_waveform_error,
     create_waveform_generator,
 )
-from .tools import DistMarg, marginalize_likelihood
+from .tools import DistMarg, marginalize_likelihood, str_to_bool
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +220,12 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     handle marginalization over polarization, phase (where appropriate),
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
+
+    If ``dominant_mode_only`` is set, the waveform is taken to have only the
+    (2, 2) mode and no precession (e.g. TaylorF2, IMRPhenomD, IMRPhenomXAS),
+    which saves one inverse FFT per detector. Do not set it for a waveform
+    with higher modes or precession, including a precessing model with its
+    in-plane spins set to zero: the likelihood would be wrong.
     """
 
     name = "marginalized_time"
@@ -233,11 +239,13 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         high_frequency_cutoff=None,
         normalize=False,
         sample_rate=None,
+        dominant_mode_only=False,
         **kwargs,
     ):
 
         # the flag used in `_loglr`
         self.return_sh_hh = False
+        self.dominant_mode_only = str_to_bool(dominant_mode_only)
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
@@ -367,20 +375,11 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
 
-            # When hc is a constant multiple of hp, as it is with only the
-            # (2, 2) mode and aligned spins, its series is that multiple of
-            # hp's and needs no inverse FFT of its own. A few frequencies are
-            # compared first, so that other waveforms skip the full check.
-            proportional = False
-            p, c = hp[slc].numpy(), hc[slc].numpy()
-            i = numpy.linspace(0, len(p) - 1, 8).astype(int)
-            cross = abs(c[i] * p[i[0]] - p[i] * c[i[0]])
-            scale = abs(c[i] * p[i[0]]) + abs(p[i] * c[i[0]])
-            if numpy.all(cross <= 1e-8 * scale):
+            # With only the (2, 2) mode and no precession, hc is a constant
+            # multiple of hp, so its series is that multiple of hp's and
+            # needs no inverse FFT of its own
+            if self.dominant_mode_only:
                 alpha = hp[slc].vdot(hc[slc]) / hphp[det]
-                rest = hc[slc] - hp[slc] * alpha
-                proportional = rest.inner(rest).real <= 1e-20 * hchc[det]
-            if proportional:
                 cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
             else:
                 cplx_hcd[det], _, _ = matched_filter_core(
