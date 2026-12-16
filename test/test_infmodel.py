@@ -1002,8 +1002,9 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
 
     def test_dominant_mode_only(self):
         """
-        With dominant_mode_only the cross series is taken from the plus
-        series, which gives the loglr of filtering hc itself.
+        For an approximant in DOMINANT_MODE_APPROXIMANTS the cross series
+        is taken from the plus series, which gives the loglr of filtering hc
+        itself.
         """
         static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
         static.pop("mass1")
@@ -1022,8 +1023,9 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
                     Uniform(mass1=(20.0, 50.0)),
                 ),
                 marginalize_vector_params="tc",
-                dominant_mode_only=dominant,
             )
+            self.assertTrue(model.dominant_mode_only)
+            model.dominant_mode_only = dominant
             numpy.random.seed(0)
             with mock.patch(
                 "pycbc.filter.matched_filter_core", wraps=matched_filter_core

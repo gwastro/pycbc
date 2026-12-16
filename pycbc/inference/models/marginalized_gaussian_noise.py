@@ -34,7 +34,7 @@ from .gaussian_noise import (
     catch_waveform_error,
     create_waveform_generator,
 )
-from .tools import DistMarg, marginalize_likelihood, str_to_bool
+from .tools import DistMarg, marginalize_likelihood
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +212,29 @@ class MarginalizedPhaseGaussianNoise(GaussianNoise):
         return marginalize_likelihood(hd, hh, phase=True)
 
 
+# Approximants with only the (2, 2) mode and no precession, for which hc is a
+# constant multiple of hp. Precessing models are left out even though they
+# reduce to this when the in-plane spins are zero, as some do not exactly.
+DOMINANT_MODE_APPROXIMANTS = frozenset(
+    [
+        "IMRPhenomA",
+        "IMRPhenomB",
+        "IMRPhenomC",
+        "IMRPhenomD",
+        "IMRPhenomD_NRTidal",
+        "IMRPhenomD_NRTidalv2",
+        "IMRPhenomNSBH",
+        "IMRPhenomXAS",
+        "IMRPhenomXAS_NRTidalv2",
+        "IMRPhenomXAS_NRTidalv3",
+        "TaylorF2",
+        "TaylorF2Ecc",
+        "TaylorF2RedSpin",
+        "TaylorF2RedSpinTidal",
+    ]
+)
+
+
 class MarginalizedTime(DistMarg, BaseGaussianNoise):
     r"""
     This likelihood numerically marginalizes over time
@@ -221,11 +244,8 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
 
-    If ``dominant_mode_only`` is set, the waveform is taken to have only the
-    (2, 2) mode and no precession (e.g. TaylorF2, IMRPhenomD, IMRPhenomXAS),
-    which saves one inverse FFT per detector. Do not set it for a waveform
-    with higher modes or precession, including a precessing model with its
-    in-plane spins set to zero: the likelihood would be wrong.
+    If the approximant is fixed and is in ``DOMINANT_MODE_APPROXIMANTS``,
+    one inverse FFT per detector is saved.
     """
 
     name = "marginalized_time"
@@ -239,16 +259,17 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         high_frequency_cutoff=None,
         normalize=False,
         sample_rate=None,
-        dominant_mode_only=False,
         **kwargs,
     ):
 
         # the flag used in `_loglr`
         self.return_sh_hh = False
-        self.dominant_mode_only = str_to_bool(dominant_mode_only)
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
+        self.dominant_mode_only = (
+            kwargs["static_params"].get("approximant") in DOMINANT_MODE_APPROXIMANTS
+        )
 
         # set up the boiler-plate attributes
         super().__init__(
