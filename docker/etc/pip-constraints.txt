@@ -1,0 +1,5 @@
+# Force pip to use the installed RPM version of `packaging`. Without this
+# constraint, pip will try to upgrade it to a newer version, and in doing so it
+# will fail to uninstall the RPM version. Revisit this constraint if you
+# upgrade the base OS of the Docker image.
+packaging==24.2
