@@ -8,7 +8,7 @@ import numpy.random
 import tqdm
 from scipy import ndimage
 from scipy.interpolate import interp1d
-from scipy.special import i0e, logsumexp
+from scipy.special import erfcx, i0e, log_ndtr, logsumexp
 
 from pycbc.constants import C_SI
 from pycbc.detector import Detector
@@ -41,6 +41,13 @@ def draw_sample(loglr, size=None):
     cdf = numpy.exp(loglr).cumsum()
     cdf /= cdf[-1]
     return numpy.searchsorted(cdf, x)
+
+
+def _rows(values):
+    """View each row of a 2-d integer array as one value, so that rows can
+    be sorted and searched for as a whole"""
+    values = numpy.ascontiguousarray(values, dtype=numpy.int64)
+    return values.view(numpy.dtype((numpy.void, 8 * values.shape[1]))).ravel()
 
 
 class DistMarg:
@@ -843,10 +850,19 @@ class DistMarg:
             if len(ifos) == 1:
                 dmap[()] = numpy.arange(0, size, 1).astype(int)
 
-            # Sky prior by bin
-            bin_prior = {t: len(dmap[t]) / size for t in dmap}
+            # The bins as sorted rows of delays, with where each bin's members
+            # start in flat and how many there are, so that the bins of all
+            # the drawn delays can be found at once. The leading column of
+            # zeros keeps a row when there is a single detector.
+            keys = numpy.zeros((len(dmap), len(ifos)), dtype=numpy.int64)
+            keys[:, 1:] = list(dmap)
+            order = numpy.argsort(_rows(keys))
+            members = list(dmap.values())
+            count = numpy.array([len(members[k]) for k in order])
+            flat = numpy.concatenate([members[k] for k in order]).astype(int)
+            bins = _rows(keys)[order], numpy.cumsum(count) - count, count, flat
 
-            return dmap, tcmin, tcmax, fp, fc, ra, dec, dtc, dtref, bin_prior
+            return tcmin, tcmax, fp, fc, ra, dec, dtc, dtref, bins
 
         if not hasattr(self, "tinfo"):
             self.tinfo = {}
@@ -855,7 +871,7 @@ class DistMarg:
             logger.info("pregenerating sky pointings")
             self.tinfo[ikey] = make_init()
 
-        (dmap, tcmin, tcmax, fp, fc, ra, dec, dtc, dtref, bin_prior) = self.tinfo[ikey]
+        (tcmin, tcmax, fp, fc, ra, dec, dtc, dtref, bins) = self.tinfo[ikey]
 
         # draw times from each snr time series
         # Is it worth doing this if some detector has low SNR?
@@ -897,18 +913,20 @@ class DistMarg:
 
             idx.append(i)
 
-        # check if delay is in dict, if not, throw out
-        ti = []
-        ix = []
-        wi = []
+        # find the bin of each drawn delay tuple, and throw out those with
+        # none; a draw picks a random member, weighted by the bin's share of
+        # the sky prior
         rand = numpy.random.uniform(0, 1, size=vsamples)
-        for i in range(vsamples):
-            t = tuple(x[i] for x in dx)
-            if t in dmap:
-                randi = int(rand[i] * (len(dmap[t])))
-                ix.append(dmap[t][randi])
-                wi.append(bin_prior[t])
-                ti.append(i)
+        keys, start, count, flat = bins
+        drawn = numpy.zeros((vsamples, len(ifos)), dtype=numpy.int64)
+        if dx:
+            drawn[:, 1:] = numpy.transpose(dx)
+        drawn = _rows(drawn)
+        j = numpy.searchsorted(keys, drawn).clip(max=len(keys) - 1)
+        ti = numpy.flatnonzero(keys[j] == drawn)
+        j = j[ti]
+        ix = flat[start[j] + (rand[ti] * count[j]).astype(int)]
+        wi = count[j] / self.marginalize_sky_initial_samples
 
         # If we had really poor efficiency at finding a point, a detector
         # without a clear peak has spread its times over the whole window, so
@@ -1202,10 +1220,81 @@ class DistMarg:
             self.tstart[name] = self.peak_lock_start[name] + shift
             self.tend[name] = self.tstart[name] + self.num_samples[name] / rate
 
+    def draw_polarization(self, a, b, alpha, beta, gamma):
+        """Draw each vector sample's polarization from its likelihood.
+
+        A polarization psi rotates every detector's response by 2 psi, so
+        with u = (cos 2 psi, sin 2 psi), for any waveform
+
+            Re <s|h> = u . w        w = (Re a, Re b)
+            <h|h> = u^T M u         M = [[alpha, gamma], [gamma, beta]]
+
+        where a, b, alpha, beta and gamma are the sums over detectors at zero
+        polarization. That is the likelihood of a two dimensional amplitude
+        z with mean M^-1 w and covariance M^-1, so 2 psi is drawn as the
+        angle of such a z. The density of that angle is known in closed form
+        (the projected normal), so the weights are corrected by prior over
+        proposal exactly. A tenth of the draws come from the prior instead,
+        which bounds every weight by 10.
+
+        Returns <s|h> and <h|h> at the polarizations drawn.
+        """
+        prior = self.marginalized_vector_priors["polarization"]
+        lo, hi = prior.bounds["polarization"]
+        copies = round((hi - lo) / numpy.pi)
+        n, rng = self.vsamples, self._choice_rng
+        floor = 0.1
+        a, b, alpha, beta, gamma = (
+            numpy.broadcast_to(x, n) for x in (a, b, alpha, beta, gamma)
+        )
+        wx, wy = a.real, b.real
+        det = alpha * beta - gamma * gamma
+        mx, my = (beta * wx - gamma * wy) / det, (alpha * wy - gamma * wx) / det
+
+        # z = mean + L e, with L L^T = M^-1
+        l11 = (beta / det) ** 0.5
+        l21 = -gamma / det / l11
+        l22 = (alpha / det - l21 * l21) ** 0.5
+        e1, e2 = rng.normal(size=(2, n))
+        angle = numpy.arctan2(my + l21 * e1 + l22 * e2, mx + l11 * e1)
+        psi = lo + numpy.mod(angle / 2 - lo, numpy.pi)
+        psi += numpy.pi * rng.integers(copies, size=n)
+        from_prior = rng.uniform(size=n) < floor
+        psi[from_prior] = prior.rvs(int(from_prior.sum()))["polarization"]
+
+        # the proposal density at psi; the log of the bracket in the
+        # projected normal is taken in two ways, as either would overflow
+        # or lose its precision on the other side of zero
+        c, s = numpy.cos(2 * psi), numpy.sin(2 * psi)
+        hh = alpha * c**2 + beta * s**2 + 2 * gamma * c * s
+        t = (wx * c + wy * s) / hh**0.5
+        bracket = numpy.zeros(n)
+        neg = t < 0
+        bracket[neg] = numpy.log1p(
+            t[neg] * (numpy.pi / 2) ** 0.5 * erfcx(-t[neg] / 2**0.5)
+        )
+        pos = t > 0
+        bracket[pos] = numpy.logaddexp(
+            0,
+            numpy.log(t[pos])
+            + log_ndtr(t[pos])
+            + 0.5 * t[pos] ** 2
+            + 0.5 * numpy.log(2 * numpy.pi),
+        )
+        logq = numpy.log(2 / copies) - numpy.log(2 * numpy.pi * hh)
+        logq += 0.5 * numpy.log(det) - 0.5 * (wx * mx + wy * my) + bracket
+        logp = prior.logpdf(polarization=psi)
+        logq = numpy.logaddexp(numpy.log1p(-floor) + logq, numpy.log(floor) + logp)
+
+        self.marginalize_vector_params["polarization"] = psi
+        self._current_params["polarization"] = psi
+        self.marginalize_vector_weights += logp - logq
+        return c * a + s * b, hh
+
     def draw_ifos(
         self,
         snrs,
-        peak_snr_threshold=4.0,
+        peak_snr_threshold=3.0,
         log=True,
         precalculate_marginalization_points=False,
         **kwargs,
@@ -1213,6 +1302,11 @@ class DistMarg:
         """
         Helper utility to determine which ifos we should use based on the
         reference SNR time series.
+
+        Only detectors whose peak SNR is above peak_snr_threshold are used to
+        draw the times and sky location; the likelihood still uses all of
+        them. With a single detector left the sky is drawn from its prior, so
+        the default keeps detectors with a weak signal in the draw.
         """
         if "tc" not in self.marginalized_vector_priors:
             return None
