@@ -558,6 +558,10 @@ if len(veto_fit) > 0:
     # convert the sum above into a mean
     analysis_time_veto /= len(veto_fit)
 
+    # The calculation for vetoed times is done equivalently to veto-removed times
+    # assuming similar time scales, which is later reduced to the actual scale
+    rate_scale_factor = analysis_time_veto / analysis_time
+
     nabove_rate = nabove / analysis_time
     nabove_veto_rate = nabove_veto / analysis_time_veto
     # Indices of templates where rate of triggers above threshold is greater in
@@ -663,7 +667,6 @@ if len(parvals) == 1 and args.smoothing_method == "smooth_tophat":
     left = numpy.searchsorted(parvals_0, parvals[0] - args.smoothing_width[0])
     right = numpy.searchsorted(parvals_0, parvals[0] + args.smoothing_width[0]) - 1
 
-    del parvals_0
     # Precompute the sums so we can quickly look up differences between
     # templates
     nasum = nabove.cumsum()
@@ -678,14 +681,24 @@ if len(parvals) == 1 and args.smoothing_method == "smooth_tophat":
     smoothed_vals[:, 2] = (ntsum[right] - ntsum[left]) / num
 
     if len(veto_fit) > 0:
-        nasum_veto = nabove_veto.cumsum()
-        invsum_veto = invalphan_veto.cumsum()
-        ntsum_veto = ntotal_veto.cumsum()
+        logger.info("Using efficient 1D tophat smoothing")
+        ntotal_veto = ntotal_veto[sort]
+        nabove_veto = nabove_veto[sort]
+        invalphan_veto = invalphan_veto[sort]
+
+        del parvals_0
+        # Precompute the sums so we can quickly look up differences between
+        # templates
+        nasum_veto = (nabove_veto * rate_scale_factor).cumsum()
+        invsum_veto = (invalphan_veto * rate_scale_factor).cumsum()
+        ntsum_veto = (ntotal_veto * rate_scale_factor).cumsum()
 
         logger.info("Smoothing ...")
         smoothed_vals_veto[:, 0] = (nasum_veto[right] - nasum_veto[left]) / num
         invmean_veto = (invsum_veto[right] - invsum_veto[left]) / num
-        smoothed_vals_veto[:, 1] = smoothed_vals[:, 0] / invmean_veto
+        smoothed_vals_veto[:, 1] = (
+            smoothed_vals[:, 0] / invmean_veto * rate_scale_factor
+        )
         smoothed_vals_veto[:, 2] = (ntsum_veto[right] - ntsum_veto[left]) / num
 
 elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
@@ -775,9 +788,9 @@ elif numpy.isfinite(_smooth_cut[args.smoothing_method]):
             d = dist(i, slc, parvals, args.smoothing_width)
 
             smoothed_vals_veto[i, :] = smooth(
-                nabove_veto_sort[slc],
-                invalphan_veto_sort[slc],
-                ntotal_veto_sort[slc],
+                nabove_veto_sort[slc] * rate_scale_factor,
+                invalphan_veto_sort[slc] * rate_scale_factor,
+                ntotal_veto_sort[slc] * rate_scale_factor,
                 d,
                 args.smoothing_method,
                 **kwarg_dict,
@@ -798,9 +811,9 @@ else:
         )
         if len(veto_fit) > 0:
             smoothed_vals_veto[i, :] = smooth(
-                nabove_veto,
-                invalphan_veto,
-                ntotal_veto,
+                nabove_veto * rate_scale_factor,
+                invalphan_veto * rate_scale_factor,
+                ntotal_veto * rate_scale_factor,
                 d,
                 args.smoothing_method,
                 **kwarg_dict,
