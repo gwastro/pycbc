@@ -79,7 +79,8 @@ SAMPLERS = {
 def installed(package):
     try:
         importlib.import_module(package)
-    except (ImportError, OSError):
+    # pymultinest calls sys.exit if it cannot load the MultiNest library
+    except (ImportError, OSError, SystemExit):
         return False
     return True
 
