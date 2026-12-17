@@ -222,6 +222,11 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
         if psds is not None:
             self.set_psd_segments(psds)
 
+        # store the gaps in the data that were filled with zeros
+        self._filled_gaps = {
+            det: d.filled_gaps for det, d in data.items() if hasattr(d, "filled_gaps")
+        }
+
         # store the psds and calculate the inner product weight
         self._psds = {}
         self._invpsds = {}
@@ -336,6 +341,18 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
         provided, that detector will not be in the dictionary.
         """
         return self._psd_segments
+
+    @property
+    def filled_gaps(self):
+        """
+        Dictionary giving the gaps in each detector's data that were filled
+        with zeros, as lists of GPS (start, end) times.
+
+        This is read from a ``filled_gaps`` attribute of each detector's data.
+        A detector whose data have no such attribute is not in the
+        dictionary.
+        """
+        return self._filled_gaps
 
     def set_psd_segments(self, psds):
         """
@@ -533,6 +550,10 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
         for det in self.psd_segments:
             key = f"{det}_psd_segment"
             attrs[key] = list(map(float, self.psd_segments[det]))
+        # write the gaps in the data that were filled with zeros
+        for det, gaps in self.filled_gaps.items():
+            if len(gaps):
+                attrs[f"{det}_filled_gaps"] = numpy.array(gaps, dtype=float)
         # save the frequency cutoffs
         for det in self.detectors:
             attrs[f"{det}_likelihood_low_freq"] = self._f_lower[det]
@@ -610,6 +631,21 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
           Raises an error if any detector is removed from the analysis because
           a valid time could not be found. Otherwise, a warning is printed
           to screen and the detector is removed from the analysis.
+        * ``allow-data-gaps =`` :
+          (Optional) Used with ``check-for-valid-times`` and
+          ``dq-source = frames`` in the ``[data]`` section. A detector is then
+          removed only if it has no data at all in its analysis segment. Gaps
+          in its analysis data (NaN samples, or stretches no frame file
+          covers) are filled with zeros before the data are conditioned, with
+          the data tapered over ``gap-taper-duration`` seconds on each side,
+          and are written to the output as ``{{detector}}_filled_gaps``. The
+          PSD data must be ``psd-gap-clearance`` seconds beyond ``pad-data``
+          from any gap. With ``shift-psd-times-to-valid``, the PSD segment is
+          moved by the smallest shift that achieves this, and must still
+          contain the analysis segment if it did and the analysis data have
+          no gap. See :py:func:`data_utils.detectors_with_any_data`. Raising
+          the low frequency cutoff, or lowering the high frequency cutoff, of
+          a detector whose analysis data have a gap is left to the user.
         * ``normalize =`` :
           (Optional) Turn on the normalization factor.
         * ``ignore-failed-waveforms =`` :
@@ -676,6 +712,7 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             "check-for-valid-times",
             "shift-psd-times-to-valid",
             "err-on-missing-detectors",
+            "allow-data-gaps",
         ]
         data_args = {
             arg.replace("-", "_"): True
@@ -703,6 +740,10 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             if opts.gate_overwhitened and opts.gate is not None:
                 stilde_dict = gate_overwhitened_data(stilde_dict, psds, opts.gate)
             data = stilde_dict
+            # keep the gaps that were filled with zeros
+            for det, tsdata in strain_dict.items():
+                if det in data and hasattr(tsdata, "filled_gaps"):
+                    data[det].filled_gaps = tsdata.filled_gaps
         args.update({"data": data, "psds": psds})
         # any extra args
         args.update(cls.extra_args_from_config(cp, "model", skip_args=ignore_args))

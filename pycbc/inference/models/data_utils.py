@@ -15,11 +15,13 @@
 
 """Utilities for loading data for models."""
 
+import copy
 import logging
 from argparse import ArgumentParser
 from time import sleep
 
 import numpy
+from igwn_segments import segment, segmentlist
 
 try:
     from mpi4py import MPI
@@ -41,7 +43,7 @@ from pycbc.strain import (
     psd_gates_from_cli,
     verify_strain_options_multi_ifo,
 )
-from pycbc.types import MultiDetOptionAction
+from pycbc.types import MultiDetOptionAction, copy_opts_for_single_ifo
 
 logger = logging.getLogger(__name__)
 
@@ -173,11 +175,14 @@ def create_data_parser():
     )
     dqgroup.add_argument(
         "--dq-source",
-        choices=["any", "GWOSC", "dqsegdb"],
+        choices=["any", "GWOSC", "dqsegdb", "frames"],
         default="any",
         help='Where to look for DQ information. If "any" '
         "(the default) will first try GWOSC, then "
-        "dqsegdb.",
+        'dqsegdb. If "frames", the valid times are those at '
+        "which the frame data are finite, and a stretch that "
+        "no frame file covers is not valid; this needs no "
+        "network, and --dq-segment-name is not used.",
     )
     dqgroup.add_argument(
         "--dq-server",
@@ -191,7 +196,122 @@ def create_data_parser():
         "groups of flags, which themselves define a set "
         "of DQ segments.",
     )
+    dqgroup.add_argument(
+        "--gap-taper-duration",
+        type=float,
+        nargs="+",
+        action=MultiDetOptionAction,
+        default=1.0,
+        metavar="IFO:SECONDS",
+        help="Only used if the model allows data gaps. A gap in the "
+        "analysis data is filled with zeros, and the data on each "
+        "side are tapered to zero over this many seconds. Default 1.",
+    )
+    dqgroup.add_argument(
+        "--psd-gap-clearance",
+        type=float,
+        nargs="+",
+        action=MultiDetOptionAction,
+        default=1.0,
+        metavar="IFO:SECONDS",
+        help="Only used if the model allows data gaps. The PSD data, "
+        "padded by --pad-data, must also be this many seconds from "
+        "any gap. Default 1.",
+    )
     return parser
+
+
+def valid_segments_from_frames(opts, detector, gps_start, gps_end, chunk=256):
+    """
+    Finds the times at which a detector's frame data are finite.
+
+    The raw strain is read from the frame files, frame cache or frame type
+    given in the data options, ``chunk`` seconds at a time. Samples that are
+    NaN or infinite, which is how GWOSC marks missing data, and stretches that
+    no frame file covers are not valid.
+
+    Parameters
+    ----------
+    opts : ArgumentParser parsed args
+        The data options (the sort of thing returned by
+        :py:func:`data_opts_from_config`).
+    detector : str
+        The name of the detector; e.g., 'H1'.
+    gps_start : float
+        The GPS start time of the span to check.
+    gps_end : float
+        The GPS end time of the span to check.
+    chunk : float, optional
+        Length in seconds of the data read at once. Default 256.
+
+    Returns
+    -------
+    igwn_segments.segmentlist
+        The valid times in the span.
+
+    """
+    single = copy_opts_for_single_ifo(opts, detector)
+    if not (single.frame_type or single.frame_files or single.frame_cache):
+        raise ValueError(
+            f"The frames DQ source needs frame-files, frame-cache or "
+            f"frame-type for {detector}"
+        )
+    valid = segmentlist([])
+    for start in numpy.arange(gps_start, gps_end, chunk):
+        end = min(start + chunk, gps_end)
+        data = strain.read_frame_strain(single, start, end, missing_value=numpy.nan)
+        span = segmentlist([segment(float(data.start_time), float(data.end_time))])
+        gaps = segmentlist(segment(*gap) for gap in strain.nonfinite_segments(data))
+        valid |= span - gaps
+    return valid.coalesce()
+
+
+def query_valid_segments(
+    detector, gps_start, gps_end, segment_name="DATA", strain_opts=None, **kwargs
+):
+    r"""
+    Gets the valid times of a detector from its DQ source.
+
+    Parameters
+    ----------
+    detector : str
+        The name of the detector; e.g., 'H1'.
+    gps_start : float
+        The GPS start time of the span to query.
+    gps_end : float
+        The GPS end time of the span to query.
+    segment_name : str, optional
+        The status flag to query; passed to :py:func:`pycbc.dq.query_flag`.
+        Default is "DATA".
+    strain_opts : ArgumentParser parsed args, optional
+        The data options. Needed if ``source`` is ``'frames'``.
+    \**kwargs :
+        All other keyword arguments are passed to
+        :py:func:`pycbc.dq.query_flag`. If ``source`` is ``'frames'``, the
+        times are found by :py:func:`valid_segments_from_frames` instead, and
+        the other keyword arguments are not used.
+
+    Returns
+    -------
+    igwn_segments.segmentlist
+        The valid times.
+
+    """
+    if kwargs.get("source") == "frames":
+        if strain_opts is None:
+            raise ValueError("The frames DQ source needs the data options")
+        return valid_segments_from_frames(strain_opts, detector, gps_start, gps_end)
+    # if we're running in an mpi enviornment and we're not the parent process,
+    # we'll wait before quering the segment database. This will result in
+    # getting the segments from the cache, so as not to overload the database
+    if MPI is not None and (
+        MPI.COMM_WORLD.Get_size() > 1 and MPI.COMM_WORLD.Get_rank() != 0
+    ):
+        # we'll wait for 2 minutes
+        sleep(120)
+    return dq.query_flag(
+        detector, segment_name, gps_start, gps_end, cache=True, **kwargs
+    )
 
 
 def check_validtimes(
@@ -235,7 +355,7 @@ def check_validtimes(
         Default is "DATA".
     \**kwargs :
         All other keyword arguments are passed to
-        :py:func:`pycbc.dq.query_flag`.
+        :py:func:`query_valid_segments`.
 
     Returns
     -------
@@ -252,16 +372,8 @@ def check_validtimes(
         max_shift = int(gps_end - gps_start)
     check_start = gps_start - max_shift
     check_end = gps_end + max_shift
-    # if we're running in an mpi enviornment and we're not the parent process,
-    # we'll wait before quering the segment database. This will result in
-    # getting the segments from the cache, so as not to overload the database
-    if MPI is not None and (
-        MPI.COMM_WORLD.Get_size() > 1 and MPI.COMM_WORLD.Get_rank() != 0
-    ):
-        # we'll wait for 2 minutes
-        sleep(120)
-    validsegs = dq.query_flag(
-        detector, segment_name, check_start, check_end, cache=True, **kwargs
+    validsegs = query_valid_segments(
+        detector, check_start, check_end, segment_name=segment_name, **kwargs
     )
     use_start = gps_start
     use_end = gps_end
@@ -354,6 +466,174 @@ def detectors_with_valid_data(
                 gps_end_times[det] + pad,
             )
     return dets_with_data
+
+
+def least_valid_shift(
+    validsegs, gps_start, gps_end, margin, max_shift, *, contain=None
+):
+    """
+    Finds the smallest shift that puts a window on valid data.
+
+    Shifts are whole seconds, tried in the order 0, -1, +1, -2, +2, ..., as
+    in :py:func:`check_validtimes`.
+
+    Parameters
+    ----------
+    validsegs : igwn_segments.segmentlist
+        The valid times.
+    gps_start : float
+        The GPS start time of the window.
+    gps_end : float
+        The GPS end time of the window.
+    margin : float
+        The window widened by this many seconds on each side must lie
+        within one valid segment.
+    max_shift : int
+        Shifts smaller than this in size are tried. The unshifted window is
+        always tried.
+    contain : tuple of float, optional
+        If given, a (start, end) segment that the shifted window must
+        contain.
+
+    Returns
+    -------
+    int or None
+        The shift, or None if no shift puts the window on valid data.
+
+    """
+    for size in range(max(int(max_shift), 1)):
+        for shift in (-size, size) if size else (0,):
+            start = gps_start + shift
+            end = gps_end + shift
+            if segment(start - margin, end + margin) not in validsegs:
+                continue
+            if contain is not None and not (start <= contain[0] and contain[1] <= end):
+                continue
+            return shift
+    return None
+
+
+def detectors_with_any_data(
+    opts, detectors, shift_psd_times_to_valid=False, err_on_missing_detectors=False
+):
+    """
+    Determines which detectors have data, allowing gaps in the data.
+
+    The valid times come from the frame data (see
+    :py:func:`valid_segments_from_frames`). For each detector:
+
+    * If no data in its analysis segment are valid, the detector is not
+      used. The analysis segment is ``gps_(start|end)_time`` in ``opts``, which
+      includes the padding by ``psd-inverse-length / 2``.
+    * The gaps in the analysis data, which are read with ``pad-data`` on each
+      side, are returned. :py:func:`data_from_cli` fills them.
+    * If PSD times are given, the PSD data, padded by ``pad-data`` and then by
+      ``psd-gap-clearance``, must lie in one valid segment. If they do not
+      and ``shift_psd_times_to_valid`` is set, the PSD times are moved by the
+      smallest whole-second shift that puts them on valid data, up to the
+      length of the padded PSD data. A PSD window that contained the analysis
+      segment must still contain it, unless the analysis data have a gap. If
+      no window is found, the detector is not used.
+    * If no PSD times are given, the PSD is estimated from the analysis data,
+      so a detector with a gap in its analysis data is not used.
+
+    Parameters
+    ----------
+    opts : ArgumentParser parsed args
+        The data options (the sort of thing returned by
+        :py:func:`data_opts_from_config`).
+    detectors : list of str
+        Names of the detectors to check.
+    shift_psd_times_to_valid : bool, optional
+        Shift the PSD times onto valid data if needed. Default is False.
+    err_on_missing_detectors : bool, optional
+        If True, raise a ``NoValidDataError`` if a detector cannot be used.
+        Otherwise, a warning is logged and the detector is not returned.
+        Default is False.
+
+    Returns
+    -------
+    gaps : dict
+        Dictionary of detector name -> ``igwn_segments.segmentlist`` of the
+        gaps in its analysis data, for the detectors that can be used.
+    psd_times : dict
+        Dictionary of detector name -> (start, end) GPS times to use for PSD
+        estimation, for the detectors that can be used. Empty if no PSD times
+        are given.
+
+    """
+    use_psd_times = bool(opts.psd_start_time and opts.psd_end_time)
+    gaps = {}
+    psd_times = {}
+    for det in detectors:
+        logger.info("Checking that %s has data in the requested segment", det)
+        pad = opts.pad_data[det]
+        start = opts.gps_start_time[det]
+        end = opts.gps_end_time[det]
+        read = segment(start - pad, end + pad)
+        span = read
+        if use_psd_times:
+            psd_start = opts.psd_start_time[det]
+            psd_end = opts.psd_end_time[det]
+            margin = pad + opts.psd_gap_clearance[det]
+            max_shift = (
+                int(psd_end - psd_start + 2 * pad) if shift_psd_times_to_valid else 0
+            )
+            span = segment(
+                min(span[0], psd_start - margin - max_shift),
+                max(span[1], psd_end + margin + max_shift),
+            )
+        validsegs = valid_segments_from_frames(opts, det, span[0], span[1])
+        problem = None
+        if not abs(validsegs & segmentlist([segment(start, end)])):
+            problem = f"it has no data in the segment [{start}, {end})"
+        else:
+            det_gaps = (segmentlist([read]) - validsegs).coalesce()
+            if use_psd_times:
+                holds = psd_start <= start and end <= psd_end
+                shift = least_valid_shift(
+                    validsegs,
+                    psd_start,
+                    psd_end,
+                    margin,
+                    max_shift,
+                    contain=(start, end) if holds and not det_gaps else None,
+                )
+                if shift is None:
+                    problem = (
+                        f"no PSD segment near [{psd_start}, {psd_end}) is "
+                        f"{margin} s clear of every gap"
+                    )
+                elif shift:
+                    logger.info(
+                        "Shifting %s PSD segment by %d s to avoid gaps", det, shift
+                    )
+            elif det_gaps:
+                problem = (
+                    "its analysis data have a gap, and no PSD segment is given "
+                    "to estimate the PSD from"
+                )
+        if problem is not None:
+            if err_on_missing_detectors:
+                raise NoValidDataError(f"Detector {det} cannot be used: {problem}")
+            logger.warning(
+                "WARNING: Detector %s will not be used in the analysis, as %s.",
+                det,
+                problem,
+            )
+            continue
+        for gap in det_gaps:
+            logger.info(
+                "%s analysis data have a gap from %.3f to %.3f, which will "
+                "be filled with zeros",
+                det,
+                gap[0],
+                gap[1],
+            )
+        gaps[det] = det_gaps
+        if use_psd_times:
+            psd_times[det] = (psd_start + shift, psd_end + shift)
+    return gaps, psd_times
 
 
 def check_for_nans(strain_dict):
@@ -464,6 +744,7 @@ def data_from_cli(
     check_for_valid_times=False,
     shift_psd_times_to_valid=False,
     err_on_missing_detectors=False,
+    allow_data_gaps=False,
 ):
     """
     Loads the data needed for a model from the given command-line options.
@@ -484,6 +765,14 @@ def data_from_cli(
     err_on_missing_detectors : bool, optional
         Raise a NoValidDataError if any detector does not have valid data.
         Otherwise, a warning is printed, and that detector is skipped.
+    allow_data_gaps : bool, optional
+        Keep a detector that has some, but not all, of its analysis data, and
+        fill the gaps in its analysis data with zeros, as described in
+        :py:func:`detectors_with_any_data`. The data are tapered over
+        ``gap-taper-duration`` seconds on each side of a gap, and the filled
+        stretches are stored in the ``filled_gaps`` attribute of each
+        detector's strain. Needs ``check_for_valid_times`` and the
+        ``frames`` DQ source. Default is False.
 
     Returns
     -------
@@ -498,6 +787,19 @@ def data_from_cli(
     # get gates to apply
     gates = gates_from_cli(opts)
     psd_gates = psd_gates_from_cli(opts)
+
+    if allow_data_gaps:
+        if not check_for_valid_times or opts.dq_source != "frames":
+            raise ValueError(
+                "Allowing data gaps needs check-for-valid-times and dq-source = frames"
+            )
+        return _data_with_gaps_from_cli(
+            opts,
+            gates,
+            psd_gates,
+            shift_psd_times_to_valid=shift_psd_times_to_valid,
+            err_on_missing_detectors=err_on_missing_detectors,
+        )
 
     # get strain time series
     instruments = opts.instruments
@@ -515,6 +817,7 @@ def data_from_cli(
             source=opts.dq_source,
             server=opts.dq_server,
             veto_definer=opts.veto_definer,
+            strain_opts=opts,
         )
         # reset instruments to only be those with valid data
         instruments = list(dets_with_data.keys())
@@ -543,6 +846,7 @@ def data_from_cli(
                 source=opts.dq_source,
                 server=opts.dq_server,
                 veto_definer=opts.veto_definer,
+                strain_opts=opts,
             )
             # remove detectors from the strain dict that did not have valid
             # times for PSD estimation
@@ -578,6 +882,56 @@ def data_from_cli(
             "No valid data could be found in any of the requested instruments."
         )
 
+    return strain_dict, psd_strain_dict
+
+
+def _data_with_gaps_from_cli(
+    opts, gates, psd_gates, shift_psd_times_to_valid, err_on_missing_detectors
+):
+    """
+    Loads the data as :py:func:`data_from_cli` does, allowing gaps in the
+    analysis data.
+    """
+    if bool(opts.psd_start_time) != bool(opts.psd_end_time):
+        raise ValueError("Must give psd-start-time and psd-end-time")
+    gaps, psd_times = detectors_with_any_data(
+        opts,
+        opts.instruments,
+        shift_psd_times_to_valid=shift_psd_times_to_valid,
+        err_on_missing_detectors=err_on_missing_detectors,
+    )
+    if not gaps:
+        raise NoValidDataError(
+            "No valid data could be found in any of the requested instruments."
+        )
+    strain_dict = {}
+    for det in gaps:
+        strain_dict.update(
+            strain_from_cli_multi_ifos(
+                opts,
+                [det],
+                precision="double",
+                gap_taper=opts.gap_taper_duration[det],
+            )
+        )
+    if not opts.gate_overwhitened:
+        strain_dict = apply_gates_to_td(strain_dict, gates)
+    check_for_nans(strain_dict)
+
+    psd_strain_dict = None
+    if psd_times:
+        logger.info("Will generate a different time series for PSD estimation")
+        psd_opts = copy.copy(opts)
+        psd_strain_dict = {}
+        for det, (psd_start, psd_end) in psd_times.items():
+            psd_opts.gps_start_time = psd_start
+            psd_opts.gps_end_time = psd_end
+            psd_strain_dict.update(
+                strain_from_cli_multi_ifos(psd_opts, [det], precision="double")
+            )
+        logger.info("Applying gates to PSD data")
+        psd_strain_dict = apply_gates_to_td(psd_strain_dict, psd_gates)
+        check_for_nans(psd_strain_dict)
     return strain_dict, psd_strain_dict
 
 
