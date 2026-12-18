@@ -212,6 +212,29 @@ class MarginalizedPhaseGaussianNoise(GaussianNoise):
         return marginalize_likelihood(hd, hh, phase=True)
 
 
+# Approximants with only the (2, 2) mode and no precession, for which hc is a
+# constant multiple of hp. Precessing models are left out even though they
+# reduce to this when the in-plane spins are zero, as some do not exactly.
+DOMINANT_MODE_APPROXIMANTS = frozenset(
+    [
+        "IMRPhenomA",
+        "IMRPhenomB",
+        "IMRPhenomC",
+        "IMRPhenomD",
+        "IMRPhenomD_NRTidal",
+        "IMRPhenomD_NRTidalv2",
+        "IMRPhenomNSBH",
+        "IMRPhenomXAS",
+        "IMRPhenomXAS_NRTidalv2",
+        "IMRPhenomXAS_NRTidalv3",
+        "TaylorF2",
+        "TaylorF2Ecc",
+        "TaylorF2RedSpin",
+        "TaylorF2RedSpinTidal",
+    ]
+)
+
+
 class MarginalizedTime(DistMarg, BaseGaussianNoise):
     r"""
     This likelihood numerically marginalizes over time
@@ -220,6 +243,9 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     handle marginalization over polarization, phase (where appropriate),
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
+
+    If the approximant is fixed and is in ``DOMINANT_MODE_APPROXIMANTS``,
+    one inverse FFT per detector is saved.
     """
 
     name = "marginalized_time"
@@ -241,6 +267,9 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
+        self.dominant_mode_only = (
+            kwargs["static_params"].get("approximant") in DOMINANT_MODE_APPROXIMANTS
+        )
 
         # set up the boiler-plate attributes
         super().__init__(
@@ -363,17 +392,24 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 high_frequency_cutoff=self._f_upper[det],
                 h_norm=1,
             )
-            cplx_hcd[det], _, _ = matched_filter_core(
-                hc,
-                self._whitened_data[det],
-                low_frequency_cutoff=self._f_lower[det],
-                high_frequency_cutoff=self._f_upper[det],
-                h_norm=1,
-            )
-
             hphp[det] = hp[slc].inner(hp[slc]).real
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
+
+            # With only the (2, 2) mode and no precession, hc is a constant
+            # multiple of hp, so its series is that multiple of hp's and
+            # needs no inverse FFT of its own
+            if self.dominant_mode_only:
+                alpha = hp[slc].vdot(hc[slc]) / hphp[det]
+                cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
+            else:
+                cplx_hcd[det], _, _ = matched_filter_core(
+                    hc,
+                    self._whitened_data[det],
+                    low_frequency_cutoff=self._f_lower[det],
+                    high_frequency_cutoff=self._f_upper[det],
+                    h_norm=1,
+                )
 
             snr_proxy = (cplx_hpd[det] / hphp[det] ** 0.5).squared_norm() + (
                 cplx_hcd[det] / hchc[det] ** 0.5
