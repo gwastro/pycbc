@@ -138,3 +138,23 @@ jobs:
         FOLDER: latest
         TARGET_FOLDER: ${{ env.DOCS_DIR }}
         CLEAN: true
+    - name: list documentation versions
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        # versions.json at the gh-pages root feeds the version selector in
+        # docs/_templates/versions.html: latest first, then releases newest first
+        mkdir _versions
+        { gh api "repos/${GITHUB_REPOSITORY}/contents/?ref=gh-pages" \
+            --jq '.[] | select(.type == "dir") | .name'; echo "${DOCS_DIR}"; } \
+          | grep -E '^(latest|v[0-9][0-9.]*)$' | sort -u > doc_dirs.txt
+        { grep -x latest doc_dirs.txt; grep -vx latest doc_dirs.txt | sort -rV; } \
+          | jq -R . | jq -s . > _versions/versions.json
+        cat _versions/versions.json
+    - name: deploying versions list to gh-pages
+      uses: JamesIves/github-pages-deploy-action@132898c54c57c7cc6b80eb3a89968de8fc283505 # v3.7.1
+      with:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        BRANCH: gh-pages
+        FOLDER: _versions
+        CLEAN: false
