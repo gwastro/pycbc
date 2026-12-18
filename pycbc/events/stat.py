@@ -919,10 +919,12 @@ class ExpFitStatistic(PhaseTDStatistic):
 
         # Get the single-detector rates fit values
         self.fits_by_tid = {}
+        self.alphamax = {}
         for i in self.bg_ifos:
             self.fits_by_tid[i] = self.assign_fits(i)
             if self.kwargs["normalize_fit_rate"]:
                 self.reassign_rate(i)
+            self.get_ref_vals(i)
 
         # These are important for the coinc_lim_for_thresh method
         # Is the single threshold a < or > limit?
