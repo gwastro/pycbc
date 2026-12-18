@@ -16,8 +16,8 @@ A bibtex key and DOI for each release is avaliable from `Zenodo
 release page <https://github.com/gwastro/pycbc/releases>`__. A key for the
 latest release is available at:
 
-.. image:: https://zenodo.org/badge/31596861.svg
-   :target: https://zenodo.org/badge/latestdoi/31596861
+.. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.596388.svg
+   :target: https://doi.org/10.5281/zenodo.596388
 
 If you do not use a specific release, please cite the DOI for the latest
 release, or the release closest to the version that you are using.
