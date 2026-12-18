@@ -23,7 +23,7 @@
 #
 """Provides IO for the emcee sampler."""
 
-import numpy
+import numpy as np
 
 from .base_mcmc import (
     CommonMCMCMetadataIO,
@@ -99,9 +99,9 @@ class EmceeFile(EnsembleMCMCMetadataIO, CommonMCMCMetadataIO, BaseSamplerFile):
         """
         group = self.sampler_group + "/acceptance_fraction"
         if walkers is None:
-            wmask = numpy.ones(self.nwalkers, dtype=bool)
+            wmask = np.ones(self.nwalkers, dtype=bool)
         else:
-            wmask = numpy.zeros(self.nwalkers, dtype=bool)
+            wmask = np.zeros(self.nwalkers, dtype=bool)
             wmask[walkers] = True
         return self[group][wmask]
 

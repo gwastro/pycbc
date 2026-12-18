@@ -6,7 +6,7 @@ import copy
 import logging
 import time
 
-import numpy
+import numpy as np
 from igwn_segments import segment, segmentlist
 from six.moves import zip_longest
 
@@ -166,8 +166,8 @@ for gpsd in psds:
         psd_group[key].attrs["delta_f"] = float(psd_delta_f)
         inc += 1
 
-f[ifo + "/start_time"] = numpy.array(start, dtype=numpy.uint32)
-f[ifo + "/end_time"] = numpy.array(end, dtype=numpy.uint32)
+f[ifo + "/start_time"] = np.array(start, dtype=np.uint32)
+f[ifo + "/end_time"] = np.array(end, dtype=np.uint32)
 f.attrs["low_frequency_cutoff"] = args.low_frequency_cutoff
 f.attrs["dynamic_range_factor"] = pycbc.DYN_RANGE_FAC
 

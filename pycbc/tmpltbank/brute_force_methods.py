@@ -1,6 +1,6 @@
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.tmpltbank.coord_utils import get_cov_params
 
@@ -232,14 +232,12 @@ def get_mass_distribution(
     # Firstly choose a set of values for masses and spins
     chirpmass = best_chirpmass * (
         1
-        - (numpy.random.random(num_jump_points) - 0.5)
-        * chirp_mass_jump_fac
-        * scale_factor
+        - (np.random.random(num_jump_points) - 0.5) * chirp_mass_jump_fac * scale_factor
     )
     eta_range = mass_range_params.max_eta - mass_range_params.min_eta
     curr_jump_fac = eta_jump_fac * scale_factor
     curr_jump_fac = min(curr_jump_fac, eta_range)
-    eta = best_eta * (1 - (numpy.random.random(num_jump_points) - 0.5) * curr_jump_fac)
+    eta = best_eta * (1 - (np.random.random(num_jump_points) - 0.5) * curr_jump_fac)
 
     max_spin_mag = max(
         mass_range_params.max_ns_spin_mag, mass_range_params.max_bh_spin_mag
@@ -261,10 +259,10 @@ def get_mass_distribution(
         if curr_jump_fac > mass_range_params.max_ns_spin_mag:
             curr_spin_2z_jump_fac = mass_range_params.max_ns_spin_mag
         spin1z = best_spin1z + (
-            (numpy.random.random(num_jump_points) - 0.5) * curr_spin_1z_jump_fac
+            (np.random.random(num_jump_points) - 0.5) * curr_spin_1z_jump_fac
         )
         spin2z = best_spin2z + (
-            (numpy.random.random(num_jump_points) - 0.5) * curr_spin_2z_jump_fac
+            (np.random.random(num_jump_points) - 0.5) * curr_spin_2z_jump_fac
         )
     else:
         # If max_ns_spin_mag is very low (0) and max_bh_spin_mag is high we can
@@ -277,23 +275,23 @@ def get_mass_distribution(
             curr_spin_bh_jump_fac = mass_range_params.max_bh_spin_mag
         if curr_jump_fac > mass_range_params.max_ns_spin_mag:
             curr_spin_ns_jump_fac = mass_range_params.max_ns_spin_mag
-        spin1z = numpy.zeros(num_jump_points, dtype=float)
-        spin2z = numpy.zeros(num_jump_points, dtype=float)
+        spin1z = np.zeros(num_jump_points, dtype=float)
+        spin2z = np.zeros(num_jump_points, dtype=float)
         split_point = int(num_jump_points / 2)
         # So set the first half to be at least within the BH range and the
         # second half to be at least within the NS range
         spin1z[:split_point] = best_spin1z + (
-            (numpy.random.random(split_point) - 0.5) * curr_spin_bh_jump_fac
+            (np.random.random(split_point) - 0.5) * curr_spin_bh_jump_fac
         )
         spin1z[split_point:] = best_spin1z + (
-            (numpy.random.random(num_jump_points - split_point) - 0.5)
+            (np.random.random(num_jump_points - split_point) - 0.5)
             * curr_spin_ns_jump_fac
         )
         spin2z[:split_point] = best_spin2z + (
-            (numpy.random.random(split_point) - 0.5) * curr_spin_bh_jump_fac
+            (np.random.random(split_point) - 0.5) * curr_spin_bh_jump_fac
         )
         spin2z[split_point:] = best_spin2z + (
-            (numpy.random.random(num_jump_points - split_point) - 0.5)
+            (np.random.random(num_jump_points - split_point) - 0.5)
             * curr_spin_ns_jump_fac
         )
 
@@ -329,14 +327,14 @@ def get_mass_distribution(
     else:
         # Do have to consider masses
         boundary_mass = mass_range_params.ns_bh_boundary_mass
-        numploga1 = numpy.logical_and(
+        numploga1 = np.logical_and(
             mass1 >= boundary_mass, abs(spin1z) <= mass_range_params.max_bh_spin_mag
         )
-        numploga2 = numpy.logical_and(
+        numploga2 = np.logical_and(
             mass1 < boundary_mass, abs(spin1z) <= mass_range_params.max_ns_spin_mag
         )
-        numploga = numpy.logical_or(numploga1, numploga2)
-        numploga = numpy.logical_not(numploga)
+        numploga = np.logical_or(numploga1, numploga2)
+        numploga = np.logical_not(numploga)
         spin1z[numploga] = 0
 
     # Same for the second spin
@@ -350,14 +348,14 @@ def get_mass_distribution(
     else:
         # Do have to consider masses
         boundary_mass = mass_range_params.ns_bh_boundary_mass
-        numplogb1 = numpy.logical_and(
+        numplogb1 = np.logical_and(
             mass2 >= boundary_mass, abs(spin2z) <= mass_range_params.max_bh_spin_mag
         )
-        numplogb2 = numpy.logical_and(
+        numplogb2 = np.logical_and(
             mass2 < boundary_mass, abs(spin2z) <= mass_range_params.max_ns_spin_mag
         )
-        numplogb = numpy.logical_or(numplogb1, numplogb2)
-        numplogb = numpy.logical_not(numplogb)
+        numplogb = np.logical_or(numplogb1, numplogb2)
+        numplogb = np.logical_not(numplogb)
         spin2z[numplogb] = 0
 
     if (max_spin_mag) and (numploga[0] or numplogb[0]):

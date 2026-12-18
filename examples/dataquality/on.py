@@ -1,6 +1,6 @@
 """This example shows how to determine when a detector is active."""
 
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc import dq
 from pycbc.results import ifo_color
@@ -14,14 +14,14 @@ hsegs = dq.query_flag("H1", "DATA", start_time, end_time)
 # Get times that the Livingston detector has data
 lsegs = dq.query_flag("L1", "DATA", start_time, end_time)
 
-pp.figure(figsize=[10, 2])
+plt.figure(figsize=[10, 2])
 for seg in lsegs:
     start, end = seg
-    pp.axvspan(start, end, color=ifo_color("L1"), ymin=0.1, ymax=0.4)
+    plt.axvspan(start, end, color=ifo_color("L1"), ymin=0.1, ymax=0.4)
 
 for seg in hsegs:
     start, end = seg
-    pp.axvspan(start, end, color=ifo_color("H1"), ymin=0.6, ymax=0.9)
+    plt.axvspan(start, end, color=ifo_color("H1"), ymin=0.6, ymax=0.9)
 
-pp.xlabel("Time (s)")
-pp.show()
+plt.xlabel("Time (s)")
+plt.show()

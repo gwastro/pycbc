@@ -30,7 +30,7 @@ import operator
 import os
 import sys
 
-import numpy
+import numpy as np
 import scipy
 from matplotlib import pyplot as plt
 from matplotlib import rc
@@ -61,7 +61,7 @@ def plot_deviation(percentile, snr_grid, y, ax, style):
     """Plot deviations based on non-central chi-square"""
     # Use interpolation to work around "saturation"
     y_vals = scipy.stats.ncx2.ppf(percentile, 2, y * y) ** 0.5
-    y_vals = numpy.unique(y_vals)
+    y_vals = np.unique(y_vals)
     x_vals = snr_grid[0 : len(y_vals)]
     n_vals = int(len(y_vals) / 2)
     f = scipy.interpolate.interp1d(
@@ -188,16 +188,16 @@ found_trigs_slides = ppu.extract_trig_properties(
 )
 found_trigs = {}
 for key in keys:
-    found_trigs[key] = numpy.concatenate(
+    found_trigs[key] = np.concatenate(
         [found_trigs_slides[key][slide_id][:] for slide_id in slide_dict]
     )
 
 # Complete the dictionary found_trigs
 # 1) Do not assume individual IFO and network event_ids are sorted the same way
 for ifo in ifos:
-    sorted_ifo_ids = numpy.array(
+    sorted_ifo_ids = np.array(
         [
-            numpy.nonzero(found_trigs[ifo + "/event_id"] == idx)[0][0]
+            np.nonzero(found_trigs[ifo + "/event_id"] == idx)[0][0]
             for idx in found_trigs["network/event_id"]
         ]
     )
@@ -205,7 +205,7 @@ for ifo in ifos:
         found_trigs[key] = found_trigs[key][sorted_ifo_ids]
 
 # 2) Get antenna response based parameters
-found_trigs["sigma_tot"] = numpy.zeros(len(found_trigs[x_key]))
+found_trigs["sigma_tot"] = np.zeros(len(found_trigs[x_key]))
 for ifo in ifos:
     antenna = Detector(ifo)
     ifo_f_resp = ppu.get_antenna_responses(
@@ -272,7 +272,7 @@ y_data = {
     "max": found_trigs["sigma_max"],
 }
 # Calculate zoom-snr * sqrt(response * sigma) for the mean, min and max sigma
-snr_grid = numpy.arange(0.01, max_snr, 1)
+snr_grid = np.arange(0.01, max_snr, 1)
 y_data = {
     key: snr_grid * (found_trigs[opts.ifo + "/f_resp_mean"] * val) ** 0.5
     for key, val in y_data.items()

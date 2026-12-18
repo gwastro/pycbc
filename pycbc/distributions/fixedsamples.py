@@ -19,8 +19,7 @@ set of points
 
 import logging
 
-import numpy
-import numpy.random
+import numpy as np
 
 from pycbc import VARARGS_DELIM
 
@@ -60,7 +59,7 @@ class FixedSamples:
         self.sort = self.p1.argsort()
         self.p1sorted = self.p1[self.sort]
 
-        assert len(numpy.unique(self.p1)) == len(self.p1)
+        assert len(np.unique(self.p1)) == len(self.p1)
 
         if len(params) > 2:
             raise ValueError(
@@ -69,7 +68,7 @@ class FixedSamples:
 
     def rvs(self, size=1, **kwds):
         """Draw random value"""
-        i = numpy.random.randint(0, high=len(self.p1), size=size)
+        i = np.random.randint(0, high=len(self.p1), size=size)
         return {p: self.samples[p][i] for p in self.params}
 
     def cdfinv(self, **original):
@@ -89,16 +88,16 @@ class FixedSamples:
         # possible second dimension, probably shouldn't
         # do more dimensions than this
         u2 = original[self.params[1]]
-        left = numpy.searchsorted(self.p1sorted, p1v * (1 - self.frac))
-        right = numpy.searchsorted(self.p1sorted, p1v * (1 + self.frac))
+        left = np.searchsorted(self.p1sorted, p1v * (1 - self.frac))
+        right = np.searchsorted(self.p1sorted, p1v * (1 + self.frac))
         if right < left:
             left, right = right, left
 
-        region = numpy.array(self.sort[left:right], ndmin=1)
+        region = np.array(self.sort[left:right], ndmin=1)
         p2 = self.samples[self.params[1]]
-        p2part = numpy.array(p2[region], ndmin=1)
+        p2part = np.array(p2[region], ndmin=1)
         order = p2part.argsort()
-        p2part = numpy.array(p2part[order], ndmin=1)
+        p2part = np.array(p2part[order], ndmin=1)
 
         i2 = round(u2 * len(p2part))
         if i2 >= len(p2part):
@@ -106,7 +105,7 @@ class FixedSamples:
         i2 = max(i2, 0)
         new[self.params[1]] = p2part[i2]
 
-        p1part = numpy.array(self.p1[region[order]], ndmin=1)
+        p1part = np.array(self.p1[region[order]], ndmin=1)
         new[self.params[0]] = p1part[i2]
         return new
 
@@ -171,7 +170,7 @@ class FixedSamples:
                 p1sorted = p1[sort]
 
                 def transform(self, maps):
-                    idx = numpy.searchsorted(self.p1sorted, maps[self.p1name])
+                    idx = np.searchsorted(self.p1sorted, maps[self.p1name])
                     out = {p: samples[p][self.sort[idx]] for p in self.outputs}
                     return self.format_output(maps, out)
 

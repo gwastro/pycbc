@@ -32,7 +32,7 @@ from datetime import datetime as dt
 from hashlib import sha1
 
 import h5py
-import numpy
+import numpy as np
 
 from . import coinc_rate, ranking
 from .eventmgr_cython import (
@@ -93,7 +93,7 @@ class Stat:
         # Provide the dtype of the single detector method's output
         # This is used by background estimation codes that need to maintain
         # a buffer of such values.
-        self.single_dtype = numpy.float32
+        self.single_dtype = np.float32
         # True if a larger single detector statistic will produce a larger
         # coincident statistic
         self.single_increasing = True
@@ -413,11 +413,11 @@ class PhaseTDStatistic(QuadratureSumStatistic):
         )
 
         self.single_dtype = [
-            ("snglstat", numpy.float32),
-            ("coa_phase", numpy.float32),
-            ("end_time", numpy.float64),
-            ("sigmasq", numpy.float32),
-            ("snr", numpy.float32),
+            ("snglstat", np.float32),
+            ("coa_phase", np.float32),
+            ("end_time", np.float64),
+            ("sigmasq", np.float32),
+            ("snr", np.float32),
         ]
 
         # Assign attribute so that it can be replaced with other functions
@@ -434,12 +434,12 @@ class PhaseTDStatistic(QuadratureSumStatistic):
         self.two_det_flag = len(ifos) == 2
         self.two_det_weights = {}
         # Some memory
-        self.pdif = numpy.zeros(128, dtype=numpy.float64)
-        self.tdif = numpy.zeros(128, dtype=numpy.float64)
-        self.sdif = numpy.zeros(128, dtype=numpy.float64)
-        self.tbin = numpy.zeros(128, dtype=numpy.int32)
-        self.pbin = numpy.zeros(128, dtype=numpy.int32)
-        self.sbin = numpy.zeros(128, dtype=numpy.int32)
+        self.pdif = np.zeros(128, dtype=np.float64)
+        self.tdif = np.zeros(128, dtype=np.float64)
+        self.sdif = np.zeros(128, dtype=np.float64)
+        self.tbin = np.zeros(128, dtype=np.int32)
+        self.pbin = np.zeros(128, dtype=np.int32)
+        self.sbin = np.zeros(128, dtype=np.int32)
 
         # Is the histogram needed to be pre-generated?
         hist_needed = pregenerate_hist
@@ -530,20 +530,20 @@ class PhaseTDStatistic(QuadratureSumStatistic):
         n_ifos = len(self.hist_ifos)
 
         bin_volume = (self.twidth * self.pwidth * self.swidth) ** (n_ifos - 1)
-        self.hist_max = -1.0 * numpy.inf
+        self.hist_max = -1.0 * np.inf
 
         # Read histogram for each ifo, to use if that ifo has smallest SNR in
         # the coinc
         for ifo in self.hist_ifos:
             # renormalise to PDF
             self.weights[ifo] = weights[ifo] / (weights[ifo].sum() * bin_volume)
-            self.weights[ifo] = self.weights[ifo].astype(numpy.float32)
+            self.weights[ifo] = self.weights[ifo].astype(np.float32)
 
-            if param[ifo].dtype == numpy.int8:
+            if param[ifo].dtype == np.int8:
                 # Older style, incorrectly sorted histogram file
                 ncol = param[ifo].shape[1]
                 self.pdtype = [(f"c{i}", param[ifo].dtype) for i in range(ncol)]
-                self.param_bin[ifo] = numpy.zeros(
+                self.param_bin[ifo] = np.zeros(
                     len(self.weights[ifo]), dtype=self.pdtype
                 )
                 for i in range(ncol):
@@ -585,13 +585,13 @@ class PhaseTDStatistic(QuadratureSumStatistic):
                     self.c1_size = {}
                     self.c2_size = {}
 
-                self.c0_size[ifo] = numpy.int32(
+                self.c0_size[ifo] = np.int32(
                     2 * (abs(self.param_bin[ifo]["c0"]).max() + 1)
                 )
-                self.c1_size[ifo] = numpy.int32(
+                self.c1_size[ifo] = np.int32(
                     2 * (abs(self.param_bin[ifo]["c1"]).max() + 1)
                 )
-                self.c2_size[ifo] = numpy.int32(
+                self.c2_size[ifo] = np.int32(
                     2 * (abs(self.param_bin[ifo]["c2"]).max() + 1)
                 )
 
@@ -602,19 +602,16 @@ class PhaseTDStatistic(QuadratureSumStatistic):
                 ]
                 dtypec = self.weights[ifo].dtype
                 self.two_det_weights[ifo] = (
-                    numpy.zeros(array_size, dtype=dtypec) + self.max_penalty
+                    np.zeros(array_size, dtype=dtypec) + self.max_penalty
                 )
                 id0 = (
-                    self.param_bin[ifo]["c0"].astype(numpy.int32)
-                    + self.c0_size[ifo] // 2
+                    self.param_bin[ifo]["c0"].astype(np.int32) + self.c0_size[ifo] // 2
                 )
                 id1 = (
-                    self.param_bin[ifo]["c1"].astype(numpy.int32)
-                    + self.c1_size[ifo] // 2
+                    self.param_bin[ifo]["c1"].astype(np.int32) + self.c1_size[ifo] // 2
                 )
                 id2 = (
-                    self.param_bin[ifo]["c2"].astype(numpy.int32)
-                    + self.c2_size[ifo] // 2
+                    self.param_bin[ifo]["c2"].astype(np.int32) + self.c2_size[ifo] // 2
                 )
                 self.two_det_weights[ifo][id0, id1, id2] = self.weights[ifo]
 
@@ -669,29 +666,27 @@ class PhaseTDStatistic(QuadratureSumStatistic):
 
         # Figure out which ifo of the contributing ifos has the smallest SNR,
         # to use as reference for choosing the signal histogram.
-        snrs = numpy.array(
-            [numpy.array(stats[ifo]["snr"], ndmin=1) for ifo in self.ifos]
-        )
+        snrs = np.array([np.array(stats[ifo]["snr"], ndmin=1) for ifo in self.ifos])
         smin = snrs.argmin(axis=0)
         # Store a list of the triggers using each ifo as reference
-        rtypes = {ifo: numpy.where(smin == j)[0] for j, ifo in enumerate(self.ifos)}
+        rtypes = {ifo: np.where(smin == j)[0] for j, ifo in enumerate(self.ifos)}
 
         # Get reference ifo information
-        rate = numpy.zeros(len(shift), dtype=numpy.float32)
+        rate = np.zeros(len(shift), dtype=np.float32)
         ps = {
-            ifo: numpy.array(stats[ifo]["coa_phase"], dtype=numpy.float32, ndmin=1)
+            ifo: np.array(stats[ifo]["coa_phase"], dtype=np.float32, ndmin=1)
             for ifo in self.ifos
         }
         ts = {
-            ifo: numpy.array(stats[ifo]["end_time"], dtype=numpy.float64, ndmin=1)
+            ifo: np.array(stats[ifo]["end_time"], dtype=np.float64, ndmin=1)
             for ifo in self.ifos
         }
         ss = {
-            ifo: numpy.array(stats[ifo]["snr"], dtype=numpy.float32, ndmin=1)
+            ifo: np.array(stats[ifo]["snr"], dtype=np.float32, ndmin=1)
             for ifo in self.ifos
         }
         sigs = {
-            ifo: numpy.array(stats[ifo]["sigmasq"], dtype=numpy.float32, ndmin=1)
+            ifo: np.array(stats[ifo]["sigmasq"], dtype=np.float32, ndmin=1)
             for ifo in self.ifos
         }
         for ref_ifo in self.ifos:
@@ -709,12 +704,12 @@ class PhaseTDStatistic(QuadratureSumStatistic):
                 length = len(rtype)
                 while length > len(self.pdif):
                     newlen = len(self.pdif) * 2
-                    self.pdif = numpy.zeros(newlen, dtype=numpy.float64)
-                    self.tdif = numpy.zeros(newlen, dtype=numpy.float64)
-                    self.sdif = numpy.zeros(newlen, dtype=numpy.float64)
-                    self.pbin = numpy.zeros(newlen, dtype=numpy.int32)
-                    self.tbin = numpy.zeros(newlen, dtype=numpy.int32)
-                    self.sbin = numpy.zeros(newlen, dtype=numpy.int32)
+                    self.pdif = np.zeros(newlen, dtype=np.float64)
+                    self.tdif = np.zeros(newlen, dtype=np.float64)
+                    self.sdif = np.zeros(newlen, dtype=np.float64)
+                    self.pbin = np.zeros(newlen, dtype=np.int32)
+                    self.tbin = np.zeros(newlen, dtype=np.int32)
+                    self.sbin = np.zeros(newlen, dtype=np.int32)
 
                 # Calculate differences
                 logsignalrateinternals_computepsignalbins(
@@ -772,22 +767,22 @@ class PhaseTDStatistic(QuadratureSumStatistic):
                 # Low[er]-RAM, high[er]-CPU option for >two det
 
                 # Convert binned to same dtype as stored in hist
-                nbinned = numpy.zeros(len(binned[1]), dtype=self.pdtype)
+                nbinned = np.zeros(len(binned[1]), dtype=self.pdtype)
                 for i, b in enumerate(binned):
                     nbinned[f"c{i}"] = b
 
-                loc = numpy.searchsorted(self.param_bin[ref_ifo], nbinned)
+                loc = np.searchsorted(self.param_bin[ref_ifo], nbinned)
                 loc[loc == len(self.weights[ref_ifo])] = 0
                 rate[rtype] = self.weights[ref_ifo][loc]
 
                 # These weren't in our histogram so give them max penalty
                 # instead of random value
-                missed = numpy.where(self.param_bin[ref_ifo][loc] != nbinned)[0]
+                missed = np.where(self.param_bin[ref_ifo][loc] != nbinned)[0]
                 rate[rtype[missed]] = self.max_penalty
                 # Scale by signal population SNR
                 rate[rtype] *= (sref[rtype] / self.ref_snr) ** -4.0
 
-        return numpy.log(rate)
+        return np.log(rate)
 
     def single(self, trigs):
         """
@@ -809,13 +804,13 @@ class PhaseTDStatistic(QuadratureSumStatistic):
 
         """
         sngl_stat = self.get_sngl_ranking(trigs)
-        singles = numpy.zeros(len(sngl_stat), dtype=self.single_dtype)
+        singles = np.zeros(len(sngl_stat), dtype=self.single_dtype)
         singles["snglstat"] = sngl_stat
         singles["coa_phase"] = trigs["coa_phase"][:]
         singles["end_time"] = trigs["end_time"][:]
         singles["sigmasq"] = trigs["sigmasq"][:]
         singles["snr"] = trigs["snr"][:]
-        return numpy.array(singles, ndmin=1)
+        return np.array(singles, ndmin=1)
 
     def rank_stat_single(self, single_info):
         """
@@ -929,15 +924,15 @@ class ExpFitStatistic(PhaseTDStatistic):
         self.single_increasing = False
 
         # Things for calculating the best-case scenario for signal rate
-        self.max_sigmasq = -numpy.inf
-        self.min_snr = numpy.inf
+        self.max_sigmasq = -np.inf
+        self.min_snr = np.inf
 
         # Some modifiers for the statistic to get it into a nice range
         self.benchmark_lograte = float(self.kwargs.get("benchmark_lograte", -14.6))
         self.min_stat = float(self.kwargs.get("minimum_statistic_cutoff", -30.0))
 
         # Modifier to get a sensible value of the fit slope below threshold
-        self.alphabelow = float(self.kwargs.get("alpha_below_thresh", numpy.inf))
+        self.alphabelow = float(self.kwargs.get("alpha_below_thresh", np.inf))
 
         # This will be used to keep track of the template number being used
         self.curr_tnum = None
@@ -950,15 +945,15 @@ class ExpFitStatistic(PhaseTDStatistic):
         # Go through the keywords and add class information as needed:
         if self.kwargs["sensitive_volume"]:
             # Add network sensitivity benchmark
-            self.single_dtype.append(("benchmark_logvol", numpy.float32))
+            self.single_dtype.append(("benchmark_logvol", np.float32))
             # benchmark_logvol is a benchmark sensitivity array
             # over template id
             ref_ifos = self.kwargs.get("reference_ifos", "H1,L1").split(",")
-            hl_net_med_sigma = numpy.nanmin(
+            hl_net_med_sigma = np.nanmin(
                 [self.fits_by_tid[ifo]["median_sigma"] for ifo in ref_ifos],
                 axis=0,
             )
-            self.benchmark_logvol = 3.0 * numpy.log(hl_net_med_sigma)
+            self.benchmark_logvol = 3.0 * np.log(hl_net_med_sigma)
 
         if self.kwargs["dq"]:
             # Reweight the noise rate by the dq reweighting factor
@@ -982,7 +977,7 @@ class ExpFitStatistic(PhaseTDStatistic):
         if self.kwargs["chirp_mass"]:
             # Reweight the signal rate by the chirp mass of the template
             # This may be stored as a float, so cast just in case
-            self.mcm = float(self.kwargs.get("max_chirp_mass", numpy.inf))
+            self.mcm = float(self.kwargs.get("max_chirp_mass", np.inf))
             self.curr_mchirp = None
 
         if self.kwargs["kde"]:
@@ -1069,11 +1064,11 @@ class ExpFitStatistic(PhaseTDStatistic):
     # trigs is unused, but kept so that existing calls keep working
     def find_dq_noise_rate(self, trigs, dq_state):  # noqa: ARG002
         """Get dq values for a specific ifo and dq states"""
-        dq_val = numpy.ones(len(dq_state))
+        dq_val = np.ones(len(dq_state))
 
         if self.curr_ifo in self.dq_rates_by_state:
             for i, st in enumerate(dq_state):
-                if isinstance(self.curr_tnum, numpy.ndarray):
+                if isinstance(self.curr_tnum, np.ndarray):
                     bin_name = self.dq_bin_by_tid[self.curr_ifo][self.curr_tnum[i]]
                 else:
                     bin_name = self.dq_bin_by_tid[self.curr_ifo][self.curr_tnum]
@@ -1082,7 +1077,7 @@ class ExpFitStatistic(PhaseTDStatistic):
 
     def find_dq_state_by_time(self, ifo, times):
         """Get the dq state for an ifo at times"""
-        dq_state = numpy.zeros(len(times), dtype=numpy.uint8)
+        dq_state = np.zeros(len(times), dtype=np.uint8)
         if ifo in self.dq_state_segments:
             from pycbc.events.veto import indices_within_times
 
@@ -1163,7 +1158,7 @@ class ExpFitStatistic(PhaseTDStatistic):
         template_id = coeff_file["template_id"][:]
         # the template_ids and fit coeffs are stored in an arbitrary order
         # create new arrays in template_id order for easier recall
-        tid_sort = numpy.argsort(template_id)
+        tid_sort = np.argsort(template_id)
 
         fits_by_tid_dict = {}
         fits_by_tid_dict["smoothed_fit_coeff"] = coeff_file["fit_coeff"][:][tid_sort]
@@ -1324,7 +1319,7 @@ class ExpFitStatistic(PhaseTDStatistic):
         signal_kde = self.kde_by_tid["signal_kdevals"][self.curr_tnum]
         template_kde = self.kde_by_tid["template_kdevals"][self.curr_tnum]
 
-        return numpy.log(signal_kde / template_kde)
+        return np.log(signal_kde / template_kde)
 
     def lognoiserate(self, trigs):
         """
@@ -1355,22 +1350,20 @@ class ExpFitStatistic(PhaseTDStatistic):
 
         alphai, ratei, thresh = self.find_fits(trigs)
         sngl_stat = self.get_sngl_ranking(trigs)
-        lognoisel = (
-            -alphai * (sngl_stat - thresh) + numpy.log(alphai) + numpy.log(ratei)
-        )
+        lognoisel = -alphai * (sngl_stat - thresh) + np.log(alphai) + np.log(ratei)
 
-        if not numpy.isinf(self.alphabelow):
+        if not np.isinf(self.alphabelow):
             # Above the threshold we use the usual fit coefficient (alphai)
             # below threshold use specified alphabelow
             bt = sngl_stat < thresh
             lognoiselbt = (
                 -self.alphabelow * (sngl_stat - thresh)
-                + numpy.log(self.alphabelow)
-                + numpy.log(ratei)
+                + np.log(self.alphabelow)
+                + np.log(ratei)
             )
             lognoisel[bt] = lognoiselbt[bt]
 
-        return numpy.array(lognoisel, ndmin=1, dtype=numpy.float32)
+        return np.array(lognoisel, ndmin=1, dtype=np.float32)
 
     def single(self, trigs):
         """
@@ -1398,12 +1391,12 @@ class ExpFitStatistic(PhaseTDStatistic):
                 self.curr_ifo = self.ifos[0]
             assert self.curr_ifo in self.ifos
             # Should be exactly one ifo provided
-            assert len(numpy.unique(self.curr_ifo)) == 1
+            assert len(np.unique(self.curr_ifo)) == 1
 
         # single-ifo stat = log of noise rate
         sngl_stat = self.lognoiserate(trigs)
         # populate other fields to calculate phase/time/amp consistency
-        singles = numpy.zeros(len(sngl_stat), dtype=self.single_dtype)
+        singles = np.zeros(len(sngl_stat), dtype=self.single_dtype)
         singles["coa_phase"] = trigs["coa_phase"][:]
         singles["end_time"] = trigs["end_time"][:]
         singles["snr"] = trigs["snr"][:]
@@ -1420,7 +1413,7 @@ class ExpFitStatistic(PhaseTDStatistic):
 
             # Save info about the best-case scenario for use later:
             if singles["sigmasq"].size:
-                max_sigsq = numpy.max(singles["sigmasq"])
+                max_sigsq = np.max(singles["sigmasq"])
                 self.max_sigmasq = max(max_sigsq, self.max_sigmasq)
 
         if self.kwargs["chirp_mass"]:
@@ -1443,11 +1436,11 @@ class ExpFitStatistic(PhaseTDStatistic):
                     self.curr_ifo, trigs["end_time"][:]
                 )
             dq_rate = self.find_dq_noise_rate(trigs, singles["dq_state"])
-            dq_rate = numpy.maximum(dq_rate, 1)
-            sngl_stat += numpy.log(dq_rate)
+            dq_rate = np.maximum(dq_rate, 1)
+            sngl_stat += np.log(dq_rate)
 
         singles["snglstat"] = sngl_stat
-        return numpy.array(singles, ndmin=1)
+        return np.array(singles, ndmin=1)
 
     def sensitive_volume_factor(self, sngls):
         """
@@ -1478,7 +1471,7 @@ class ExpFitStatistic(PhaseTDStatistic):
 
         # Benchmark log volume will be the same for all triggers, so if
         # any are nan, they are all nan
-        if any(numpy.isnan(benchmark_logvol)):
+        if any(np.isnan(benchmark_logvol)):
             # This can be the case in pycbc live if there are no triggers
             # from this template in the trigger fits file. If so, assume
             # that sigma for the triggers being ranked is
@@ -1487,9 +1480,9 @@ class ExpFitStatistic(PhaseTDStatistic):
 
         # Network sensitivity for a given coinc type is approximately
         # determined by the least sensitive ifo
-        network_sigmasq = numpy.amin([sngl[1]["sigmasq"] for sngl in sngls], axis=0)
+        network_sigmasq = np.amin([sngl[1]["sigmasq"] for sngl in sngls], axis=0)
         # Volume \propto sigma^3 or sigmasq^1.5
-        return 1.5 * numpy.log(network_sigmasq) - benchmark_logvol
+        return 1.5 * np.log(network_sigmasq) - benchmark_logvol
 
     def logsignalrate_shared(self, sngls_info):
         """
@@ -1518,12 +1511,12 @@ class ExpFitStatistic(PhaseTDStatistic):
 
         if self.kwargs["chirp_mass"]:
             # chirp mass reweighting
-            if isinstance(self.curr_mchirp, numpy.ndarray):
-                mchirp = numpy.minimum(self.curr_mchirp, self.mcm)
+            if isinstance(self.curr_mchirp, np.ndarray):
+                mchirp = np.minimum(self.curr_mchirp, self.mcm)
             else:
                 # curr_mchirp will be a number
                 mchirp = min(self.curr_mchirp, self.mcm)
-            sr_factor += numpy.log((mchirp / 20.0) ** (11.0 / 3.0))
+            sr_factor += np.log((mchirp / 20.0) ** (11.0 / 3.0))
 
         if self.kwargs["kde"]:
             # KDE reweighting
@@ -1554,7 +1547,7 @@ class ExpFitStatistic(PhaseTDStatistic):
         ln_noise_rate -= self.benchmark_lograte
 
         # Basic signal rate: snr ** -4
-        ln_s = -4 * numpy.log(sngls["snr"] / self.ref_snr)
+        ln_s = -4 * np.log(sngls["snr"] / self.ref_snr)
         # Add in the feature-dependent terms to the signal rate
         ln_s += self.logsignalrate_shared((single_info,))
 
@@ -1630,10 +1623,10 @@ class ExpFitStatistic(PhaseTDStatistic):
             # dimensions for both phase and SNR
             n_ifos = len(self.hist_ifos)
             snr_range = (self.srbmax - self.srbmin) * self.swidth
-            hist_vol = noise_twindow * (2.0 * numpy.pi * snr_range) ** (n_ifos - 1)
+            hist_vol = noise_twindow * (2.0 * np.pi * snr_range) ** (n_ifos - 1)
             # Noise PDF is 1/volume, assuming a uniform distribution of noise
             # coincs
-            ln_noise_rate -= numpy.log(hist_vol)
+            ln_noise_rate -= np.log(hist_vol)
 
             # What is the signal pdf?
             stat = dict(s)
@@ -1694,11 +1687,11 @@ class ExpFitStatistic(PhaseTDStatistic):
         self._check_coinc_lim_subclass(allowed_names)
 
         if thresh <= self.min_stat:
-            return numpy.ones(len(s[0][1]["snglstat"])) * numpy.inf
+            return np.ones(len(s[0][1]["snglstat"])) * np.inf
 
         # Modify the sngls so that the pivot ifo snglstats are zero
         sngl_dict = {sngl[0]: sngl[1]["snglstat"] for sngl in s}
-        sngl_dict[limifo] = numpy.zeros(len(s[0][1]))
+        sngl_dict[limifo] = np.zeros(len(s[0][1]))
 
         # Noise rate calculated as normal. Because of the modification
         # above, this is the rank_stat_coinc noise rate calculation
@@ -1716,7 +1709,7 @@ class ExpFitStatistic(PhaseTDStatistic):
             if not self.has_hist:
                 self.get_hist()
             # Assume best-case scenario and use maximum signal rate
-            ln_s = numpy.log(self.hist_max * (self.min_snr / self.ref_snr) ** -4.0)
+            ln_s = np.log(self.hist_max * (self.min_snr / self.ref_snr) ** -4.0)
 
         # Shared info is the same as in the coinc calculation
         ln_s += self.logsignalrate_shared(s)
@@ -1761,10 +1754,10 @@ class ExpFitCombinedSNR(ExpFitStatistic):
         # for low-mass templates the exponential slope alpha \approx 6
         self.alpharef = 6.0
         self.single_increasing = True
-        self.single_dtype = numpy.float32
+        self.single_dtype = np.float32
 
         # Modifier to get a sensible value of the fit slope below threshold
-        self.alphabelow = float(self.kwargs.get("alpha_below_thresh", numpy.inf))
+        self.alphabelow = float(self.kwargs.get("alpha_below_thresh", np.inf))
 
     def single(self, trigs):
         """
@@ -1784,10 +1777,10 @@ class ExpFitCombinedSNR(ExpFitStatistic):
         logr_n = self.lognoiserate(trigs)
         _, _, thresh = self.find_fits(trigs)
         # shift by log of reference slope alpha
-        logr_n += -1.0 * numpy.log(self.alpharef)
+        logr_n += -1.0 * np.log(self.alpharef)
         # add threshold and rescale by reference slope
         stat = thresh - (logr_n / self.alpharef)
-        return numpy.array(stat, ndmin=1, dtype=numpy.float32)
+        return np.array(stat, ndmin=1, dtype=np.float32)
 
     def rank_stat_single(self, single_info):
         """

@@ -1,6 +1,6 @@
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc import cosmology
@@ -27,14 +27,14 @@ class TestFDTimeShift(unittest.TestCase):
         self.sample_rate = 4096
         self.seglen = 1
         ncycles = self.freq * self.seglen
-        t = numpy.linspace(
+        t = np.linspace(
             0,
-            ncycles * 2 * numpy.pi,
+            ncycles * 2 * np.pi,
             num=self.sample_rate * self.seglen,
             endpoint=False,
         )
         self.time_series = TimeSeries(t, delta_t=1.0 / self.sample_rate, epoch=0)
-        self.tdsinx = numpy.sin(self.time_series)
+        self.tdsinx = np.sin(self.time_series)
         self.fdsinx = self.tdsinx.to_frequencyseries()
 
     def _shift_and_ifft(self, fdsinx, tshift, fseries=None):
@@ -66,31 +66,31 @@ class TestFDTimeShift(unittest.TestCase):
         tshift = 1.0 / (4 * self.freq)
         tdshift = self._shift_and_ifft(fdsinx, -tshift, fseries=fseries)
         # check
-        comp = numpy.cos(self.time_series)
+        comp = np.cos(self.time_series)
         if tdshift.precision == "single":
             # cast to single
-            comp = comp.astype(numpy.float32)
-        self.assertTrue(numpy.isclose(tdshift, comp, atol=atol).all())
+            comp = comp.astype(np.float32)
+        self.assertTrue(np.isclose(tdshift, comp, atol=atol).all())
         # shift by +pi/2: should be the same as the -cosine
         tdshift = self._shift_and_ifft(fdsinx, tshift, fseries=fseries)
-        self.assertTrue(numpy.isclose(tdshift, -1 * comp, atol=atol).all())
+        self.assertTrue(np.isclose(tdshift, -1 * comp, atol=atol).all())
         # shift by a non-integer fraction of the period; we'll do this by
         # shifting by a prime number times dt / 3
         # forward:
         tshift = 193 * self.time_series.delta_t / 3.0
         tdshift = self._shift_and_ifft(fdsinx, tshift, fseries=fseries)
-        comp = numpy.sin(self.time_series - 2 * numpy.pi * self.freq * tshift)
+        comp = np.sin(self.time_series - 2 * np.pi * self.freq * tshift)
         if tdshift.precision == "single":
             # cast to single
-            comp = comp.astype(numpy.float32)
-        self.assertTrue(numpy.isclose(tdshift, comp, atol=atol).all())
+            comp = comp.astype(np.float32)
+        self.assertTrue(np.isclose(tdshift, comp, atol=atol).all())
         # backward:
         tdshift = self._shift_and_ifft(fdsinx, -tshift, fseries=fseries)
-        comp = numpy.sin(self.time_series + 2 * numpy.pi * self.freq * tshift)
+        comp = np.sin(self.time_series + 2 * np.pi * self.freq * tshift)
         if tdshift.precision == "single":
             # cast to single
-            comp = comp.astype(numpy.float32)
-        self.assertTrue(numpy.isclose(tdshift, comp, atol=atol).all())
+            comp = comp.astype(np.float32)
+        self.assertTrue(np.isclose(tdshift, comp, atol=atol).all())
 
     def test_fd_time_shift(self):
         """
@@ -102,7 +102,7 @@ class TestFDTimeShift(unittest.TestCase):
     def test_fd_time_shift32(self):
         """Tests the cython code using single precision."""
         # we need to increase the tolerance on isclose
-        self._test_apply_fd_time_shift(self.fdsinx.astype(numpy.complex64), atol=1e-4)
+        self._test_apply_fd_time_shift(self.fdsinx.astype(np.complex64), atol=1e-4)
 
     def test_fseries_time_shift(self):
         """
@@ -145,7 +145,7 @@ class TestRedshiftWaveform(unittest.TestCase):
 
     def _relative_l2_error(self, test, ref):
         """Returns relative L2 norm of ``test - ref``."""
-        return numpy.linalg.norm(test - ref) / numpy.linalg.norm(ref)
+        return np.linalg.norm(test - ref) / np.linalg.norm(ref)
 
     def _check_epochs(self, redshifted_hp, det_hp, err=0.01):
         """
@@ -155,7 +155,7 @@ class TestRedshiftWaveform(unittest.TestCase):
         errors. That may cause a failure when we compute the relative L2
         error, so we'll check that the epochs are close enough.
         """
-        isclose = numpy.isclose(
+        isclose = np.isclose(
             redshifted_hp.start_time,
             det_hp.start_time,
             rtol=0.0,

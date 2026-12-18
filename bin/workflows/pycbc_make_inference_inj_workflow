@@ -22,7 +22,7 @@ import logging
 import os
 import shlex
 
-import numpy
+import numpy as np
 
 from pycbc import add_common_pycbc_options, init_logging, results
 from pycbc.inject import InjectionSet
@@ -227,7 +227,7 @@ seed = opts.seed
 # loop over number of injecionts to be analyzed
 sub_workflows = []
 for num_inj in range(n_injections):
-    zpad = int(numpy.ceil(numpy.log10(n_injections)))
+    zpad = int(np.ceil(np.log10(n_injections)))
     label = f"Injection {str(num_inj + 1).zfill(zpad)}"
     event = label.lower().replace(" ", "_")
 
@@ -336,7 +336,7 @@ for num_inj in range(n_injections):
     )
 
     # build the summary page
-    zpad = int(numpy.ceil(numpy.log10(len(samples_files))))
+    zpad = int(np.ceil(np.log10(len(samples_files))))
     layout.two_column_layout(
         rdir.base,
         summary_files,

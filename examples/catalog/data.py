@@ -1,13 +1,13 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.catalog
 
 m = pycbc.catalog.Merger("GW170817", source="gwtc-1")
 
-fig, axs = pp.subplots(2, 1, sharex=True, sharey=True)
+fig, axs = plt.subplots(2, 1, sharex=True, sharey=True)
 for ifo, ax in zip(["L1", "H1"], axs, strict=True):
-    pp.sca(ax)
-    pp.title(ifo)
+    plt.sca(ax)
+    plt.title(ifo)
     # Retreive data around the BNS merger
     ts = m.strain(ifo).time_slice(m.time - 15, m.time + 6)
 
@@ -17,9 +17,9 @@ for ifo, ax in zip(["L1", "H1"], axs, strict=True):
     times, freqs, power = white.qtransform(
         0.01, logfsteps=200, qrange=(110, 110), frange=(20, 512)
     )
-    pp.pcolormesh(times, freqs, power**0.5, vmax=5)
+    plt.pcolormesh(times, freqs, power**0.5, vmax=5)
 
-pp.yscale("log")
-pp.ylabel("Frequency (Hz)")
-pp.xlabel("Time (s)")
-pp.show()
+plt.yscale("log")
+plt.ylabel("Frequency (Hz)")
+plt.xlabel("Time (s)")
+plt.show()

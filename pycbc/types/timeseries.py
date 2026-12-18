@@ -21,7 +21,9 @@ Provides a class representing a time series.
 import os as _os
 
 import h5py
-import numpy as _numpy
+
+# A private name, so that `import *` from this module doesn't export numpy
+import numpy as _numpy  # noqa: ICN001
 from igwn_segments import segment, segmentlist
 from scipy.io.wavfile import write as write_wav
 
@@ -1357,13 +1359,13 @@ class TimeSeries(Array):
 
     def plot(self, **kwds):
         """Basic plot of this time series"""
-        from matplotlib import pyplot
+        from matplotlib import pyplot as plt
 
         if self.kind == "real":
-            return pyplot.plot(self.sample_times, self, **kwds)
+            return plt.plot(self.sample_times, self, **kwds)
         if self.kind == "complex":
-            plot1 = pyplot.plot(self.sample_times, self.real(), **kwds)
-            plot2 = pyplot.plot(self.sample_times, self.imag(), **kwds)
+            plot1 = plt.plot(self.sample_times, self.real(), **kwds)
+            plot2 = plt.plot(self.sample_times, self.imag(), **kwds)
             return plot1, plot2
         return None
 

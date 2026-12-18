@@ -25,7 +25,7 @@
 This modules provides functions for formatting values into strings for display.
 """
 
-import numpy
+import numpy as np
 
 mjax_header = """
 <script type="text/x-mathjax-config">
@@ -59,7 +59,7 @@ def drop_trailing_zeros(num):
     return txt.removesuffix(".")
 
 
-def get_signum(val, err, max_sig=numpy.inf):
+def get_signum(val, err, max_sig=np.inf):
     """
     Given an error, returns a string for val formated to the appropriate
     number of significant figures.
@@ -196,10 +196,10 @@ def format_value(
     minus_err = abs(error)
     plus_err = minus_err if plus_error is None else abs(plus_error)
     error = min(minus_err, plus_err)
-    if value == 0.0 or abs(numpy.log10(value)) < use_scientific_notation:
+    if value == 0.0 or abs(np.log10(value)) < use_scientific_notation:
         conversion_factor = 0.0
     else:
-        conversion_factor = numpy.floor(numpy.log10(value))
+        conversion_factor = np.floor(np.log10(value))
     value = value * 10 ** (-conversion_factor)
     error = error * 10 ** (-conversion_factor)
     if conversion_factor == 0.0:

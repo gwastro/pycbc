@@ -18,7 +18,7 @@
 # Physics notation throughout; this module is expected to be removed soon.
 # ruff: noqa: N802, N803, N806, N816
 
-import numpy
+import numpy as np
 from numpy import log, sqrt
 from numpy import longdouble as float128
 from pycuda.elementwise import ElementwiseKernel
@@ -454,7 +454,7 @@ def imrphenomc_tmplt(**kwds):
     n = kmax + 1
     if not out:
         htilde = FrequencySeries(
-            zeros(n, dtype=numpy.complex128), delta_f=delta_f, copy=False
+            zeros(n, dtype=np.complex128), delta_f=delta_f, copy=False
         )
     else:
         if type(out) is not Array:

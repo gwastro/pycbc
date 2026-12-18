@@ -29,7 +29,7 @@ have burned in.
 import logging
 from abc import ABCMeta, abstractmethod
 
-import numpy
+import numpy as np
 from scipy.stats import ks_2samp
 
 from pycbc.io.record import get_vars_from_arg
@@ -113,13 +113,13 @@ def max_posterior(lnps_per_walker, dim):
     max_p = lnps_per_walker.max()
     criteria = max_p - dim / 2.0
     nwalkers, _ = lnps_per_walker.shape
-    burn_in_idx = numpy.empty(nwalkers, dtype=int)
-    is_burned_in = numpy.empty(nwalkers, dtype=bool)
+    burn_in_idx = np.empty(nwalkers, dtype=int)
+    is_burned_in = np.empty(nwalkers, dtype=bool)
     # find the first iteration in each chain where the logpost has exceeded
     # max_p - dim/2
     for ii in range(nwalkers):
         chain = lnps_per_walker[ii, :]
-        passedidx = numpy.where(chain >= criteria)[0]
+        passedidx = np.where(chain >= criteria)[0]
         is_burned_in[ii] = passedidx.size > 0
         if is_burned_in[ii]:
             burn_in_idx[ii] = passedidx[0]
@@ -149,8 +149,8 @@ def posterior_step(logposts, dim):
     if logposts.ndim > 1:
         raise ValueError("logposts must be a 1D array")
     criteria = dim / 2.0
-    dp = numpy.diff(logposts)
-    indices = numpy.where(dp >= criteria)[0]
+    dp = np.diff(logposts)
+    indices = np.where(dp >= criteria)[0]
     return indices[-1] + 1 if indices.size > 0 else 0
 
 
@@ -228,7 +228,7 @@ def evaluate_tests(burn_in_test, test_is_burned_in, test_burn_in_iter):
         :py:data:`NOT_BURNED_IN_ITER`.
 
     """
-    burn_in_iters = numpy.unique(list(test_burn_in_iter.values()))
+    burn_in_iters = np.unique(list(test_burn_in_iter.values()))
     burn_in_iters.sort()
     for ii in burn_in_iters:
         test_results = {
@@ -503,8 +503,8 @@ class MCMCBurnInTests(BaseBurnInTests):
         except AttributeError:
             nchains = sampler.nwalkers
         self.nchains = nchains
-        self.is_burned_in = numpy.zeros(self.nchains, dtype=bool)
-        self.burn_in_iteration = numpy.repeat(NOT_BURNED_IN_ITER, self.nchains)
+        self.is_burned_in = np.zeros(self.nchains, dtype=bool)
+        self.burn_in_iteration = np.repeat(NOT_BURNED_IN_ITER, self.nchains)
 
     def burn_in_index(self, filename):
         """The burn in index (retrieved from the iteration)."""
@@ -528,14 +528,14 @@ class MCMCBurnInTests(BaseBurnInTests):
     def posterior_step(self, filename):
         """Applies the posterior-step test."""
         logposts = self._getlogposts(filename)
-        burn_in_idx = numpy.array(
+        burn_in_idx = np.array(
             [posterior_step(logps, self._ndim) for logps in logposts]
         )
         # this test cannot determine when something will burn in
         # only when it was not burned in in the past
         test = "posterior_step"
         if test not in self.test_is_burned_in:
-            self.test_is_burned_in[test] = numpy.ones(self.nchains, dtype=bool)
+            self.test_is_burned_in[test] = np.ones(self.nchains, dtype=bool)
         # convert index to iterations
         self.test_burn_in_iteration[test] = self._index2iter(filename, burn_in_idx)
 
@@ -545,7 +545,7 @@ class MCMCBurnInTests(BaseBurnInTests):
         acls = self._getacls(filename, start_index=nsamples // 2)
         is_burned_in = nacl(nsamples, acls, self._nacls)
         # stack the burn in results into an nparams x nchains array
-        burn_in_per_chain = numpy.stack(list(is_burned_in.values())).all(axis=0)
+        burn_in_per_chain = np.stack(list(is_burned_in.values())).all(axis=0)
         # store
         test = "nacl"
         self.test_is_burned_in[test] = burn_in_per_chain
@@ -553,7 +553,7 @@ class MCMCBurnInTests(BaseBurnInTests):
             burn_in_iter = self.test_burn_in_iteration[test]
         except KeyError:
             # hasn't been stored yet
-            burn_in_iter = numpy.repeat(NOT_BURNED_IN_ITER, self.nchains)
+            burn_in_iter = np.repeat(NOT_BURNED_IN_ITER, self.nchains)
             self.test_burn_in_iteration[test] = burn_in_iter
         burn_in_iter[burn_in_per_chain] = self._index2iter(filename, nsamples // 2)
         # add the status for each parameter as additional information
@@ -570,11 +570,11 @@ class MCMCBurnInTests(BaseBurnInTests):
             # some tests (like halfchain) just store a single bool for all
             # chains
             tibi = {
-                t: r[ci] if isinstance(r, numpy.ndarray) else r
+                t: r[ci] if isinstance(r, np.ndarray) else r
                 for t, r in self.test_is_burned_in.items()
             }
             tbi = {
-                t: r[ci] if isinstance(r, numpy.ndarray) else r
+                t: r[ci] if isinstance(r, np.ndarray) else r
                 for t, r in self.test_burn_in_iteration.items()
             }
             is_burned_in, burn_in_iter = evaluate_tests(self.burn_in_test, tibi, tbi)
@@ -700,7 +700,7 @@ class EnsembleMCMCBurnInTests(BaseBurnInTests):
     def posterior_step(self, filename):
         """Applies the posterior-step test."""
         logposts = self._getlogposts(filename)
-        burn_in_idx = numpy.array(
+        burn_in_idx = np.array(
             [posterior_step(logps, self._ndim) for logps in logposts]
         )
         burn_in_iters = self._index2iter(filename, burn_in_idx)

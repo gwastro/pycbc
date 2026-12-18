@@ -13,7 +13,7 @@ and signal coincidences.
 import itertools
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc.detector
 
@@ -93,9 +93,9 @@ def combination_noise_rate(rates, slop):
         "underflows, use combination_noise_lograte "
         "instead"
     )
-    log_rates = {k: numpy.log(r) for (k, r) in rates.items()}
+    log_rates = {k: np.log(r) for (k, r) in rates.items()}
     # exp may underflow
-    return numpy.exp(combination_noise_lograte(log_rates, slop))
+    return np.exp(combination_noise_lograte(log_rates, slop))
 
 
 def combination_noise_lograte(log_rates, slop, dets=None):
@@ -123,8 +123,8 @@ def combination_noise_lograte(log_rates, slop, dets=None):
     """
     # multiply product of trigger rates by the overlap time
     allowed_area = multiifo_noise_coincident_area(list(log_rates), slop, dets=dets)
-    rateprod = numpy.sum(list(log_rates.values()), axis=0)
-    return numpy.log(allowed_area) + rateprod
+    rateprod = np.sum(list(log_rates.values()), axis=0)
+    return np.log(allowed_area) + rateprod
 
 
 def multiifo_noise_coincident_area(ifos, slop, dets=None):
@@ -160,13 +160,13 @@ def multiifo_noise_coincident_area(ifos, slop, dets=None):
             dets[ifos[0]].light_travel_time_to_detector(dets[ifos[1]]) + slop
         )
     elif n_ifos == 3:
-        tofs = numpy.zeros(n_ifos)
+        tofs = np.zeros(n_ifos)
         ifo2_num = []
 
         # calculate travel time between detectors (plus extra for timing error)
         # TO DO: allow for different timing errors between different detectors
         for i, ifo in enumerate(ifos):
-            ifo2_num.append(int(numpy.mod(i + 1, n_ifos)))
+            ifo2_num.append(int(np.mod(i + 1, n_ifos)))
             det0 = dets[ifo]
             det1 = dets[ifos[ifo2_num[i]]]
             tofs[i] = det0.light_travel_time_to_detector(det1) + slop
@@ -204,7 +204,7 @@ def multiifo_signal_coincident_area(ifos):
         allowed_area = 2 * det0.light_travel_time_to_detector(det1)
     elif n_ifos == 3:
         dets = {}
-        tofs = numpy.zeros(n_ifos)
+        tofs = np.zeros(n_ifos)
         ifo2_num = []
         # set up detector objects
         for ifo in ifos:
@@ -212,16 +212,16 @@ def multiifo_signal_coincident_area(ifos):
 
         # calculate travel time between detectors
         for i, ifo in enumerate(ifos):
-            ifo2_num.append(int(numpy.mod(i + 1, n_ifos)))
+            ifo2_num.append(int(np.mod(i + 1, n_ifos)))
             det0 = dets[ifo]
             det1 = dets[ifos[ifo2_num[i]]]
             tofs[i] = det0.light_travel_time_to_detector(det1)
 
         # calculate allowed area
-        phi_12 = numpy.arccos(
+        phi_12 = np.arccos(
             (tofs[0] ** 2 + tofs[1] ** 2 - tofs[2] ** 2) / (2 * tofs[0] * tofs[1])
         )
-        allowed_area = numpy.pi * tofs[0] * tofs[1] * numpy.sin(phi_12)
+        allowed_area = np.pi * tofs[0] * tofs[1] * np.sin(phi_12)
     else:
         raise NotImplementedError("Not able to deal with more than 3 ifos")
 

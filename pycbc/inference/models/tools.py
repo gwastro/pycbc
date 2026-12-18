@@ -3,8 +3,7 @@
 import logging
 from distutils.util import strtobool
 
-import numpy
-import numpy.random
+import numpy as np
 import tqdm
 from scipy import ndimage
 from scipy.interpolate import interp1d
@@ -36,11 +35,11 @@ def str_to_bool(sval):
 
 def draw_sample(loglr, size=None):
     """Draw a random index from a 1-d vector with loglr weights"""
-    x = numpy.random.uniform(size=size) if size else numpy.random.uniform()
+    x = np.random.uniform(size=size) if size else np.random.uniform()
     loglr = loglr - loglr.max()
-    cdf = numpy.exp(loglr).cumsum()
+    cdf = np.exp(loglr).cumsum()
     cdf /= cdf[-1]
-    return numpy.searchsorted(cdf, x)
+    return np.searchsorted(cdf, x)
 
 
 class DistMarg:
@@ -133,7 +132,7 @@ class DistMarg:
         self.vsamples = int(marginalize_vector_samples)
 
         # seeded from the global stream so numpy.random.seed still works
-        self._choice_rng = numpy.random.default_rng(numpy.random.randint(0, 2**63))
+        self._choice_rng = np.random.default_rng(np.random.randint(0, 2**63))
 
         self.marginalize_sky_initial_samples = int(
             float(marginalize_sky_initial_samples)
@@ -198,9 +197,9 @@ class DistMarg:
                 marginalize_distance_samples,
             )
             dmin, dmax = dprior.bounds["distance"]
-            dist_locs = numpy.linspace(dmin, dmax, int(marginalize_distance_samples))
+            dist_locs = np.linspace(dmin, dmax, int(marginalize_distance_samples))
             dist_weights = [dprior.pdf(distance=loc) for loc in dist_locs]
-            dist_weights = numpy.array(dist_weights)
+            dist_weights = np.array(dist_weights)
 
         # (2) prior is univariate and can be converted to distance
         elif marginalize_distance_param != "distance":
@@ -215,11 +214,11 @@ class DistMarg:
             v = dprior.rvs(int(1e8))
             d = dtrans.transform({pname: v[pname]})["distance"]
             d.sort()
-            cdf = numpy.arange(1, len(d) + 1) / len(d)
+            cdf = np.arange(1, len(d) + 1) / len(d)
             i = interp1d(d, cdf)
             dmin, dmax = d.min(), d.max()
             logger.info("Distance range %s-%s", dmin, dmax)
-            x = numpy.linspace(dmin, dmax, int(marginalize_distance_samples) + 1)
+            x = np.linspace(dmin, dmax, int(marginalize_distance_samples) + 1)
             xl, xr = x[:-1], x[1:]
             dist_locs = 0.5 * (xr + xl)
             dist_weights = i(xr) - i(xl)
@@ -368,7 +367,7 @@ class DistMarg:
         """
         try:
             p = self.current_params
-            set_scalar = numpy.isscalar(p["tc"])
+            set_scalar = np.isscalar(p["tc"])
         except (AttributeError, KeyError, TypeError, ValueError):
             set_scalar = False
 
@@ -474,13 +473,13 @@ class DistMarg:
         # Draw first which time sample
         tci = draw_sample(logweight, size=vsamples)
         # Second draw a subsample size offset so that all times are covered
-        tct = numpy.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=vsamples)
+        tct = np.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=vsamples)
         tc = tct + tci * snr.delta_t + float(snr.start_time) - dt
 
         # Update the current proposed times and the marginalization values
         # assumes uniform prior!
-        logw = -logweight[tci] + numpy.log(snr.delta_t / (tcmax - tcmin))
-        logw[(tc < tcmin) | (tc > tcmax)] = -numpy.inf
+        logw = -logweight[tci] + np.log(snr.delta_t / (tcmax - tcmin))
+        logw[(tc < tcmin) | (tc > tcmax)] = -np.inf
         self.marginalize_vector_params["tc"] = tc
         self.marginalize_vector_params["logw_partial"] = logw
 
@@ -507,17 +506,17 @@ class DistMarg:
         it on the ``-inf``.
         """
         lmax = logw.max()
-        cum = numpy.concatenate(([0.0], numpy.cumsum(numpy.exp(logw - lmax))))
+        cum = np.concatenate(([0.0], np.cumsum(np.exp(logw - lmax))))
         # an empty window draws from the whole series, so the arithmetic
         # stays finite, and is rejected on the last line
         empty = hi <= lo
-        lo = numpy.where(empty, 0, lo)
-        hi = numpy.where(empty, len(logw), hi)
+        lo = np.where(empty, 0, lo)
+        hi = np.where(empty, len(logw), hi)
         norm = cum[hi] - cum[lo]
         target = cum[lo] + rng.random(len(lo)) * norm
-        idx = numpy.clip(numpy.searchsorted(cum, target) - 1, 0, len(logw) - 1)
-        mass = (logw[idx] - lmax) - numpy.log(norm)
-        return idx, numpy.where(empty, -numpy.inf, mass)
+        idx = np.clip(np.searchsorted(cum, target) - 1, 0, len(logw) - 1)
+        mass = (logw[idx] - lmax) - np.log(norm)
+        return idx, np.where(empty, -np.inf, mass)
 
     @staticmethod
     def _ellipse_slice(smat, dt12):
@@ -531,7 +530,7 @@ class DistMarg:
         quad = smat[1, 1]
         lin = 2.0 * smat[0, 1] * dt12
         disc = lin * lin - 4.0 * quad * (smat[0, 0] * dt12 * dt12 - 1.0)
-        root = numpy.sqrt(numpy.maximum(disc, 0.0))
+        root = np.sqrt(np.maximum(disc, 0.0))
         return -lin / (2.0 * quad), root / (2.0 * quad), disc <= 0.0
 
     def _draw_second_delay(self, third, smat, epoch, t_off, dt12):
@@ -546,35 +545,35 @@ class DistMarg:
         mid, half, invalid = self._ellipse_slice(smat, dt12)
         # a sample whose slice has no width is already invalid; this only
         # keeps the divisions below finite until it is dropped
-        half = numpy.maximum(half, 1e-300)
+        half = np.maximum(half, 1e-300)
 
         snr, logl = third
         base, delta = float(snr.start_time - epoch), float(snr.delta_t)
         ncell = len(logl)
         # the slice, as a window of this detector's arrival times
-        lo = numpy.clip(
-            numpy.floor((t_off - mid - half - base) / delta), 0, ncell
-        ).astype(int)
-        hi = numpy.clip(
-            numpy.ceil((t_off - mid + half - base) / delta) + 1, 0, ncell
-        ).astype(int)
+        lo = np.clip(np.floor((t_off - mid - half - base) / delta), 0, ncell).astype(
+            int
+        )
+        hi = np.clip(np.ceil((t_off - mid + half - base) / delta) + 1, 0, ncell).astype(
+            int
+        )
         cell, logq = self._draw_in_cells(logl, lo, hi, self._choice_rng)
 
         # where the drawn cell sits on the slice, and half a cell, both in
         # units of the half width, which is what the arcsine takes
         centre = (t_off - (base + cell * delta) - mid) / half
         step = delta / (2.0 * half)
-        edge_lo = numpy.arcsin(numpy.clip(centre - step, -1.0, 1.0))
-        edge_hi = numpy.arcsin(numpy.clip(centre + step, -1.0, 1.0))
+        edge_lo = np.arcsin(np.clip(centre - step, -1.0, 1.0))
+        edge_hi = np.arcsin(np.clip(centre + step, -1.0, 1.0))
         # arcsine is monotone and the step is positive, so hi >= lo always
-        mass = (edge_hi - edge_lo) / numpy.pi
-        invalid |= ~(mass > 0) | ~numpy.isfinite(logq)
-        safe = numpy.maximum(mass, 1e-300)
+        mass = (edge_hi - edge_lo) / np.pi
+        invalid |= ~(mass > 0) | ~np.isfinite(logq)
+        safe = np.maximum(mass, 1e-300)
 
         theta = edge_lo + self._choice_rng.random(len(dt12)) * (edge_hi - edge_lo)
-        dt13 = mid + half * numpy.sin(theta)
+        dt13 = mid + half * np.sin(theta)
         # q = (sh_j / W) p(dt13) / P_j  =>  p/q = W P_j / sh_j
-        dens = logq - numpy.log(safe)
+        dens = logq - np.log(safe)
         return dt13, dens, invalid
 
     def analytic_sky_draw(self, snrs, ifos, vsamples):
@@ -608,11 +607,11 @@ class DistMarg:
                 i: Detector(i, reference_time=0.5 * (tcmin + tcmax)) for i in self.data
             }
             # tc is sampled at the geocentre or in a detector's frame
-            self._sky_refloc = numpy.zeros(3)
+            self._sky_refloc = np.zeros(3)
             if self.tc_ref_frame != "geocentric":
-                self._sky_refloc = numpy.asarray(Detector(self.tc_ref_frame).location)
+                self._sky_refloc = np.asarray(Detector(self.tc_ref_frame).location)
         dets = self._sky_detectors
-        loc = {i: numpy.asarray(d.location) for i, d in dets.items()}
+        loc = {i: np.asarray(d.location) for i, d in dets.items()}
         refloc = self._sky_refloc / C_SI
         gmst = next(iter(dets.values())).gmst_estimate(0.5 * (tcmin + tcmax))
 
@@ -633,12 +632,12 @@ class DistMarg:
 
         order = sorted(ifos, key=lambda i: -series[i][1].max())
         ndet = len(order)
-        log_tcspan = numpy.log(tcmax - tcmin)
+        log_tcspan = np.log(tcmax - tcmin)
 
         snr0, logl0 = series[order[0]]
         delta0 = float(snr0.delta_t)
         l0max = logl0.max()
-        shifted0 = numpy.exp(logl0 - l0max)
+        shifted0 = np.exp(logl0 - l0max)
         i0 = draw_sample(logl0, size=vsamples)
         # times below are offsets from this epoch: a double resolves an
         # absolute GPS time only to 2.4e-7 s
@@ -647,8 +646,8 @@ class DistMarg:
         t_off = i0 * delta0 + self._choice_rng.uniform(
             -delta0 / 2.0, delta0 / 2.0, vsamples
         )
-        dens = (logl0[i0] - l0max) - numpy.log(shifted0.sum()) - numpy.log(delta0)
-        invalid = numpy.zeros(vsamples, dtype=bool)
+        dens = (logl0[i0] - l0max) - np.log(shifted0.sum()) - np.log(delta0)
+        invalid = np.zeros(vsamples, dtype=bool)
 
         if ndet == 1:
             # no delay to invert, so the sky comes from the prior and only
@@ -656,11 +655,11 @@ class DistMarg:
             ra = self.marginalized_vector_priors["ra"].rvs(size=vsamples)["ra"]
             dec = self.marginalized_vector_priors["dec"].rvs(size=vsamples)["dec"]
             lon = ra - gmst
-            nhat = numpy.array(
+            nhat = np.array(
                 [
-                    numpy.cos(dec) * numpy.cos(lon),
-                    numpy.cos(dec) * numpy.sin(lon),
-                    numpy.sin(dec),
+                    np.cos(dec) * np.cos(lon),
+                    np.cos(dec) * np.sin(lon),
+                    np.sin(dec),
                 ]
             )
             logw = -log_tcspan - dens
@@ -669,7 +668,7 @@ class DistMarg:
             # pseudo-inverse of the baselines turns a delay pair back into
             # the component of the direction they fix
             baselines = [loc[order[0]] - loc[i] for i in order[1:3]]
-            mpinv = numpy.linalg.pinv(numpy.vstack(baselines))
+            mpinv = np.linalg.pinv(np.vstack(baselines))
             t12max = dets[order[0]].light_travel_time_to_detector(dets[order[1]])
 
             snr1, logl1 = series[order[1]]
@@ -677,11 +676,11 @@ class DistMarg:
             delta1 = float(snr1.delta_t)
             # the second detector's arrival lies within one light crossing
             # of the first; a cell is in the window if it overlaps it at all
-            lo1 = numpy.clip(
-                numpy.floor((t_off - t12max - base1) / delta1), 0, len(logl1)
+            lo1 = np.clip(
+                np.floor((t_off - t12max - base1) / delta1), 0, len(logl1)
             ).astype(int)
-            hi1 = numpy.clip(
-                numpy.ceil((t_off + t12max - base1) / delta1) + 1, 0, len(logl1)
+            hi1 = np.clip(
+                np.ceil((t_off + t12max - base1) / delta1) + 1, 0, len(logl1)
             ).astype(int)
             i1, mass1 = self._draw_in_cells(logl1, lo1, hi1, self._choice_rng)
             t_two = (
@@ -689,53 +688,53 @@ class DistMarg:
                 + i1 * delta1
                 + self._choice_rng.uniform(-delta1 / 2.0, delta1 / 2.0, vsamples)
             )
-            dens1 = mass1 - numpy.log(delta1)
+            dens1 = mass1 - np.log(delta1)
             dens += dens1
             dt12 = t_off - t_two
-            invalid |= ~numpy.isfinite(dens1) | (numpy.abs(dt12) > t12max)
+            invalid |= ~np.isfinite(dens1) | (np.abs(dt12) > t12max)
 
             branch_corr = 0.0
             if ndet == 2:
                 # one delay leaves the azimuth about the baseline free, and
                 # the isotropic prior is uniform in it
-                dhat = baselines[0] / numpy.linalg.norm(baselines[0])
-                uvec = numpy.cross(dhat, [0.0, 0.0, 1.0])
-                uvec = uvec / numpy.linalg.norm(uvec)
-                vvec = numpy.cross(dhat, uvec)
+                dhat = baselines[0] / np.linalg.norm(baselines[0])
+                uvec = np.cross(dhat, [0.0, 0.0, 1.0])
+                uvec = uvec / np.linalg.norm(uvec)
+                vvec = np.cross(dhat, uvec)
                 # clipped for samples already marked invalid
-                cos_t = numpy.clip(-dt12 / t12max, -1.0, 1.0)
-                sin_t = numpy.sqrt(1.0 - cos_t * cos_t)
-                az = self._choice_rng.uniform(0, 2 * numpy.pi, vsamples)
+                cos_t = np.clip(-dt12 / t12max, -1.0, 1.0)
+                sin_t = np.sqrt(1.0 - cos_t * cos_t)
+                az = self._choice_rng.uniform(0, 2 * np.pi, vsamples)
                 nhat = cos_t * dhat[:, None] + sin_t * (
-                    numpy.cos(az) * uvec[:, None] + numpy.sin(az) * vvec[:, None]
+                    np.cos(az) * uvec[:, None] + np.sin(az) * vvec[:, None]
                 )
             else:
-                normal = numpy.cross(*baselines)
-                e3 = normal / numpy.linalg.norm(normal)
+                normal = np.cross(*baselines)
+                e3 = normal / np.linalg.norm(normal)
                 dt13, dens2, bad2 = self._draw_second_delay(
                     series[order[2]], C_SI**2.0 * (mpinv.T @ mpinv), epoch, t_off, dt12
                 )
                 dens += dens2
                 invalid |= bad2
-                npar = mpinv @ (-C_SI * numpy.vstack([dt12, dt13]))
-                perp = numpy.sqrt(numpy.clip(1.0 - (npar * npar).sum(0), 0.0, None))
+                npar = mpinv @ (-C_SI * np.vstack([dt12, dt13]))
+                perp = np.sqrt(np.clip(1.0 - (npar * npar).sum(0), 0.0, None))
                 # The delays fix the direction up to a reflection in the
                 # detector plane. Draw only among the roots whose tc is in
                 # the prior, and halve the weight when only one is.
                 loc0 = loc[order[0]] / C_SI - refloc
                 centre = t_off + loc0 @ npar
                 swing = perp * (loc0 @ e3)
-                pair = numpy.stack([centre + swing, centre - swing])
+                pair = np.stack([centre + swing, centre - swing])
                 ok_up, ok_dn = (pair >= tcmin - epoch_t) & (pair <= tcmax - epoch_t)
                 both = ok_up & ok_dn
                 invalid |= ~(ok_up | ok_dn)
-                up = numpy.where(both, self._choice_rng.random(vsamples) < 0.5, ok_up)
-                nhat = npar + numpy.where(up, perp, -perp) * e3[:, None]
-                branch_corr = numpy.where(both, 0.0, -numpy.log(2.0))
-            logw = -log_tcspan - numpy.log(2.0 * t12max) - dens + branch_corr
+                up = np.where(both, self._choice_rng.random(vsamples) < 0.5, ok_up)
+                nhat = npar + np.where(up, perp, -perp) * e3[:, None]
+                branch_corr = np.where(both, 0.0, -np.log(2.0))
+            logw = -log_tcspan - np.log(2.0 * t12max) - dens + branch_corr
 
-        dec = numpy.arcsin(numpy.clip(nhat[2], -1.0, 1.0))
-        ra = numpy.mod(numpy.arctan2(nhat[1], nhat[0]) + gmst, 2 * numpy.pi)
+        dec = np.arcsin(np.clip(nhat[2], -1.0, 1.0))
+        ra = np.mod(np.arctan2(nhat[1], nhat[0]) + gmst, 2 * np.pi)
         if ndet > 1:
             # the delays were drawn for an isotropic sky, of density
             # cos(dec) / 4pi in (ra, dec); reweight to the prior
@@ -744,7 +743,7 @@ class DistMarg:
                 logw
                 + sky["ra"].logpdf(ra=ra)
                 + sky["dec"].logpdf(dec=dec)
-                - numpy.log(numpy.cos(dec) / (4 * numpy.pi))
+                - np.log(np.cos(dec) / (4 * np.pi))
             )
 
         fplus, fcross, delay = {}, {}, {}
@@ -756,12 +755,12 @@ class DistMarg:
         tc_off = t_off - delay[order[0]] - refloc @ nhat
         outside = (tc_off < tcmin - epoch_t) | (tc_off > tcmax - epoch_t)
         tc = epoch_t + tc_off
-        logw = numpy.where(invalid | outside, -numpy.inf, logw)
-        if not numpy.isfinite(logw).any():
+        logw = np.where(invalid | outside, -np.inf, logw)
+        if not np.isfinite(logw).any():
             return False
 
         self.snr_params = ["tc", "ra", "dec"]
-        self.sample_idx = numpy.arange(vsamples)
+        self.sample_idx = np.arange(vsamples)
         self.precalc_antenna_factors = fplus, fcross, delay
         self.marginalize_vector_params["tc"] = tc
         self.marginalize_vector_params["dec"] = dec
@@ -800,7 +799,7 @@ class DistMarg:
 
         # No good SNR peaks, go with prior draw
         if len(ifos) == 0:
-            self.marginalize_vector_params["logw_partial"] = numpy.zeros(vsamples)
+            self.marginalize_vector_params["logw_partial"] = np.zeros(vsamples)
             return None
 
         def make_init():
@@ -818,7 +817,7 @@ class DistMarg:
             dts = []
             for i in range(len(ifos) - 1):
                 dt = d[ifos[0]].time_delay_from_detector(d[ifos[i + 1]], ra, dec, tcave)
-                dt = numpy.rint(dt / snrs[ifos[0]].delta_t)
+                dt = np.rint(dt / snrs[ifos[0]].delta_t)
                 dts.append(dt)
 
             fp, fc, dtc = {}, {}, {}
@@ -829,7 +828,7 @@ class DistMarg:
             # time delay from geocenter to the frame tc is sampled in
             refframe = self.tc_ref_frame
             if refframe == "geocentric":
-                dtref = numpy.zeros(len(ra))
+                dtref = np.zeros(len(ra))
             else:
                 dtref = Detector(refframe, reference_time=tcave)
                 dtref = dtref.time_delay_from_earth_center(ra, dec, tcave)
@@ -841,7 +840,7 @@ class DistMarg:
                 dmap[t].append(i)
 
             if len(ifos) == 1:
-                dmap[()] = numpy.arange(0, size, 1).astype(int)
+                dmap[()] = np.arange(0, size, 1).astype(int)
 
             # Sky prior by bin
             bin_prior = {t: len(dmap[t]) / size for t in dmap}
@@ -901,7 +900,7 @@ class DistMarg:
         ti = []
         ix = []
         wi = []
-        rand = numpy.random.uniform(0, 1, size=vsamples)
+        rand = np.random.uniform(0, 1, size=vsamples)
         for i in range(vsamples):
             t = tuple(x[i] for x in dx)
             if t in dmap:
@@ -919,12 +918,12 @@ class DistMarg:
             louder = [ifo for ifo in ifos if ifo != quietest]
             return self.draw_sky_times(snrs, size=size, ifos=louder)
         if len(ix) < 0.05 * vsamples:
-            self.marginalize_vector_params["logw_partial"] = numpy.zeros(vsamples)
+            self.marginalize_vector_params["logw_partial"] = np.zeros(vsamples)
             return None
 
         # fill back to fixed size with repeat samples
         # sample order is random, so this should be OK statistically
-        ix = numpy.resize(numpy.array(ix, dtype=int), vsamples)
+        ix = np.resize(np.array(ix, dtype=int), vsamples)
         self.sample_idx = ix
         self.precalc_antenna_factors = fp, fc, dtc
         resize_factor = len(ti) / vsamples
@@ -934,11 +933,11 @@ class DistMarg:
         dtc = {ifo: dtc[ifo][ix] for ifo in dtc}
         dtref = dtref[ix]
 
-        ti = numpy.resize(numpy.array(ti, dtype=int), vsamples)
-        wi = numpy.resize(numpy.array(wi), vsamples)
+        ti = np.resize(np.array(ti, dtype=int), vsamples)
+        wi = np.resize(np.array(wi), vsamples)
 
         # Second draw a subsample size offset so that all times are covered
-        tct = numpy.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=len(ti))
+        tct = np.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=len(ti))
 
         # convert from the reference ifo's time to the frame tc is sampled in
         tc = (
@@ -956,11 +955,11 @@ class DistMarg:
         # uniform tc prior.
         logw_sky = (
             -mcweight[ti]
-            + numpy.log(wi)
-            + numpy.log(sref.delta_t / (tcmax - tcmin))
-            + numpy.log(resize_factor)
+            + np.log(wi)
+            + np.log(sref.delta_t / (tcmax - tcmin))
+            + np.log(resize_factor)
         )
-        logw_sky[(tc < tcmin) | (tc > tcmax)] = -numpy.inf
+        logw_sky[(tc < tcmin) | (tc > tcmax)] = -np.inf
 
         self.marginalize_vector_params["tc"] = tc
         self.marginalize_vector_params["ra"] = ra
@@ -1076,10 +1075,10 @@ class DistMarg:
                 self.peak_lock_peak_snr[ifo] = float(peak_snr)
 
                 if peak_snr > peak_lock_snr:
-                    target = peak_snr**2.0 / 2.0 - numpy.log(peak_lock_ratio)
+                    target = peak_snr**2.0 / 2.0 - np.log(peak_lock_ratio)
                     target = (target * 2.0) ** 0.5
 
-                    region = numpy.where(abs(z) > target)[0]
+                    region = np.where(abs(z) > target)[0]
                     ts = times[region[0]] - peak_lock_region / sample_rate
                     te = times[region[-1]] + peak_lock_region / sample_rate
                     self.tstart[ifo] = ts
@@ -1173,16 +1172,16 @@ class DistMarg:
         delta_t = self.peak_lock_search_decimate / rate
         num = int(self.peak_lock_search_samples / self.peak_lock_search_decimate)
         start = locked - self.peak_lock_search_samples / rate / 2.0
-        series = abs(numpy.array(self.coarse_series(ifo, wfs, start, delta_t, num)))
+        series = abs(np.array(self.coarse_series(ifo, wfs, start, delta_t, num)))
 
         # the peak rarely sits on a coarse sample, and its neighbours say
         # where between them it does
-        i = int(numpy.argmax(series))
+        i = int(np.argmax(series))
         if 0 < i < len(series) - 1:
             a, b, c = series[i - 1], series[i], series[i + 1]
             curve = a - 2.0 * b + c
             if curve < 0:
-                i += numpy.clip(0.5 * (a - c) / curve, -0.5, 0.5)
+                i += np.clip(0.5 * (a - c) / curve, -0.5, 0.5)
         elif not getattr(self, "peak_lock_edge_warned", False):
             # the edge is still the best guess, so the region goes there
             logger.warning(
@@ -1272,7 +1271,7 @@ class DistMarg:
         reset here, once per point.
         """
         super().update(**params)
-        self.marginalize_vector_weights = -numpy.log(self.vsamples)
+        self.marginalize_vector_weights = -np.log(self.vsamples)
 
     def reconstruct(self, rec=None, seed=None, set_loglr=None):
         """
@@ -1280,7 +1279,7 @@ class DistMarg:
         of this class.
         """
         if seed is not None:
-            numpy.random.seed(seed)
+            np.random.seed(seed)
 
         if rec is None:
             rec = {}
@@ -1311,7 +1310,7 @@ class DistMarg:
             self.reconstruct_distance = True
             _, weights = self.distance_marginalization
             loglr = get_loglr()
-            xl = draw_sample(loglr + numpy.log(weights))
+            xl = draw_sample(loglr + np.log(weights))
             rec["distance"] = self.dist_locs[xl]
             self.reconstruct_distance = False
 
@@ -1319,9 +1318,9 @@ class DistMarg:
             logger.debug("Reconstruct phase")
             self.reconstruct_phase = True
             s, h = get_loglr()
-            phasev = numpy.linspace(0, numpy.pi * 2.0, int(1e4), endpoint=False)
+            phasev = np.linspace(0, np.pi * 2.0, int(1e4), endpoint=False)
             # This assumes that the template was conjugated in inner products
-            loglr = (numpy.exp(-2.0j * phasev) * s).real + h
+            loglr = (np.exp(-2.0j * phasev) * s).real + h
             xl = draw_sample(loglr)
             rec["coa_phase"] = phasev[xl]
             self.reconstruct_phase = False
@@ -1376,15 +1375,15 @@ def setup_distance_marg_interpolant(
     pad = 8
 
     def axis(vmin, vmax, num):
-        step = numpy.log(vmax / vmin) / (num - 1)
-        return numpy.log(vmin) + step * numpy.arange(-pad, num + pad), step
+        step = np.log(vmax / vmin) / (num - 1)
+        return np.log(vmin) + step * np.arange(-pad, num + pad), step
 
     log_shr, dlog_shr = axis(shr_min, shr_max, density[0])
     log_hhr, dlog_hhr = axis(hhr_min, hhr_max, density[1])
-    lvals = numpy.zeros((len(log_shr), len(log_hhr)))
+    lvals = np.zeros((len(log_shr), len(log_hhr)))
     logger.info("Setup up likelihood interpolator")
-    for i, sh in enumerate(tqdm.tqdm(numpy.exp(log_shr))):
-        for j, hh in enumerate(numpy.exp(log_hhr)):
+    for i, sh in enumerate(tqdm.tqdm(np.exp(log_shr))):
+        for j, hh in enumerate(np.exp(log_hhr)):
             lvals[i, j] = marginalize_likelihood(
                 sh, hh, distance=dist_marg, phase=phase
             )
@@ -1406,13 +1405,13 @@ def setup_distance_marg_interpolant(
     def interp_wrapper(x, y, bounds_check=True):
         k = None
         # a zero-dimensional array is a single point but is not a float
-        scalar = numpy.ndim(x) == 0
+        scalar = np.ndim(x) == 0
         if bounds_check:
             if scalar:
                 if x > shr_max or x < shr_min or y > hhr_max or y < hhr_min:
                     if not warned[0]:
                         warn_out_of_range()
-                    return -numpy.inf
+                    return -np.inf
             else:
                 k = (x > shr_max) | (x < shr_min)
                 k = k | (y > hhr_max) | (y < hhr_min)
@@ -1422,14 +1421,14 @@ def setup_distance_marg_interpolant(
 
         # clipped before the log: sh can be negative without phase
         # marginalization, and the mask does not overwrite a nan
-        index = numpy.empty((2, numpy.size(x)))
-        index[0] = (numpy.log(numpy.clip(x, shr_min, shr_max)) - log_shr[0]) / dlog_shr
-        index[1] = (numpy.log(numpy.clip(y, hhr_min, hhr_max)) - log_hhr[0]) / dlog_hhr
+        index = np.empty((2, np.size(x)))
+        index[0] = (np.log(np.clip(x, shr_min, shr_max)) - log_shr[0]) / dlog_shr
+        index[1] = (np.log(np.clip(y, hhr_min, hhr_max)) - log_hhr[0]) / dlog_hhr
         v = ndimage.map_coordinates(
             coeffs, index, order=3, mode="nearest", prefilter=False
         )
         if k is not None:
-            v[k] = -numpy.inf
+            v[k] = -np.inf
         # marginalize_likelihood tells a point from a vector by asking for
         # a float; a length-one array goes through the weight instead
         if scalar:
@@ -1493,13 +1492,13 @@ def marginalize_likelihood(
         The marginalized loglikehood ratio
 
     """
-    if distance and not interpolator and not numpy.isscalar(sh):
+    if distance and not interpolator and not np.isscalar(sh):
         raise ValueError(
             "Cannot do vector marginalization and distance at the same time"
         )
 
     if logw is None:
-        logw = 0 if isinstance(hh, float) else -numpy.log(len(sh))
+        logw = 0 if isinstance(hh, float) else -np.log(len(sh))
 
     if return_complex:
         pass
@@ -1521,14 +1520,14 @@ def marginalize_likelihood(
             dist_rescale, dist_weights = distance
             sh = sh * dist_rescale
             hh = hh * dist_rescale**2.0
-            logw = numpy.log(dist_weights)
+            logw = np.log(dist_weights)
 
         if return_complex:
             return sh, -0.5 * hh
 
         # Apply the phase marginalization
         if phase:
-            sh = numpy.log(i0e(sh)) + sh
+            sh = np.log(i0e(sh)) + sh
 
         # Calculate loglikelihood ratio
         vloglr = sh - 0.5 * hh
@@ -1545,13 +1544,13 @@ def marginalize_likelihood(
             # how many of the drawn points carry the answer: low against
             # the number drawn means it rests on a handful of them
             lw = vloglr + logw
-            w = numpy.exp(lw - lw.max())
+            w = np.exp(lw - lw.max())
             logger.info(
                 "vector marginalization: %.0f effective of %d",
-                w.sum() ** 2.0 / numpy.vdot(w, w),
+                w.sum() ** 2.0 / np.vdot(w, w),
                 len(w),
             )
-        vloglr = float(logsumexp(vloglr, b=numpy.exp(logw)))
+        vloglr = float(logsumexp(vloglr, b=np.exp(logw)))
 
     if return_peak:
         return vloglr, maxv, maxl

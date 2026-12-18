@@ -29,7 +29,7 @@ import logging
 import os
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib import rc
 
@@ -76,12 +76,12 @@ def calculate_contours(opts, new_snrs=None):
         cont_value = -1
 
     # Get SNR values for contours
-    snr_low_vals = numpy.arange(1, 30, 0.1)
-    snr_high_vals = numpy.arange(30, 500, 1)
-    snr_vals = numpy.asarray(list(snr_low_vals) + list(snr_high_vals))
+    snr_low_vals = np.arange(1, 30, 0.1)
+    snr_high_vals = np.arange(30, 500, 1)
+    snr_vals = np.asarray(list(snr_low_vals) + list(snr_high_vals))
 
     # Initialise contours
-    contours = numpy.zeros([len(new_snrs), len(snr_vals)], dtype=numpy.float64)
+    contours = np.zeros([len(new_snrs), len(snr_vals)], dtype=np.float64)
 
     # Loop over SNR values and calculate chisq variable needed
     for j, snr in enumerate(snr_vals):
@@ -250,7 +250,7 @@ found_trigs_slides = ppu.extract_trig_properties(
 )
 found_trigs = {}
 for key in keys:
-    found_trigs[key] = numpy.concatenate(
+    found_trigs[key] = np.concatenate(
         [found_trigs_slides[key][slide_id][:] for slide_id in slide_dict]
     )
 
@@ -272,7 +272,7 @@ if len(keys) == 3:
 
 # Single detector chi-squares are initialized to 0: we floor possible
 # remaining 0s to 0.005 to avoid asking for logarithms of 0 in the plot
-numpy.putmask(found_trigs[y_key], found_trigs[y_key] == 0, 0.005)
+np.putmask(found_trigs[y_key], found_trigs[y_key] == 0, 0.005)
 
 # Generate plots
 logger.info("Plotting...")

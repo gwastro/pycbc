@@ -29,13 +29,13 @@ import ast
 import logging
 import shlex
 
-import numpy
+import numpy as np
 
 # eryn 1.2.6 uses numpy aliases removed in numpy 2.0; restore them.
-if not hasattr(numpy, "in1d"):
-    numpy.in1d = numpy.isin  # noqa: NPY201
-if not hasattr(numpy, "trapz"):
-    numpy.trapz = numpy.trapezoid  # noqa: NPY201
+if not hasattr(np, "in1d"):
+    np.in1d = np.isin  # noqa: NPY201
+if not hasattr(np, "trapz"):
+    np.trapz = np.trapezoid  # noqa: NPY201
 
 import eryn.moves as eryn_moves
 from eryn.ensemble import EnsembleSampler
@@ -93,8 +93,8 @@ class _ErynPrior:
 
     def logpdf(self, x):
         """Returns the log prior for each of the ``N`` rows of ``x``."""
-        x = numpy.atleast_2d(x)
-        return numpy.array([models._call_global_model_logprior(row) for row in x])
+        x = np.atleast_2d(x)
+        return np.array([models._call_global_model_logprior(row) for row in x])
 
     def rvs(self, size=1):
         """
@@ -108,11 +108,11 @@ class _ErynPrior:
             shape = tuple(int(s) for s in size)
         else:
             shape = (int(size),)
-        nsamples = int(numpy.prod(shape))
+        nsamples = int(np.prod(shape))
         draws = self.model.prior_rvs(size=nsamples)
         if self.model.sampling_transforms is not None:
             draws = self.model.sampling_transforms.apply(draws)
-        out = numpy.zeros((nsamples, self.ndim))
+        out = np.zeros((nsamples, self.ndim))
         for i, param in enumerate(self.model.sampling_params):
             out[:, i] = draws[param]
         return out.reshape((*shape, self.ndim))
@@ -185,7 +185,7 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
             raise ValueError("must provide either ntemps/Tmax or betas")
         tempering_kwargs = {"adaptive": adaptive}
         if betas is not None:
-            tempering_kwargs["betas"] = numpy.asarray(betas, dtype=float)
+            tempering_kwargs["betas"] = np.asarray(betas, dtype=float)
         else:
             if ntemps is not None:
                 tempering_kwargs["ntemps"] = int(ntemps)
@@ -217,7 +217,7 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         )
         self.nwalkers = nwalkers
         self._ntemps = self._sampler.ntemps
-        self._starting_betas = numpy.asarray(
+        self._starting_betas = np.asarray(
             self._sampler.temperature_control.betas, dtype=float
         ).copy()
         self._moves_labels = moves_labels if moves_labels is not None else "StretchMove"
@@ -268,16 +268,16 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         betas = self._sampler.get_betas()
         if betas is None:
             # no history stored (single temperature); use a constant ladder
-            betas = numpy.ones((self.niterations, self.ntemps))
+            betas = np.ones((self.niterations, self.ntemps))
         # eryn stores betas as niterations x ntemps
-        return numpy.asarray(betas).transpose()
+        return np.asarray(betas).transpose()
 
     def _initial_state(self, betas=None):
         """Builds an eryn ``State`` from the current ``_p0`` positions."""
         # _p0 is ntemps x nwalkers x ndim; eryn wants an extra leaf axis
-        coords = self._p0[:, :, numpy.newaxis, :]
+        coords = self._p0[:, :, np.newaxis, :]
         if betas is None:
-            betas = numpy.asarray(
+            betas = np.asarray(
                 self._sampler.temperature_control.betas, dtype=float
             ).copy()
         return State({BRANCH: coords}, betas=betas)
@@ -332,7 +332,7 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         # niterations x ntemps x nwalkers -> ntemps x nwalkers x niterations
         logl = self._sampler.get_log_like().transpose((1, 2, 0))
         logp = self._sampler.get_log_prior().transpose((1, 2, 0))
-        logjacobian = numpy.zeros(logp.shape)
+        logjacobian = np.zeros(logp.shape)
         return {"loglikelihood": logl, "logprior": logp, "logjacobian": logjacobian}
 
     def set_state_from_file(self, filename):
@@ -340,9 +340,9 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
         with self.io(filename, "r") as fp:
             rstate = fp.read_random_state()
             betas = fp.read_betas(iteration=-1)
-        numpy.random.set_state(rstate)
+        np.random.set_state(rstate)
         # restore the ladder and re-seed the state from _p0 (set by set_p0)
-        betas = numpy.asarray(betas, dtype=float)
+        betas = np.asarray(betas, dtype=float)
         self._sampler.temperature_control.betas = betas.copy()
         self._state = self._initial_state(betas=betas.copy())
 
@@ -481,7 +481,7 @@ class ErynSampler(EnsembleSupport, BaseMCMC, BaseSampler):
             optargs["Tmax"] = tmax
         betas = get_optional_arg_from_config(cp, section, "betas")
         if betas is not None:
-            betas = numpy.sort(list(map(float, shlex.split(betas))))[::-1]
+            betas = np.sort(list(map(float, shlex.split(betas))))[::-1]
             optargs["betas"] = betas
         betas_file = get_optional_arg_from_config(cp, section, "betas-file")
         if betas_file is not None:

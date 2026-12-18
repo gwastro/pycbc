@@ -27,7 +27,7 @@ These are the unittests for the pycbc.waveform module
 
 import unittest
 
-import numpy
+import numpy as np
 from numpy import cos, sin, sqrt
 from utils import parse_args_all_schemes, simple_exit
 
@@ -83,7 +83,7 @@ class TestWaveform(unittest.TestCase):
                 self.assertTrue(len(htilde) > 0)
 
     def test_frequency_sequence(self):
-        sample_points = numpy.geomspace(10, 400, 50)
+        sample_points = np.geomspace(10, 400, 50)
         hp, hc = get_fd_waveform_sequence(
             approximant="IMRPhenomXAS", mass1=20, mass2=20, sample_points=sample_points
         )
@@ -176,18 +176,18 @@ class TestWaveform(unittest.TestCase):
                                 o = overlap(hc_lal, hc)
                                 self.assertAlmostEqual(1.0, o, places=4)
 
-                                amp_p_lal = numpy.abs(hp_lal.data)
-                                amp_p = numpy.abs(hp.data)
-                                phase_p_lal = numpy.unwrap(numpy.angle(hp_lal.data))
-                                phase_p = numpy.unwrap(numpy.angle(hp.data))
-                                amp_c_lal = numpy.abs(hc_lal.data)
-                                amp_c = numpy.abs(hc.data)
-                                phase_c_lal = numpy.unwrap(numpy.angle(hc_lal.data))
-                                phase_c = numpy.unwrap(numpy.angle(hc.data))
-                                index_amp_p = numpy.where(amp_p_lal != 0)
-                                index_phase_p = numpy.where(phase_p_lal != 0)
-                                index_amp_c = numpy.where(amp_c_lal != 0)  # noqa: F841
-                                index_phase_c = numpy.where(phase_c_lal != 0)  # noqa: F841
+                                amp_p_lal = np.abs(hp_lal.data)
+                                amp_p = np.abs(hp.data)
+                                phase_p_lal = np.unwrap(np.angle(hp_lal.data))
+                                phase_p = np.unwrap(np.angle(hp.data))
+                                amp_c_lal = np.abs(hc_lal.data)
+                                amp_c = np.abs(hc.data)
+                                phase_c_lal = np.unwrap(np.angle(hc_lal.data))
+                                phase_c = np.unwrap(np.angle(hc.data))
+                                index_amp_p = np.where(amp_p_lal != 0)
+                                index_phase_p = np.where(phase_p_lal != 0)
+                                index_amp_c = np.where(amp_c_lal != 0)  # noqa: F841
+                                index_phase_c = np.where(phase_c_lal != 0)  # noqa: F841
                                 amp_diff_p = max(
                                     abs(
                                         (amp_p[index_amp_p] - amp_p_lal[index_amp_p])

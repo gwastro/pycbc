@@ -16,7 +16,7 @@
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc import conversions, pnutils
 from pycbc.neutron_stars import load_ns_sequence
@@ -72,7 +72,7 @@ def estimate_mass_range(
     else:
         lambdas = get_conv_params(mass1, mass2, spin1z, spin2z, metric_params, f_upper)
 
-    return numpy.array(lambdas)
+    return np.array(lambdas)
 
 
 def get_random_mass_point_particles(num_points, mass_range_params):
@@ -104,7 +104,7 @@ def get_random_mass_point_particles(num_points, mass_range_params):
 
     # First we choose the total masses from a unifrom distribution in mass
     # to the -5/3. power.
-    mass = numpy.random.random(num_points) * (
+    mass = np.random.random(num_points) * (
         mass_range_params.min_tot_mass ** (-5.0 / 3.0)
         - mass_range_params.max_tot_mass ** (-5.0 / 3.0)
     ) + mass_range_params.max_tot_mass ** (-5.0 / 3.0)
@@ -112,9 +112,9 @@ def get_random_mass_point_particles(num_points, mass_range_params):
 
     # Next we choose the mass ratios, this will take different limits based on
     # the value of total mass
-    maxmass2 = numpy.minimum(mass / 2.0, mass_range_params.max_mass2)
-    minmass1 = numpy.maximum(mass_range_params.min_mass1, mass / 2.0)
-    mineta = numpy.maximum(
+    maxmass2 = np.minimum(mass / 2.0, mass_range_params.max_mass2)
+    minmass1 = np.maximum(mass_range_params.min_mass1, mass / 2.0)
+    mineta = np.maximum(
         mass_range_params.min_comp_mass
         * (mass - mass_range_params.min_comp_mass)
         / (mass * mass),
@@ -125,27 +125,27 @@ def get_random_mass_point_particles(num_points, mass_range_params):
     # Note that mineta is a numpy.array because mineta depends on the total
     # mass. Therefore this is not precomputed in the mass_range_params instance
     if mass_range_params.min_eta:
-        mineta = numpy.maximum(mass_range_params.min_eta, mineta)
+        mineta = np.maximum(mass_range_params.min_eta, mineta)
     # Eta also restricted by chirp mass restrictions
     if mass_range_params.min_chirp_mass:
         eta_val_at_min_chirp = mass_range_params.min_chirp_mass / mass
         eta_val_at_min_chirp = eta_val_at_min_chirp ** (5.0 / 3.0)
-        mineta = numpy.maximum(mineta, eta_val_at_min_chirp)
+        mineta = np.maximum(mineta, eta_val_at_min_chirp)
 
-    maxeta = numpy.minimum(
+    maxeta = np.minimum(
         mass_range_params.max_eta, maxmass2 * (mass - maxmass2) / (mass * mass)
     )
-    maxeta = numpy.minimum(maxeta, minmass1 * (mass - minmass1) / (mass * mass))
+    maxeta = np.minimum(maxeta, minmass1 * (mass - minmass1) / (mass * mass))
     # max eta also affected by chirp mass restrictions
     if mass_range_params.max_chirp_mass:
         eta_val_at_max_chirp = mass_range_params.max_chirp_mass / mass
         eta_val_at_max_chirp = eta_val_at_max_chirp ** (5.0 / 3.0)
-        maxeta = numpy.minimum(maxeta, eta_val_at_max_chirp)
+        maxeta = np.minimum(maxeta, eta_val_at_max_chirp)
 
     if (maxeta < mineta).any():
         err_msg = "ERROR: Maximum eta is smaller than minimum eta!!"
         raise ValueError(err_msg)
-    eta = numpy.random.random(num_points) * (maxeta - mineta) + mineta
+    eta = np.random.random(num_points) * (maxeta - mineta) + mineta
 
     # Also calculate the component masses; mass1 > mass2
     diff = (mass * mass * (1 - 4 * eta)) ** 0.5
@@ -169,29 +169,29 @@ def get_random_mass_point_particles(num_points, mass_range_params):
         mass_range_params.max_ns_spin_mag == 0
         and mass_range_params.max_bh_spin_mag == 0
     ):
-        spin1z = numpy.zeros(num_points, dtype=float)
-        spin2z = numpy.zeros(num_points, dtype=float)
+        spin1z = np.zeros(num_points, dtype=float)
+        spin2z = np.zeros(num_points, dtype=float)
     elif mass_range_params.nsbh_flag:
         # Spin 1 first
-        mspin = numpy.zeros(len(mass1))
+        mspin = np.zeros(len(mass1))
         mspin += mass_range_params.max_bh_spin_mag
-        spin1z = (2 * numpy.random.random(num_points) - 1) * mspin
+        spin1z = (2 * np.random.random(num_points) - 1) * mspin
         # Then spin2
-        mspin = numpy.zeros(len(mass2))
+        mspin = np.zeros(len(mass2))
         mspin += mass_range_params.max_ns_spin_mag
-        spin2z = (2 * numpy.random.random(num_points) - 1) * mspin
+        spin2z = (2 * np.random.random(num_points) - 1) * mspin
     else:
         boundary_mass = mass_range_params.ns_bh_boundary_mass
         # Spin 1 first
-        mspin = numpy.zeros(len(mass1))
+        mspin = np.zeros(len(mass1))
         mspin += mass_range_params.max_ns_spin_mag
         mspin[mass1 > boundary_mass] = mass_range_params.max_bh_spin_mag
-        spin1z = (2 * numpy.random.random(num_points) - 1) * mspin
+        spin1z = (2 * np.random.random(num_points) - 1) * mspin
         # Then spin 2
-        mspin = numpy.zeros(len(mass2))
+        mspin = np.zeros(len(mass2))
         mspin += mass_range_params.max_ns_spin_mag
         mspin[mass2 > boundary_mass] = mass_range_params.max_bh_spin_mag
-        spin2z = (2 * numpy.random.random(num_points) - 1) * mspin
+        spin2z = (2 * np.random.random(num_points) - 1) * mspin
 
     return mass1, mass2, spin1z, spin2z
 
@@ -275,7 +275,7 @@ def get_random_mass(num_points, mass_range_params, eos="2H"):
             # Use a logical mask to track points that do not correspond to
             # BBHs. The remaining points will be BNSs and NSBHs.
             # Further down, EM-dim NSBHs will also be removed.
-            mask_not_bbh = numpy.zeros(len(mass1), dtype=bool)
+            mask_not_bbh = np.zeros(len(mass1), dtype=bool)
 
             # Keep a point if:
             # 1) the secondary object is a not a BH (mass2 < boundary mass)
@@ -286,7 +286,7 @@ def get_random_mass(num_points, mass_range_params, eos="2H"):
             spin1z_not_bbh = spin1z[mask_not_bbh]
             spin2z_not_bbh = spin2z[mask_not_bbh]
             # 2) and if the primary mass is a NS (i.e., it is a BNS), or...
-            mask_nsbh = numpy.zeros(len(mass1_not_bbh), dtype=bool)
+            mask_nsbh = np.zeros(len(mass1_not_bbh), dtype=bool)
             #    [mask_nsbh identifies NSBH systems]
             mask_nsbh[mass1_not_bbh > boundary_mass] = True
             #    [mask_bns identifies BNS systems]
@@ -307,7 +307,7 @@ def get_random_mass(num_points, mass_range_params, eos="2H"):
             eta_nsbh = conversions.eta_from_mass1_mass2(mass1_nsbh, mass2_nsbh)
             #    [mask_bright_nsbh will identify NSBH systems with high enough
             #     threshold mass]
-            mask_bright_nsbh = numpy.zeros(len(mass1_nsbh), dtype=bool)
+            mask_bright_nsbh = np.zeros(len(mass1_nsbh), dtype=bool)
             if eta_nsbh.size != 0:
                 remnant = conversions.remnant_mass_from_mass1_mass2_cartesian_spin_eos(
                     mass1_nsbh,
@@ -324,16 +324,16 @@ def get_random_mass(num_points, mass_range_params, eos="2H"):
             # Keep only points that correspond to binaries that can produce an
             # EM counterpart (i.e., BNSs and EM-bright NSBHs) and add their
             # properties to the pile of accpeted points to output
-            mass1_out = numpy.concatenate(
+            mass1_out = np.concatenate(
                 (mass1_out, mass1_bns, mass1_nsbh[mask_bright_nsbh])
             )
-            mass2_out = numpy.concatenate(
+            mass2_out = np.concatenate(
                 (mass2_out, mass2_bns, mass2_nsbh[mask_bright_nsbh])
             )
-            spin1z_out = numpy.concatenate(
+            spin1z_out = np.concatenate(
                 (spin1z_out, spin1z_bns, spin1z_nsbh[mask_bright_nsbh])
             )
-            spin2z_out = numpy.concatenate(
+            spin2z_out = np.concatenate(
                 (spin2z_out, spin2z_bns, spin2z_nsbh[mask_bright_nsbh])
             )
 
@@ -493,7 +493,7 @@ def get_mu_params(lambdas, metric_params, f_upper):
         Position of the system(s) in the mu coordinate system
 
     """
-    lambdas = numpy.asarray(lambdas)
+    lambdas = np.asarray(lambdas)
     # If original inputs were floats we need to make this a 2D array
     if len(lambdas.shape) == 1:
         resize_needed = True
@@ -504,13 +504,13 @@ def get_mu_params(lambdas, metric_params, f_upper):
     evecs = metric_params.evecs[f_upper]
     evals = metric_params.evals[f_upper]
 
-    evecs = numpy.asarray(evecs)
+    evecs = np.asarray(evecs)
 
     mus = ((lambdas.T).dot(evecs)).T
-    mus = mus * numpy.sqrt(evals)[:, None]
+    mus = mus * np.sqrt(evals)[:, None]
 
     if resize_needed:
-        mus = numpy.ndarray.flatten(mus)
+        mus = np.ndarray.flatten(mus)
 
     return mus
 
@@ -534,7 +534,7 @@ def get_covaried_params(mus, evecs_cv):
         Position of the system(s) in the xi coordinate system
 
     """
-    mus = numpy.asarray(mus)
+    mus = np.asarray(mus)
     # If original inputs were floats we need to make this a 2D array
     if len(mus.shape) == 1:
         resize_needed = True
@@ -545,7 +545,7 @@ def get_covaried_params(mus, evecs_cv):
     xis = ((mus.T).dot(evecs_cv)).T
 
     if resize_needed:
-        xis = numpy.ndarray.flatten(xis)
+        xis = np.ndarray.flatten(xis)
 
     return xis
 
@@ -770,7 +770,7 @@ def find_max_and_min_frequencies(name, mass_range_params, freqs):
         upper_f_cutoff = tmp_freqs.max()
         lower_f_cutoff = tmp_freqs.min()
 
-    cutoffs = numpy.array([lower_f_cutoff, upper_f_cutoff])
+    cutoffs = np.array([lower_f_cutoff, upper_f_cutoff])
     if lower_f_cutoff < freqs.min():
         warn_msg = "WARNING: "
         warn_msg += f"Lowest frequency cutoff is {lower_f_cutoff} Hz "
@@ -817,7 +817,7 @@ def return_nearest_cutoff(name, mass_dict, freqs):
     """
     # A bypass for the redundant case
     if len(freqs) == 1:
-        return numpy.zeros(len(mass_dict["m1"]), dtype=float) + freqs[0]
+        return np.zeros(len(mass_dict["m1"]), dtype=float) + freqs[0]
     cutoff_fns = pnutils.named_frequency_cutoffs
     if name not in cutoff_fns:
         err_msg = f"{name} not recognized as a valid cutoff frequency choice."
@@ -848,10 +848,10 @@ def find_closest_calculated_frequencies(input_freqs, metric_freqs):
 
     """
     try:
-        ref_ev = numpy.zeros(len(input_freqs), dtype=float)
+        ref_ev = np.zeros(len(input_freqs), dtype=float)
     except TypeError:
-        ref_ev = numpy.zeros(1, dtype=float)
-        input_freqs = numpy.array([input_freqs])
+        ref_ev = np.zeros(1, dtype=float)
+        input_freqs = np.array([input_freqs])
 
     if len(metric_freqs) == 1:
         ref_ev[:] = metric_freqs[0]
@@ -877,7 +877,7 @@ def find_closest_calculated_frequencies(input_freqs, metric_freqs):
             # should use the frequency corresponding to index i.
             logic_arr_a = input_freqs > ((metric_freqs[i - 1] + metric_freqs[i]) / 2.0)
             logic_arr_b = input_freqs < ((metric_freqs[i] + metric_freqs[i + 1]) / 2.0)
-            logic_arr = numpy.logical_and(logic_arr_a, logic_arr_b)
+            logic_arr = np.logical_and(logic_arr_a, logic_arr_b)
         if logic_arr.any():
             ref_ev[logic_arr] = metric_freqs[i]
     return ref_ev
@@ -891,23 +891,23 @@ def outspiral_loop(max_dist):
     a number of bins, but want to start in the center and work outwards.
     """
     # Create a 2D lattice of all points
-    x_vals, y_vals = numpy.meshgrid(
-        numpy.arange(-max_dist, max_dist + 1), numpy.arange(-max_dist, max_dist + 1)
+    x_vals, y_vals = np.meshgrid(
+        np.arange(-max_dist, max_dist + 1), np.arange(-max_dist, max_dist + 1)
     )
 
     # Flatten it
-    x_vals = numpy.ndarray.flatten(x_vals)
-    y_vals = numpy.ndarray.flatten(y_vals)
+    x_vals = np.ndarray.flatten(x_vals)
+    y_vals = np.ndarray.flatten(y_vals)
 
     # Force to an integer
-    x_vals = numpy.array(x_vals, dtype=int)
-    y_vals = numpy.array(y_vals, dtype=int)
+    x_vals = np.array(x_vals, dtype=int)
+    y_vals = np.array(y_vals, dtype=int)
 
     # Calculate distances
-    dist = numpy.sqrt(x_vals**2 + y_vals**2)
+    dist = np.sqrt(x_vals**2 + y_vals**2)
 
     # Combine back into an array
-    out_arr = numpy.array([x_vals, y_vals, dist])
+    out_arr = np.array([x_vals, y_vals, dist])
 
     # And order correctly
     sorted_out_arr = out_arr[:, out_arr[2].argsort()]

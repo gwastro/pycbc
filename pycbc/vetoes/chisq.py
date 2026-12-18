@@ -24,7 +24,7 @@
 import logging
 import math
 
-import numpy
+import numpy as np
 
 import pycbc.fft
 import pycbc.pnutils
@@ -70,10 +70,10 @@ def power_chisq_bins_from_sigmasq_series(sigmasq_series, num_bins, kmin, kmax):
 
     """
     sigmasq = sigmasq_series[kmax - 1]
-    edge_vec = numpy.arange(0, num_bins) * sigmasq / num_bins
-    bins = numpy.searchsorted(sigmasq_series[kmin:kmax], edge_vec, side="right")
+    edge_vec = np.arange(0, num_bins) * sigmasq / num_bins
+    bins = np.searchsorted(sigmasq_series[kmin:kmax], edge_vec, side="right")
     bins += kmin
-    return numpy.append(bins, kmax)
+    return np.append(bins, kmax)
 
 
 def power_chisq_bin_weights(sigmasq_series, bins):
@@ -118,16 +118,16 @@ def power_chisq_bin_weights(sigmasq_series, bins):
         The weight w_j of each remaining bin.
 
     """
-    bins = numpy.asarray(bins)
+    bins = np.asarray(bins)
     # Power accumulated below each edge
-    below = numpy.where(bins > 0, sigmasq_series[numpy.maximum(bins - 1, 0)], 0)
+    below = np.where(bins > 0, sigmasq_series[np.maximum(bins - 1, 0)], 0)
     kept = [0]
     for j in range(1, len(bins)):
         if below[j] > below[kept[-1]]:
             kept.append(j)
     # A trailing empty bin joins the last one
     kept[-1] = len(bins) - 1
-    power = numpy.diff(below[kept])
+    power = np.diff(below[kept])
     return bins[kept], power.sum() / power
 
 
@@ -185,7 +185,7 @@ def _template_bins_and_weights(template, num_bins, psd):
     if hasattr(psd, "sigmasq_vec") and template.approximant in psd.sigmasq_vec:
         kmin = int(template.f_lower / psd.delta_f)
         kmax = template.end_idx
-        series = numpy.asarray(psd.sigmasq_vec[template.approximant])
+        series = np.asarray(psd.sigmasq_vec[template.approximant])
         bins = power_chisq_bins_from_sigmasq_series(series, num_bins, kmin, kmax)
         return power_chisq_bin_weights(series, bins)
     return power_chisq_bins_and_weights(template, num_bins, psd, template.f_lower)
@@ -246,7 +246,7 @@ def power_chisq_at_points_from_precomputed(
 
     """
     if weights is None:
-        weights = numpy.full(len(bins) - 1, len(bins) - 1)
+        weights = np.full(len(bins) - 1, len(bins) - 1)
     chisq = shift_sum(corr, indices, bins, weights)  # pylint:disable=assignment-from-no-return
     return (chisq - (snr.conj() * snr).real) * (snr_norm**2.0)
 
@@ -330,7 +330,7 @@ def power_chisq_from_precomputed(
 
     num_bins = len(bins) - 1
     if weights is None:
-        weights = numpy.full(num_bins, num_bins)
+        weights = np.full(num_bins, num_bins)
 
     for j in range(num_bins):
         k_min = int(bins[j])
@@ -586,7 +586,7 @@ class SingleDetPowerChisq:
                 logger.info("%s above chisq activation threshold", num_above)
                 above_indices = indices[above]
                 above_snrv = snrv[above]
-                chisq_out = numpy.zeros(len(indices), dtype=numpy.float32)
+                chisq_out = np.zeros(len(indices), dtype=np.float32)
             else:
                 above_indices = indices
                 above_snrv = snrv
@@ -603,11 +603,11 @@ class SingleDetPowerChisq:
                 if num_above > 0:
                     chisq_out[above] = _chisq
             elif num_above == 0:
-                chisq_out = numpy.zeros(0, dtype=numpy.float32)
+                chisq_out = np.zeros(0, dtype=np.float32)
             else:
                 chisq_out = _chisq
 
-            return chisq_out, numpy.repeat(
+            return chisq_out, np.repeat(
                 dof, len(indices)
             )  # dof * numpy.ones_like(indices)
         return None, None
@@ -666,7 +666,7 @@ class SingleDetSkyMaxPowerChisq(SingleDetPowerChisq):
                 above_indices = indices[above]
                 above_snrv = snrv[above]
                 u_vals = u_vals[above]
-                rchisq = numpy.zeros(len(indices), dtype=numpy.float32)
+                rchisq = np.zeros(len(indices), dtype=np.float32)
                 dof = -100
             else:
                 above_indices = indices
@@ -689,14 +689,14 @@ class SingleDetSkyMaxPowerChisq(SingleDetPowerChisq):
 
                 tmplt_data = template_cross.data
                 corr_data = corr_cross.data
-                numpy.copyto(self.template_mem.data, template_cross.data)
-                numpy.copyto(self.corr_mem.data, corr_cross.data)
+                np.copyto(self.template_mem.data, template_cross.data)
+                np.copyto(self.corr_mem.data, corr_cross.data)
                 template_cross._data = self.template_mem.data
                 corr_cross._data = self.corr_mem.data
 
                 for lidx, index in enumerate(above_indices):
-                    above_local_indices = numpy.array([index])
-                    above_local_snr = numpy.array([above_snrv[lidx]])
+                    above_local_indices = np.array([index])
+                    above_local_snr = np.array([above_snrv[lidx]])
                     local_u_val = u_vals[lidx]
                     # Construct template from _plus and _cross
                     # Note that this modifies in place, so we store that and
@@ -729,7 +729,7 @@ class SingleDetSkyMaxPowerChisq(SingleDetPowerChisq):
                         weights,
                     )
                     chisq.append(curr_chisq[0])
-                chisq = numpy.array(chisq)
+                chisq = np.array(chisq)
                 # Must reset corr and template to original values!
                 template_cross._data = tmplt_data
                 corr_cross._data = corr_data
@@ -740,7 +740,7 @@ class SingleDetSkyMaxPowerChisq(SingleDetPowerChisq):
             else:
                 rchisq = chisq
 
-            return rchisq, numpy.repeat(
+            return rchisq, np.repeat(
                 dof, len(indices)
             )  # dof * numpy.ones_like(indices)
         return None, None

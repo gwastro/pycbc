@@ -1,13 +1,13 @@
 import importlib.util
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc import conversions, coordinates, distributions
 
 seed = 8202
-numpy.random.seed(seed)
+np.random.seed(seed)
 
 
 def almost_equal(derived_val, check_val, precision=1e-8):
@@ -15,7 +15,7 @@ def almost_equal(derived_val, check_val, precision=1e-8):
     Checks whether the difference in the derived and check values are less
     than the given precision.
     """
-    allpass = numpy.allclose(derived_val, check_val, atol=precision)
+    allpass = np.allclose(derived_val, check_val, atol=precision)
     if not allpass:
         absdiff = abs(derived_val - check_val)
         maxidx = absdiff.argmax()
@@ -30,8 +30,8 @@ def angle_almost_equal(derived_val, check_val, precision=1e-8):
     Checks whether the given angles are almost equal. This is done by
     taking the modulus of each value on [0, 2*pi) before comparing.
     """
-    derived_val = numpy.mod(derived_val, 2 * numpy.pi)
-    check_val = numpy.mod(check_val, 2 * numpy.pi)
+    derived_val = np.mod(derived_val, 2 * np.pi)
+    check_val = np.mod(check_val, 2 * np.pi)
     return almost_equal(derived_val, check_val, precision=precision)
 
 
@@ -41,18 +41,18 @@ class TestParams(unittest.TestCase):
         self.precision = 1e-8
         self.f_lower = 10.0
         # create some component masses to work with
-        self.m1 = numpy.random.uniform(1.0, 100.0, size=self.numtests)
-        self.m2 = numpy.random.uniform(1.0, 100.0, size=self.numtests)
+        self.m1 = np.random.uniform(1.0, 100.0, size=self.numtests)
+        self.m2 = np.random.uniform(1.0, 100.0, size=self.numtests)
         # create some spins to work with
         spin_angledist = distributions.UniformSolidAngle()
         rvals = spin_angledist.rvs(size=self.numtests)
         self.spin1_polar = rvals["theta"]
         self.spin1_az = rvals["phi"]
-        self.spin1_amp = numpy.random.uniform(0.0, 1.0, size=self.numtests)
+        self.spin1_amp = np.random.uniform(0.0, 1.0, size=self.numtests)
         rvals = spin_angledist.rvs(size=self.numtests)
         self.spin2_polar = rvals["theta"]
         self.spin2_az = rvals["phi"]
-        self.spin2_amp = numpy.random.uniform(0.0, 1.0, size=self.numtests)
+        self.spin2_amp = np.random.uniform(0.0, 1.0, size=self.numtests)
 
         # calculate derived parameters from each
         self.mp = conversions.primary_mass(self.m1, self.m2)
@@ -100,9 +100,9 @@ class TestParams(unittest.TestCase):
         )
 
         # set up some sky locations and times
-        self.ra = numpy.random.uniform(0, 2 * numpy.pi, size=self.numtests)
-        self.dec = numpy.random.uniform(-numpy.pi / 2, numpy.pi / 2, size=self.numtests)
-        self.tc = numpy.random.uniform(1e9, 2e9, size=self.numtests)
+        self.ra = np.random.uniform(0, 2 * np.pi, size=self.numtests)
+        self.dec = np.random.uniform(-np.pi / 2, np.pi / 2, size=self.numtests)
+        self.tc = np.random.uniform(1e9, 2e9, size=self.numtests)
 
     def test_physical_consistency(self):
         """
@@ -294,12 +294,12 @@ class TestSpherHarms(unittest.TestCase):
 
         self.ringdown = ringdown
         self.size = 50
-        rng = numpy.random.default_rng(seed)
-        self.inclination = rng.uniform(0, numpy.pi, self.size)
-        self.azimuthal = rng.uniform(0, 2 * numpy.pi, self.size)
+        rng = np.random.default_rng(seed)
+        self.inclination = rng.uniform(0, np.pi, self.size)
+        self.azimuthal = rng.uniform(0, 2 * np.pi, self.size)
         self.spin = rng.uniform(-0.99, 0.99, self.size)
-        self.pol = rng.uniform(0, 2 * numpy.pi, self.size)
-        self.polnm = rng.uniform(0, 2 * numpy.pi, self.size)
+        self.pol = rng.uniform(0, 2 * np.pi, self.size)
+        self.polnm = rng.uniform(0, 2 * np.pi, self.size)
         # (harmonics, fixed arguments, names of the varying arguments)
         self.cases = [
             ("spherical", {"l": 2, "m": 2}, ["inclination", "azimuthal"]),
@@ -338,8 +338,8 @@ class TestSpherHarms(unittest.TestCase):
                     xlm, xlnm = conversions.spher_harms(harmonics, **fixed, **args)
                     exlm, exlnm = self.ringdown.spher_harms(harmonics, **fixed, **args)
                     # scalar input gives scalar output
-                    self.assertTrue(numpy.isscalar(xlm))
-                    self.assertTrue(numpy.isscalar(xlnm))
+                    self.assertTrue(np.isscalar(xlm))
+                    self.assertTrue(np.isscalar(xlnm))
                     self.assertAlmostEqual(xlm, exlm, places=12)
                     self.assertAlmostEqual(xlnm, exlnm, places=12)
 
@@ -369,7 +369,7 @@ class TestSpherHarms(unittest.TestCase):
         )
         self.assertEqual(xlm.shape, (3, 4))
         self.assertEqual(xlnm.shape, (3, 4))
-        for idx in numpy.ndindex(incl.shape):
+        for idx in np.ndindex(incl.shape):
             exlm, exlnm = self.ringdown.spher_harms(
                 "spherical", 2, 2, inclination=incl[idx], azimuthal=azimuthal
             )

@@ -5,11 +5,11 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plot
+mpl.use("Agg")
+import matplotlib.pyplot as plt
 
 import pycbc.pnutils
 import pycbc.results
@@ -116,11 +116,11 @@ if args.ifar_limits:
     if args.ifar_limits[0] > 0:
         # Lower limit on IFAR
         lower_lim = True
-        ifar_found = numpy.maximum(ifar_found, args.ifar_limits[0])
+        ifar_found = np.maximum(ifar_found, args.ifar_limits[0])
     if args.ifar_limits[1] > 0:
         # Upper limit on IFAR
         upper_lim = True
-        ifar_found = numpy.minimum(ifar_found, args.ifar_limits[1])
+        ifar_found = np.minimum(ifar_found, args.ifar_limits[1])
 
 s1z = f["injections/spin1z"][:]
 s2z = f["injections/spin2z"][:]
@@ -134,7 +134,7 @@ vals["effective_spin"] = (m1 * s1z + m2 * s2z) / (m1 + m2)
 vals["time"] = time
 vals["mtotal"] = m1 + m2
 # use convention that q>1
-vals["mass_ratio"] = numpy.maximum(m1 / m2, m2 / m1)
+vals["mass_ratio"] = np.maximum(m1 / m2, m2 / m1)
 
 dvals = {}
 
@@ -158,17 +158,17 @@ try:
         )
         for ifo in ["H1", "L1", "V1"]
     ]
-    eff_dists = numpy.array(eff_dists).T
+    eff_dists = np.array(eff_dists).T
 
     # "Decisive" distance for coincidences is the second smallest
     # effective distance
-    dvals["decisive_distance"] = numpy.sort(eff_dists)[:, 1]
+    dvals["decisive_distance"] = np.sort(eff_dists)[:, 1]
     dvals["dec_chirp_distance"] = pycbc.pnutils.chirp_distance(
         dvals["decisive_distance"], vals["mchirp"]
     )
     # When single-detector triggers are included in the analysis,
     # minimum distance is the relevant quantity for injection efficiency
-    dvals["min_eff_distance"] = numpy.min(eff_dists, axis=1)
+    dvals["min_eff_distance"] = np.min(eff_dists, axis=1)
     dvals["min_eff_chirp_distance"] = pycbc.pnutils.chirp_distance(
         dvals["min_eff_distance"], vals["mchirp"]
     )
@@ -183,18 +183,18 @@ if args.distance_type == "redshift":
 
 if "snr" in args.distance_type:  # only evaluate SNRs if needed
     opt_snrsq_arr = [f[f"injections/optimal_snr_{ifo}"][:] ** 2.0 for ifo in ifos]
-    dvals["comb_optimal_snr"] = numpy.array(
-        [numpy.sqrt(sum(opt_snrsq)) for opt_snrsq in zip(*opt_snrsq_arr, strict=True)]
+    dvals["comb_optimal_snr"] = np.array(
+        [np.sqrt(sum(opt_snrsq)) for opt_snrsq in zip(*opt_snrsq_arr, strict=True)]
     )
     # Decisive optimal SNR is the 2nd largest optimal SNR
-    dvals["decisive_optimal_snr"] = numpy.array(
+    dvals["decisive_optimal_snr"] = np.array(
         [
-            numpy.sqrt(sorted(opt_snrsq)[-2])
+            np.sqrt(sorted(opt_snrsq)[-2])
             for opt_snrsq in zip(*opt_snrsq_arr, strict=True)
         ]
     )
-    dvals["max_optimal_snr"] = numpy.array(
-        [numpy.sqrt(max(opt_snrsq)) for opt_snrsq in zip(*opt_snrsq_arr, strict=True)]
+    dvals["max_optimal_snr"] = np.array(
+        [np.sqrt(max(opt_snrsq)) for opt_snrsq in zip(*opt_snrsq_arr, strict=True)]
     )
 
 fdvals = dvals[args.distance_type][found]
@@ -205,11 +205,11 @@ if args.missed_on_top:
 else:
     fig_title = "Found and Missed Injections"
 
-fig = plot.figure()
+fig = plt.figure()
 zmissed = args.missed_on_top
 zfound = not args.missed_on_top
 
-mpoints = plot.scatter(
+mpoints = plt.scatter(
     vals[args.axis_type][missed],
     mdvals,
     s=16,
@@ -222,7 +222,7 @@ mpoints = plot.scatter(
 
 fvals = vals[args.axis_type][found]
 
-ifsort = numpy.argsort(ifar_found)
+ifsort = np.argsort(ifar_found)
 if args.missed_on_top:
     ifsort = ifsort[::-1]
 
@@ -231,14 +231,14 @@ fdval = fdvals[ifsort]
 ifsorted = ifar_found[ifsort]
 
 if not args.gradient_far:
-    color = numpy.ones(len(found))
-    ten = numpy.where(ifsorted > 10)[0]
-    hundred = numpy.where(ifsorted > 100)[0]
-    thousand = numpy.where(ifsorted > 1000)[0]
+    color = np.ones(len(found))
+    ten = np.where(ifsorted > 10)[0]
+    hundred = np.where(ifsorted > 100)[0]
+    thousand = np.where(ifsorted > 1000)[0]
     color[hundred] = 0.5
     color[thousand] = 0
 
-    norm = matplotlib.colors.Normalize()
+    norm = mpl.colors.Normalize()
     caption = (
         fig_title + ": Red x's are missed injections. "
         "Blue circles are found with IFAR < 100 years, gray are < "
@@ -249,14 +249,14 @@ else:
     if len(color) < 2:
         color = None
 
-    norm = matplotlib.colors.LogNorm()
+    norm = mpl.colors.LogNorm()
     caption = (
         fig_title + ": Red x's are missed injections. "
         "Circles are found injections. The color indicates the value "
         "of the false alarm rate."
     )
 
-points = plot.scatter(
+points = plt.scatter(
     fvals,
     fdval,
     c=color,
@@ -278,15 +278,15 @@ if args.gradient_far:
             ext = "min"
         else:
             ext = "neither"
-        c = plot.colorbar(extend=ext)
+        c = plt.colorbar(extend=ext)
         c.set_label(f"False Alarm Rate $(yr^{{-1}})$, {far_title}")
 
         # Set up tick labels - there will be 5 if possible
-        min_tick = numpy.ceil(min(numpy.log10(color)))
-        max_tick = numpy.floor(max(numpy.log10(color)))
-        tick_step = max(1, numpy.floor((max_tick - min_tick) / 5))
-        ticks = numpy.arange(min_tick, max_tick, tick_step)
-        c.set_ticks(numpy.power(10, ticks))
+        min_tick = np.ceil(min(np.log10(color)))
+        max_tick = np.floor(max(np.log10(color)))
+        tick_step = max(1, np.floor((max_tick - min_tick) / 5))
+        ticks = np.arange(min_tick, max_tick, tick_step)
+        c.set_ticks(np.power(10, ticks))
     except (TypeError, ZeroDivisionError):
         # Can't make colorbar if no quiet found injections
         if len(fvals):
@@ -297,10 +297,10 @@ if args.missed_on_top:
 else:
     caption += "Found injections are shown on top of missed injections."
 
-ax = plot.gca()
-plot.xlabel(labels[args.axis_type])
-plot.ylabel(labels[args.distance_type])
-plot.grid()
+ax = plt.gca()
+plt.xlabel(labels[args.axis_type])
+plt.ylabel(labels[args.distance_type])
+plt.grid()
 
 if args.log_x:
     # log x axis may fail for some choices, eg effective spin
@@ -309,7 +309,7 @@ if args.log_x:
     tmpxvals += list(vals[args.axis_type][found])
     xmax = 1.4 * max(tmpxvals)
     xmin = 0.7 * min(tmpxvals)
-    plot.xlim(xmin, xmax)
+    plt.xlim(xmin, xmax)
 if args.log_distance:
     ax.set_yscale("log")
 
@@ -319,20 +319,20 @@ ymin = 0.9 * min(tmpyvals)
 if args.plot_all_distance:
     # note: ymin=0 will clash with args.log_distance
     # in that case it *should* throw an error!
-    plot.ylim(ymin, ymax)
+    plt.ylim(ymin, ymax)
 elif args.distance_type == "redshift":
     # default y limit: min redshift 0
-    plot.ylim(ymin=0, ymax=ymax)
+    plt.ylim(ymin=0, ymax=ymax)
 else:
     # arbitrary limit of 1 distance-unit or snr-unit
-    plot.ylim(ymin=1, ymax=ymax)
+    plt.ylim(ymin=1, ymax=ymax)
 
 fig_kwds = {}
 if ".png" in args.output_file:
     fig_kwds["dpi"] = 200
 
 if ".html" in args.output_file:
-    plot.subplots_adjust(left=0.1, right=0.8, top=0.9, bottom=0.1)
+    plt.subplots_adjust(left=0.1, right=0.8, top=0.9, bottom=0.1)
     import mpld3
     import mpld3.plugins
     import mpld3.utils

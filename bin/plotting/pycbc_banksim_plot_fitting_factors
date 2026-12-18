@@ -19,10 +19,10 @@
 import argparse
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import matplotlib.pyplot as plt
 
 import pycbc.version
@@ -127,7 +127,7 @@ adjust_axes(cax)
 
 cax = axarr[2, 0]
 cax.autoscale_view("tight")
-hist, bins = numpy.histogram(match, bins=50)
+hist, bins = np.histogram(match, bins=50)
 width = 1.0 * (bins[1] - bins[0])
 center = (bins[:-1] + bins[1:]) / 2
 cax.bar(center, hist, align="center", width=width, edgecolor="none")
@@ -139,7 +139,7 @@ cax.set_ylim([0.9, 1000])
 cax = axarr[2, 1]
 cax.autoscale_view("tight")
 normed_hist = hist / hist.sum() if len(m1) else hist
-cumulative = numpy.cumsum(normed_hist)
+cumulative = np.cumsum(normed_hist)
 cax.bar(center, cumulative, align="center", width=width, edgecolor="none")
 cax.set_xlabel("fitting factor")
 cax.set_ylabel("cumulative fraction")

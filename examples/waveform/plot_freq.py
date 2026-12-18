@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc import waveform
 
@@ -16,9 +16,9 @@ for phase_order in [2, 3, 4, 5, 6, 7]:
     amp = waveform.utils.amplitude_from_polarizations(hp, hc)
     f = waveform.utils.frequency_from_polarizations(hp, hc)
 
-    pp.plot(f.sample_times, f, label=f"PN Order = {phase_order}")
+    plt.plot(f.sample_times, f, label=f"PN Order = {phase_order}")
 
-pp.ylabel("Frequency (Hz)")
-pp.xlabel("Time (s)")
-pp.legend(loc="upper left")
-pp.show()
+plt.ylabel("Frequency (Hz)")
+plt.xlabel("Time (s)")
+plt.legend(loc="upper left")
+plt.show()

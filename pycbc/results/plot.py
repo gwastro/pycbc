@@ -28,12 +28,12 @@ def add_style_opt_to_parser(parser, default=None):
         matplotlib style to be used.
 
     """
-    from matplotlib import pyplot
+    from matplotlib import pyplot as plt
 
     parser.add_argument(
         "--mpl-style",
         default=default,
-        choices=["default", *pyplot.style.available, "xkcd"],
+        choices=["default", *plt.style.available, "xkcd"],
         help="Set the matplotlib style to use.",
     )
 
@@ -44,10 +44,10 @@ def set_style_from_cli(opts):
 
     Note: This will change the global rcParams.
     """
-    from matplotlib import pyplot
+    from matplotlib import pyplot as plt
 
     if opts.mpl_style == "xkcd":
         # this is treated differently for some reason
-        pyplot.xkcd()
+        plt.xkcd()
     elif opts.mpl_style is not None:
-        pyplot.style.use(opts.mpl_style)
+        plt.style.use(opts.mpl_style)

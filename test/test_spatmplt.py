@@ -29,7 +29,7 @@ import unittest
 
 import lal
 import lalsimulation
-import numpy
+import numpy as np
 from utils import parse_args_all_schemes, simple_exit
 
 from pycbc import pnutils
@@ -144,13 +144,13 @@ class TestChirpTime(unittest.TestCase):
                 spin_order=-1,
             )
             freq = hp.sample_frequencies.numpy()
-            phase = numpy.unwrap(numpy.angle(hp.numpy()))
+            phase = np.unwrap(np.angle(hp.numpy()))
 
             def t_of_f(f0, half=1.0, freq=freq, phase=phase):
                 sel = (freq > f0 - half) & (freq < f0 + half)
                 # local cubic fit removes the (strong) phase curvature bias
-                coeffs = numpy.polyfit(freq[sel] - f0, phase[sel], 3)
-                return coeffs[2] / (2 * numpy.pi)
+                coeffs = np.polyfit(freq[sel] - f0, phase[sel], 3)
+                return coeffs[2] / (2 * np.pi)
 
             dt_phase = -(t_of_f(f2) - t_of_f(f1))
             dt_formula = findchirp_chirptime(

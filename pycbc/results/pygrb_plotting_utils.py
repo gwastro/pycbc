@@ -26,7 +26,7 @@ Module to generate PyGRB figures: scatter plots and timeseries.
 import copy
 
 import igwn_segments as segments
-import numpy
+import numpy as np
 
 from pycbc.results import save_fig_with_metadata
 
@@ -259,8 +259,8 @@ def pygrb_plotter(
         limy = cax.get_ylim()[1]
         polyx = copy.deepcopy(snr_vals)
         polyy = copy.deepcopy(conts[shade_cont_value])
-        polyx = numpy.append(polyx, [max(snr_vals), min(snr_vals)])
-        polyy = numpy.append(polyy, [limy, limy])
+        polyx = np.append(polyx, [max(snr_vals), min(snr_vals)])
+        polyy = np.append(polyy, [limy, limy])
         cax.fill(polyx, polyy, color="#dddddd")
     # Axes labels and limits
     cax.set_xlabel(xlabel)

@@ -22,7 +22,7 @@ import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 from igwn_ligolw import lsctables, utils
 
 import pycbc.results
@@ -86,8 +86,8 @@ for vetodef in vetodef_table:
     columns[8][1].append(str(vetodef.comment))
 
 # cast columns into arrays
-keys = [numpy.array(key, dtype=type(key[0])) for key, _ in columns]
-vals = [numpy.array(val, dtype=type(val[0])) for _, val in columns]
+keys = [np.array(key, dtype=type(key[0])) for key, _ in columns]
+vals = [np.array(val, dtype=type(val[0])) for _, val in columns]
 
 # write HTML table
 logger.info("Writing HTML table")

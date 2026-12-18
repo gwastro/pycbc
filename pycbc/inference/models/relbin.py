@@ -29,7 +29,7 @@ a relative binning likelihood for parameter estimation.
 import itertools
 import logging
 
-import numpy
+import numpy as np
 from scipy.interpolate import interp1d
 
 from pycbc.detector import Detector
@@ -103,30 +103,28 @@ def setup_bins(
         Indices of bin edges in full frequency array.
 
     """
-    f = numpy.linspace(f_lo, f_hi, 10000)
+    f = np.linspace(f_lo, f_hi, 10000)
     # f^ga power law index
     ga = (
         gammas
         if gammas is not None
-        else numpy.array([-5.0 / 3, -2.0 / 3, 1.0, 5.0 / 3, 7.0 / 3])
+        else np.array([-5.0 / 3, -2.0 / 3, 1.0, 5.0 / 3, 7.0 / 3])
     )
     logger.info("Using powerlaw indices: %s", ga)
-    dalp = chi * 2.0 * numpy.pi / numpy.absolute((f_lo**ga) - (f_hi**ga))
-    dphi = numpy.sum(
-        numpy.array(
-            [numpy.sign(g) * d * (f**g) for g, d in zip(ga, dalp, strict=True)]
-        ),
+    dalp = chi * 2.0 * np.pi / np.absolute((f_lo**ga) - (f_hi**ga))
+    dphi = np.sum(
+        np.array([np.sign(g) * d * (f**g) for g, d in zip(ga, dalp, strict=True)]),
         axis=0,
     )
     dphi_diff = dphi - dphi[0]
     # now construct frequency bins
     nbin = int(dphi_diff[-1] / eps)
     dphi2f = interp1d(dphi_diff, f, kind="slinear", bounds_error=False, fill_value=0.0)
-    dphi_grid = numpy.linspace(dphi_diff[0], dphi_diff[-1], nbin + 1)
+    dphi_grid = np.linspace(dphi_diff[0], dphi_diff[-1], nbin + 1)
     # frequency grid points
     fbin = dphi2f(dphi_grid)
     # indices of frequency grid points in the FFT array
-    fbin_ind = numpy.searchsorted(f_full, fbin)
+    fbin_ind = np.searchsorted(f_full, fbin)
     for idx_fbin, idx_f_full in enumerate(fbin_ind):
         if idx_f_full == 0:
             curr_idx = 0
@@ -137,7 +135,7 @@ def setup_bins(
             abs2 = abs(f_full[idx_f_full - 1] - fbin[idx_fbin])
             curr_idx = idx_f_full - 1 if abs1 > abs2 else idx_f_full
         fbin_ind[idx_fbin] = curr_idx
-    return numpy.unique(fbin_ind)
+    return np.unique(fbin_ind)
 
 
 class Relative(DistMarg, BaseGaussianNoise):
@@ -269,7 +267,7 @@ class Relative(DistMarg, BaseGaussianNoise):
             )
 
             # prune low frequency samples to avoid waveform errors
-            fpoints = Array(self.f[ifo].astype(numpy.float64))
+            fpoints = Array(self.f[ifo].astype(np.float64))
             fpoints = fpoints[self.kmin[ifo] : self.kmax[ifo] + 1]
 
             if self.still_needs_det_response:
@@ -330,13 +328,13 @@ class Relative(DistMarg, BaseGaussianNoise):
 
             self.ta[ifo] -= self.end_time[ifo]
             curr_wav.resize(len(self.f[ifo]))
-            curr_wav = numpy.roll(curr_wav, self.kmin[ifo])
+            curr_wav = np.roll(curr_wav, self.kmin[ifo])
 
             # We'll apply this to the data, in lieu of the ref waveform
             # This makes it easier to compare target signal to reference later
-            tshift = numpy.exp(-2.0j * numpy.pi * self.f[ifo] * self.ta[ifo])
-            self.h00[ifo] = numpy.array(curr_wav)  # * tshift
-            self.shifted[ifo] = self.data[ifo] * numpy.conjugate(tshift)
+            tshift = np.exp(-2.0j * np.pi * self.f[ifo] * self.ta[ifo])
+            self.h00[ifo] = np.array(curr_wav)  # * tshift
+            self.shifted[ifo] = self.data[ifo] * np.conjugate(tshift)
             self.flimits[ifo] = (f_lo, f_hi)
 
     def setup_bin_layout(self, epsilon, gammas, earth_rotation, earth_rotation_mode):
@@ -370,7 +368,7 @@ class Relative(DistMarg, BaseGaussianNoise):
         self.combine_layout()
 
     def init_from_frequencies(self, data, h00, fbin_ind, ifo):
-        bins = numpy.array(
+        bins = np.array(
             [(fbin_ind[i], fbin_ind[i + 1]) for i in range(len(fbin_ind) - 1)]
         )
 
@@ -397,7 +395,7 @@ class Relative(DistMarg, BaseGaussianNoise):
                 self.edge_unique.append(Array(self.fedges[ifo]))
             else:
                 for i, edge in enumerate(self.edge_unique):
-                    if numpy.array_equal(edge, self.fedges[ifo]):
+                    if np.array_equal(edge, self.fedges[ifo]):
                         self.ifo_map[ifo] = i
                         break
                 else:
@@ -422,7 +420,7 @@ class Relative(DistMarg, BaseGaussianNoise):
                 phase_order=-1,
                 mass1=self.fid_params["mass1"],
                 mass2=self.fid_params["mass2"],
-                f_lower=numpy.array(fedges) / mode * 2.0,
+                f_lower=np.array(fedges) / mode * 2.0,
             )
             atimes = fid_tc - times
             self.lik = likelihood_parts_v
@@ -443,9 +441,7 @@ class Relative(DistMarg, BaseGaussianNoise):
         if self.marginalize_vector_params:
             p = self.current_params
 
-            vmarg = {
-                k for k in self.marginalize_vector_params if not numpy.isscalar(p[k])
-            }
+            vmarg = {k for k in self.marginalize_vector_params if not np.isscalar(p[k])}
 
             if self.earth_rotation:
                 if {"tc", "polarization"}.issubset(vmarg):
@@ -471,13 +467,13 @@ class Relative(DistMarg, BaseGaussianNoise):
     def summary_product(self, h1, h2, bins, ifo):
         """Calculate the summary values for the inner product <h1|h2>"""
         # calculate coefficients
-        h12 = numpy.conjugate(h1) * h2 / self.psds[ifo]
+        h12 = np.conjugate(h1) * h2 / self.psds[ifo]
 
         # constant terms
-        a0 = numpy.array([4.0 * self.df[ifo] * h12[lo:hi].sum() for lo, hi in bins])
+        a0 = np.array([4.0 * self.df[ifo] * h12[lo:hi].sum() for lo, hi in bins])
 
         # linear terms
-        a1 = numpy.array(
+        a1 = np.array(
             [
                 4.0
                 / (hi - lo)
@@ -540,16 +536,14 @@ class Relative(DistMarg, BaseGaussianNoise):
                 h2 = m2.h00[ifo]
 
                 # Combine the grids
-                edge = numpy.unique([m1.edges[ifo], m2.edges[ifo]])
+                edge = np.unique([m1.edges[ifo], m2.edges[ifo]])
 
                 # Remove any points where either reference is zero
-                keep = numpy.where((h1[edge] != 0) | (h2[edge] != 0))[0]
+                keep = np.where((h1[edge] != 0) | (h2[edge] != 0))[0]
                 edge = edge[keep]
                 fedge = m1.f[ifo][edge]
 
-                bins = numpy.array(
-                    [(edge[i], edge[i + 1]) for i in range(len(edge) - 1)]
-                )
+                bins = np.array([(edge[i], edge[i + 1]) for i in range(len(edge) - 1)])
                 a0, a1 = self.summary_product(h1, h2, bins, ifo)
                 self.hihj[(m1, m2)][ifo] = a0, a1, fedge
 
@@ -635,7 +629,7 @@ class Relative(DistMarg, BaseGaussianNoise):
         norm = 0.0
         filt = 0j
         self._current_wf_parts = {}
-        pol_phase = numpy.exp(-2.0j * p["polarization"])
+        pol_phase = np.exp(-2.0j * p["polarization"])
 
         for ifo in self.data:
             freqs = self.fedges[ifo]
@@ -722,7 +716,7 @@ class Relative(DistMarg, BaseGaussianNoise):
                 "return_sh_hh set to True! I don't know "
                 "what to return in this case."
             )
-        return -numpy.inf
+        return -np.inf
 
     def write_metadata(self, fp, group=None):
         """
@@ -751,7 +745,7 @@ class Relative(DistMarg, BaseGaussianNoise):
         dmax = 0
         for ifo in self.data:
             r = self.wf_ret[ifo][0] / self.h00_sparse[ifo]
-            d = abs(numpy.diff(r / abs(r).min(), n=2)).max()
+            d = abs(np.diff(r / abs(r).min(), n=2)).max()
             dmax = max(dmax, d)
         return dmax
 
@@ -768,7 +762,7 @@ class Relative(DistMarg, BaseGaussianNoise):
         gammas = None
         if cp.has_option(section, "gammas"):
             skip_args.append("gammas")
-            gammas = numpy.array(
+            gammas = np.array(
                 [float(g) / 3.0 for g in cp.get(section, "gammas").split()]
             )
         args = super(Relative, Relative).extra_args_from_config(
@@ -784,10 +778,10 @@ class Relative(DistMarg, BaseGaussianNoise):
 
         # add optional params with default values if not specified
         opt_params = {
-            "ra": numpy.pi,
+            "ra": np.pi,
             "dec": 0.0,
             "inclination": 0.0,
-            "polarization": numpy.pi,
+            "polarization": np.pi,
         }
         fid_params.update({p: opt_params[p] for p in opt_params if p not in fid_params})
         args.update({"fiducial_params": fid_params, "gammas": gammas})
@@ -875,7 +869,7 @@ class RelativeTime(Relative):
         lik = self.likelihood_function
         norm = 0.0
         filt = 0j
-        pol_phase = numpy.exp(-2.0j * p["polarization"])
+        pol_phase = np.exp(-2.0j * p["polarization"])
 
         self.snr_draw(wfs)
         p = self.current_params
@@ -949,7 +943,7 @@ class RelativeTime(Relative):
 
     def _nowaveform_handler(self):
         """Sets loglr values if no waveform generated."""
-        return -numpy.inf
+        return -np.inf
 
 
 class RelativeTimeDom(RelativeTime):
@@ -1032,9 +1026,9 @@ class RelativeTimeDom(RelativeTime):
         wfs = self.get_waveforms(p2)
 
         sh_total = hh_total = 0
-        ic = numpy.cos(p["inclination"])
+        ic = np.cos(p["inclination"])
         ip = 0.5 * (1.0 + ic * ic)
-        pol_phase = numpy.exp(-2.0j * p["polarization"])
+        pol_phase = np.exp(-2.0j * p["polarization"])
 
         snrs = self.get_snr(wfs)
         self.snr_draw(snrs=snrs)
@@ -1060,5 +1054,5 @@ class RelativeTimeDom(RelativeTime):
 
     def _nowaveform_handler(self):
         """Sets loglr values if no waveform generated."""
-        loglr = sh_total = hh_total = -numpy.inf
+        loglr = sh_total = hh_total = -np.inf
         return (sh_total, hh_total) if self.return_sh_hh else loglr

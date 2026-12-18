@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc.catalog import Merger
 from pycbc.filter import highpass_fir, lowpass_fir
@@ -24,12 +24,12 @@ for ifo in ["H1", "L1"]:
         smooth *= -1
         smooth.roll(int(0.007 / smooth.delta_t))
 
-    pp.plot(smooth.sample_times, smooth, label=ifo)
+    plt.plot(smooth.sample_times, smooth, label=ifo)
 
-pp.legend()
-pp.xlim(1126259462.21, 1126259462.45)
-pp.ylim(-150, 150)
-pp.ylabel("Smoothed-Whitened Strain")
-pp.grid()
-pp.xlabel("GPS Time (s)")
-pp.show()
+plt.legend()
+plt.xlim(1126259462.21, 1126259462.45)
+plt.ylim(-150, 150)
+plt.ylabel("Smoothed-Whitened Strain")
+plt.grid()
+plt.xlabel("GPS Time (s)")
+plt.show()

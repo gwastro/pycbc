@@ -18,9 +18,9 @@
 
 import logging
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import sys
 
 import matplotlib.pyplot as plt

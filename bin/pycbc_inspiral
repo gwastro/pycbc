@@ -23,7 +23,7 @@ import os
 import sys
 import time
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.inject
@@ -112,7 +112,7 @@ parser.add_argument(
     " the approximant. Default is -1 which indicates to use"
     " approximant defined default.",
     default=-1,
-    choices=numpy.arange(-1, 9, 1),
+    choices=np.arange(-1, 9, 1),
 )
 taper_choices = ["start", "end", "startend"]
 parser.add_argument(
@@ -355,7 +355,7 @@ def template_triggers(t_num):
 
         out_vals["time_index"] = idx
         out_vals["snr"] = snrv * norm
-        out_vals["sigmasq"] = numpy.zeros(len(snrv), dtype=float32) + sigmasq
+        out_vals["sigmasq"] = np.zeros(len(snrv), dtype=float32) + sigmasq
         if opt.psdvar_short_segment is not None:
             out_vals["psd_var_val"] = pycbc.psd.find_trigger_value(
                 psd_var, out_vals["time_index"], opt.gps_start_time, opt.sample_rate

@@ -19,7 +19,7 @@ This modules contains functions for reading in data from hdf stores
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc.io.hdf import HFile
 from pycbc.types import TimeSeries
@@ -57,7 +57,7 @@ def read_store(fname, channel, start_time, end_time):
     ends = fhandle[channel]["segments"]["end"][:]
 
     diff = start_time - starts
-    loc = numpy.where(diff >= 0)[0]
+    loc = np.where(diff >= 0)[0]
     sidx = loc[diff[loc].argmin()]
 
     stime = starts[sidx]

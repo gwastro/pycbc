@@ -1,12 +1,12 @@
 #!/usr/bin/python
 """Plot the rate of triggers across the template bank"""
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 
-import numpy
+import numpy as np
 from matplotlib import pyplot as plt
 
 import pycbc.pnutils
@@ -30,8 +30,8 @@ m2 = bf["mass2"][:]
 mc, et = pycbc.pnutils.mass1_mass2_to_mchirp_eta(m1, m2)
 
 num_templates = len(m1)
-template_num = numpy.zeros(num_templates)
-max_snr = numpy.zeros(num_templates)
+template_num = np.zeros(num_templates)
+max_snr = np.zeros(num_templates)
 
 num_trigs = 0
 snrs = []
@@ -47,9 +47,9 @@ for trig_filename in args.trigger_files:
     snr = f["snr"][:][tsort]
     chisq = f["chisq"][:][tsort]
 
-    u = numpy.unique(tid)
-    left = numpy.searchsorted(tid, u, side="left")
-    right = numpy.searchsorted(tid, u, side="right")
+    u = np.unique(tid)
+    left = np.searchsorted(tid, u, side="left")
+    right = np.searchsorted(tid, u, side="right")
     n = right - left
     template_num[u] += n
 
@@ -58,8 +58,8 @@ for trig_filename in args.trigger_files:
 
     num_trigs += len(tsort)
 
-chisq = numpy.concatenate(chisqs) / (float(args.chisq_bins) * 2 - 2)
-snr = numpy.concatenate(snrs)
+chisq = np.concatenate(chisqs) / (float(args.chisq_bins) * 2 - 2)
+snr = np.concatenate(snrs)
 
 plt.figure()
 plt.scatter(snr[0:1000000], chisq[0:1000000])

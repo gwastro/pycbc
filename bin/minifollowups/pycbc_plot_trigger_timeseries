@@ -21,10 +21,10 @@ import argparse
 import logging
 import sys
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
-import numpy
+mpl.use("Agg")
+import numpy as np
 from matplotlib import pyplot as plt
 
 import pycbc.results
@@ -84,7 +84,7 @@ any_data = False
 
 fig = plt.figure()
 
-min_rank = numpy.inf
+min_rank = np.inf
 for ifo in args.single_trigger_files:
     logger.info("Getting %s triggers", ifo)
     t = args.times[ifo]
@@ -97,7 +97,7 @@ for ifo in args.single_trigger_files:
             group=ifo,
             return_data=False,
         )
-        data_mask = numpy.zeros(data[ifo]["snr"].size, dtype=bool)
+        data_mask = np.zeros(data[ifo]["snr"].size, dtype=bool)
         data_mask[idx] = True
 
     if not len(idx):
@@ -137,7 +137,7 @@ for ifo in args.single_trigger_files:
         elif special_idx not in idx:
             logger.info("IDX %d not in kept list", args.special_trigger_ids[ifo])
             continue
-        special_red_idx = numpy.where(idx == special_idx)[0]
+        special_red_idx = np.where(idx == special_idx)[0]
 
         plt.scatter(
             trigs.trigs_f[f"{ifo}/end_time"][special_idx] - t,
@@ -150,7 +150,7 @@ for ifo in args.single_trigger_files:
 if args.log_y_axis and any_data:
     plt.yscale("log")
 
-if not numpy.isinf(min_rank):
+if not np.isinf(min_rank):
     plt.ylim(ymin=min_rank)
 
 plt.xlabel("time (s)")

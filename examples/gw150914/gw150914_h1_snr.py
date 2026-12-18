@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc.filter import highpass_fir, matched_filter
 from pycbc.frame import read_frame
@@ -28,7 +28,7 @@ snr = matched_filter(hp, h1, psd=psd, low_frequency_cutoff=20.0)
 # Remove regions corrupted by filter wraparound
 snr = snr[len(snr) // 4 : len(snr) * 3 // 4]
 
-pp.plot(snr.sample_times, abs(snr))
-pp.ylabel("signal-to-noise")
-pp.xlabel("GPS Time (s)")
-pp.show()
+plt.plot(snr.sample_times, abs(snr))
+plt.ylabel("signal-to-noise")
+plt.xlabel("GPS Time (s)")
+plt.show()

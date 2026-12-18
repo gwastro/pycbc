@@ -1,5 +1,5 @@
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 import pycbc.coordinates as co
 from pycbc import distributions
@@ -27,7 +27,7 @@ solid_angle_samples = uniform_solid_angle_distribution.rvs(size=10000)
 
 # Make a spin 1 magnitude since solid angle is only 2 dimensions and we need a
 # 3rd dimension for a 3D plot that we make later on.
-spin_mag = numpy.ndarray(shape=(10000), dtype=float)
+spin_mag = np.ndarray(shape=(10000), dtype=float)
 
 for i in range(10000):
     spin_mag[i] = 1.0

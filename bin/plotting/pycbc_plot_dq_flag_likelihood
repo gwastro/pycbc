@@ -4,8 +4,8 @@
 import argparse
 import sys
 
-import numpy
-from matplotlib import pyplot
+import numpy as np
+from matplotlib import pyplot as plt
 from matplotlib import use as matplotlib_use
 
 import pycbc
@@ -42,7 +42,7 @@ ifo_grp = f[ifo]
 
 bin_names = ifo_grp["bins"].keys()
 
-x = numpy.arange(len(bin_names))
+x = np.arange(len(bin_names))
 
 if args.low_latency:
     dq_states = {
@@ -62,17 +62,17 @@ else:
 
 colors = {0: "green", 1: "gold", 2: "red"}
 
-fig, ax = pyplot.subplots(figsize=(9, 6))
+fig, ax = plt.subplots(figsize=(9, 6))
 ax2 = ax.twinx()
 
 ymax = 1
 ymin = 0.9
 for n, dqstate_name in dq_states.items():
-    dq_rates = numpy.array([ifo_grp["bins"][b]["dq_rates"][n] for b in bin_names])
-    dq_rates = numpy.maximum(dq_rates, 1)
-    logrates = numpy.log(dq_rates)
+    dq_rates = np.array([ifo_grp["bins"][b]["dq_rates"][n] for b in bin_names])
+    dq_rates = np.maximum(dq_rates, 1)
+    logrates = np.log(dq_rates)
 
-    ymax = max(ymax, numpy.max(dq_rates))
+    ymax = max(ymax, np.max(dq_rates))
 
     offset = width * (n - x_shift)
     ax.bar(x + offset, dq_rates, width, label=dqstate_name, color=colors[n])
@@ -88,7 +88,7 @@ ax.legend()
 ax.grid()
 
 ax2.set_ylabel("DQ Log Likelihood Penalty")
-ax2.set_ylim(numpy.log(ymin), numpy.log(ymax))
+ax2.set_ylim(np.log(ymin), np.log(ymax))
 
 # add meta data and save figure
 if args.title is not None:

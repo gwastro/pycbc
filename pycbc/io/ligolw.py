@@ -18,7 +18,7 @@
 import os
 import sys
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw, lsctables
 from igwn_ligolw.ligolw import LIGOLWContentHandler as OrigLIGOLWContentHandler
 from igwn_ligolw.lsctables import TableByName
@@ -282,18 +282,16 @@ def _build_series(series, dim_names, comment, delta_name, delta_unit):
     elem.appendChild(ligolw.Time.from_gps(series.epoch, "epoch"))
     elem.appendChild(ligolw.Param.from_pyvalue("f0", series.f0, unit="s^-1"))
     delta = getattr(series, delta_name)
-    if numpy.iscomplexobj(series.data.data):
-        data = numpy.vstack(
+    if np.iscomplexobj(series.data.data):
+        data = np.vstack(
             (
-                numpy.arange(len(series.data.data)) * delta,
+                np.arange(len(series.data.data)) * delta,
                 series.data.data.real,
                 series.data.data.imag,
             )
         )
     else:
-        data = numpy.vstack(
-            (numpy.arange(len(series.data.data)) * delta, series.data.data)
-        )
+        data = np.vstack((np.arange(len(series.data.data)) * delta, series.data.data))
     a = ligolw.Array.build(series.name, data, dim_names=dim_names, encoding="base64")
     a.Unit = str(series.sampleUnits)
     dim0 = a.getElementsByTagName(ligolw.Dim.tagName)[0]

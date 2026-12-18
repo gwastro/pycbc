@@ -29,7 +29,7 @@ import os
 import tempfile
 import unittest
 
-import numpy
+import numpy as np
 from utils import ArrayBase, parse_args_all_schemes, simple_exit
 
 from pycbc.scheme import CPUScheme
@@ -44,9 +44,9 @@ if _scheme == "cuda":
     import pycuda.gpuarray
     from pycuda.gpuarray import GPUArray as SchemeArray
 elif _scheme == "cpu":
-    SchemeArray = numpy.ndarray
+    SchemeArray = np.ndarray
 
-CPUArray = numpy.ndarray
+CPUArray = np.ndarray
 
 # ********************GENERIC ARRAY TESTS ***********************
 
@@ -61,14 +61,14 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
         # and errors from incorrect operations so the other precision of
         # odtype needs to be available as well
         self.other_precision = {
-            numpy.complex64: numpy.complex128,
-            numpy.complex128: numpy.complex64,
-            numpy.float32: numpy.float64,
-            numpy.float64: numpy.float32,
+            np.complex64: np.complex128,
+            np.complex128: np.complex64,
+            np.float32: np.float64,
+            np.float64: np.float32,
         }
 
         # Number of decimal places to compare for single precision
-        if self.dtype in (numpy.float32, numpy.complex64):
+        if self.dtype in (np.float32, np.complex64):
             self.places = 5
             self.tol = 1e-5
         # Number of decimal places to compare for double precision
@@ -78,11 +78,11 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
 
         # We will also need to check whether dtype and odtype are real or complex,
         # so that we can test non-zero imaginary parts.
-        if self.dtype in (numpy.float32, numpy.float64):
+        if self.dtype in (np.float32, np.float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype in (numpy.float32, numpy.float64):
+        if self.odtype in (np.float32, np.float64):
             self.okind = "real"
         else:
             self.okind = "complex"
@@ -124,8 +124,8 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
 
     def test_numpy_init(self):
         with self.context:
-            in1 = numpy.array([5, 3, 1], dtype=self.odtype)
-            in2 = numpy.array([5, 3, 1], dtype=self.other_precision[self.odtype])
+            in1 = np.array([5, 3, 1], dtype=self.odtype)
+            in2 = np.array([5, 3, 1], dtype=self.other_precision[self.odtype])
 
             # We don't want to cast complex as real
             if not (self.kind == "real" and self.okind == "complex"):
@@ -164,7 +164,7 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
 
             # Check for copy=false
             # On the CPU, this should be possible
-            in3 = numpy.array([5, 3, 1], dtype=self.dtype)
+            in3 = np.array([5, 3, 1], dtype=self.dtype)
             if self.scheme == "cpu":
                 out4 = Array(in3, copy=False)
                 in3 += 1
@@ -194,7 +194,7 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
 
             # We should be able to create an array from the wrong dtype, and
             # it should be cast as float64
-            in5 = numpy.array([1, 2, 3], dtype=numpy.int32)
+            in5 = np.array([1, 2, 3], dtype=np.int32)
             out5 = Array(in5)
             in5 += 1
             self.assertTrue(type(out5._scheme) is type(self.context))
@@ -204,9 +204,9 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out5[2], 3)
 
             # Just checking that we can make an empty array correctly
-            empty = numpy.array([])
+            empty = np.array([])
             out6 = Array(empty)
-            self.assertTrue(out6.dtype == numpy.float64)
+            self.assertTrue(out6.dtype == np.float64)
             self.assertRaises(IndexError, out6.__getitem__, 0)
 
     def test_array_init(self):
@@ -236,16 +236,16 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
                 self.assertEqual(out1[2], 1)
                 self.assertTrue(out1.dtype == self.dtype)
 
-                if out1.dtype == numpy.float32:
+                if out1.dtype == np.float32:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.float64:
+                if out1.dtype == np.float64:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "real")
-                if out1.dtype == numpy.complex64:
+                if out1.dtype == np.complex64:
                     self.assertTrue(out1.precision == "single")
                     self.assertTrue(out1.kind == "complex")
-                if out1.dtype == numpy.complex128:
+                if out1.dtype == np.complex128:
                     self.assertTrue(out1.precision == "double")
                     self.assertTrue(out1.kind == "complex")
 
@@ -300,9 +300,9 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
                 self.assertRaises(TypeError, Array, cpuarray, copy=False)
 
             # Just checking that we can make an empty array correctly
-            empty = Array(numpy.array([]))
+            empty = Array(np.array([]))
             out7 = Array(empty)
-            self.assertTrue(out7.dtype == numpy.float64)
+            self.assertTrue(out7.dtype == np.float64)
             self.assertRaises(IndexError, out7.__getitem__, 0)
 
         # Also checking that a cpu array can't be made out of another scheme without
@@ -327,7 +327,7 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
                     [1 + 2j, 2 + 3j, 3 + 4j, 4 + 5j, 5 + 6j, 6 + 7j], dtype=self.dtype
                 )
 
-            i = numpy.array([0, 4, 2], dtype=numpy.int64)
+            i = np.array([0, 4, 2], dtype=np.int64)
             b = a.take(i)
             self.assertEqual(b[0], a[0])
             self.assertEqual(b[1], a[4])
@@ -384,16 +384,16 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out1[2], 1)
             self.assertTrue(out1.dtype == self.dtype)
 
-            if out1.dtype == numpy.float32:
+            if out1.dtype == np.float32:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.float64:
+            if out1.dtype == np.float64:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "real")
-            if out1.dtype == numpy.complex64:
+            if out1.dtype == np.complex64:
                 self.assertTrue(out1.precision == "single")
                 self.assertTrue(out1.kind == "complex")
-            if out1.dtype == numpy.complex128:
+            if out1.dtype == np.complex128:
                 self.assertTrue(out1.precision == "double")
                 self.assertTrue(out1.kind == "complex")
 
@@ -420,7 +420,7 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
             self.assertEqual(out3[2], 1)
-            self.assertTrue(out3.dtype == numpy.float64)
+            self.assertTrue(out3.dtype == np.float64)
 
             out4 = Array([5 + 0j, 3 + 0j, 1 + 0j])
 
@@ -429,11 +429,11 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out4[0], 5)
             self.assertEqual(out4[1], 3)
             self.assertEqual(out4[2], 1)
-            self.assertTrue(out4.dtype == numpy.complex128)
+            self.assertTrue(out4.dtype == np.complex128)
 
             # Just checking that we can make an empty array correctly
             out7 = Array([])
-            self.assertTrue(out7.dtype == numpy.float64)
+            self.assertTrue(out7.dtype == np.float64)
             self.assertRaises(IndexError, out7.__getitem__, 0)
 
             # We also need to check the zero function
@@ -452,7 +452,7 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             self.assertEqual(out6[0], 0)
             self.assertEqual(out6[1], 0)
             self.assertEqual(out6[2], 0)
-            self.assertTrue(out6.dtype == numpy.float64)
+            self.assertTrue(out6.dtype == np.float64)
 
             self.assertRaises(TypeError, Array, [1, 2, 3], copy=False)
 
@@ -462,23 +462,23 @@ class ArrayTestBase(ArrayBase, unittest.TestCase):
             temp_path_npy = temp_file.name + ".npy"
             temp_path_txt = temp_file.name + ".txt"
             # make a test array
-            a_numpy = numpy.arange(100, dtype=self.dtype)
+            a_numpy = np.arange(100, dtype=self.dtype)
             a = Array(a_numpy)
             # test saving to Numpy array
             a.save(temp_path_npy)
-            b = numpy.load(temp_path_npy)
+            b = np.load(temp_path_npy)
             self.assertEqual(b.shape, a_numpy.shape)
-            self.assertEqual(numpy.abs(b - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b - a_numpy).max(), 0)
             os.remove(temp_path_npy)
             # test saving to text file
             a.save(temp_path_txt)
-            b = numpy.loadtxt(temp_path_txt)
+            b = np.loadtxt(temp_path_txt)
             if a.kind == "complex":
                 self.assertEqual(b.shape, (a_numpy.shape[0], 2))
                 b = b[:, 0] + 1j * b[:, 1]
             elif a.kind == "real":
                 self.assertEqual(b.shape, a_numpy.shape)
-            self.assertEqual(numpy.abs(b - a_numpy).max(), 0)
+            self.assertEqual(np.abs(b - a_numpy).max(), 0)
             os.remove(temp_path_txt)
 
     def test_multiply_and_add(self):

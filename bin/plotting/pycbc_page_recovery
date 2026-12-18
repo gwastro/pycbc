@@ -5,11 +5,11 @@ import argparse
 import logging
 import sys
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plot
+mpl.use("Agg")
+import matplotlib.pyplot as plt
 
 import pycbc.detector
 from pycbc import results
@@ -105,7 +105,7 @@ site = args.ifo[0].lower()
 
 # Determine which injections are found
 found = injs["found_after_vetoes/injection_index"][:]
-ifar_found = numpy.array(injs["found_after_vetoes/ifar"][:])
+ifar_found = np.array(injs["found_after_vetoes/ifar"][:])
 # above_min_ifar is a Boolean slice to apply to arrays containing indices of
 # found injections
 above_min_ifar = ifar_found > float(args.min_ifar)
@@ -212,22 +212,22 @@ xvals = globals()[x_dict[args.plot_type]]
 yvals = globals()[y_dict[args.plot_type]]
 
 logger.info("Plotting %i found inj ...", len(xvals))
-fig = plot.figure()
+fig = plt.figure()
 
 if "hist" not in args.plot_type:
     if not args.gradient_far:
         # make a scatter with crude colour coding
-        color = numpy.zeros(len(found))
-        ten = numpy.where(ifar_found > 10)[0]
-        hundred = numpy.where(ifar_found > 100)[0]
-        thousand = numpy.where(ifar_found > 1000)[0]
+        color = np.zeros(len(found))
+        ten = np.where(ifar_found > 10)[0]
+        hundred = np.where(ifar_found > 100)[0]
+        thousand = np.where(ifar_found > 1000)[0]
         color[hundred] = 0.5
         color[thousand] = 1.0
         caption = (
             "Found injections: blue circles are found with IFAR<100yr, "
             "green are IFAR<1000yr, red are IFAR >=1000yr"
         )
-        points = plot.scatter(
+        points = plt.scatter(
             xvals,
             yvals,
             c=color,
@@ -249,19 +249,19 @@ if "hist" not in args.plot_type:
         yvals = yvals[csort]
         color = color[csort]
         caption = "Found injections: color indicates the estimated false alarm rate"
-        points = plot.scatter(
+        points = plt.scatter(
             xvals,
             yvals,
             c=color,
             linewidth=0,
-            norm=matplotlib.colors.LogNorm(),
+            norm=mpl.colors.LogNorm(),
             s=16,
             marker="o",
             label="found",
         )
-        plot.subplots_adjust(right=0.99)
+        plt.subplots_adjust(right=0.99)
         try:
-            c = plot.colorbar()
+            c = plt.colorbar()
             c.set_label("False Alarm Rate (yr$^{-1}$)")
         except TypeError:
             # Can't make colorbar if no quiet found injections
@@ -269,24 +269,24 @@ if "hist" not in args.plot_type:
                 raise
 else:
     # it's a histogram!
-    plot.hist(xvals, bins=int(len(xvals) ** 0.5), histtype="step", label="found")
+    plt.hist(xvals, bins=int(len(xvals) ** 0.5), histtype="step", label="found")
     caption = "Found injections"
 
-ax = plot.gca()
+ax = plt.gca()
 if args.log_x:
     ax.set_xscale("log")
 if args.log_y:
     ax.set_yscale("log")
-plot.xlabel(xlabels[args.plot_type], size="large")
-plot.ylabel(ylabels[args.plot_type], size="large")
-plot.grid(True)
+plt.xlabel(xlabels[args.plot_type], size="large")
+plt.ylabel(ylabels[args.plot_type], size="large")
+plt.grid(True)
 
 fig_kwds = {}
 if ".png" in args.output_file:
     fig_kwds["dpi"] = 150
 
 if ".html" in args.output_file:
-    plot.subplots_adjust(left=0.1, right=0.8, top=0.9, bottom=0.1)
+    plt.subplots_adjust(left=0.1, right=0.8, top=0.9, bottom=0.1)
     import mpld3
     import mpld3.plugins
     import mpld3.utils

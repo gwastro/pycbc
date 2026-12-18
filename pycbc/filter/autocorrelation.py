@@ -26,7 +26,7 @@ This modules provides functions for calculating the autocorrelation function
 and length of a data series.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.filter.matchedfilter import correlate
 from pycbc.types import FrequencySeries, TimeSeries, zeros
@@ -80,7 +80,7 @@ def calculate_acf(data, delta_t=1.0, unbiased=False):
     npad = 1
     while npad < 2 * ny_orig:
         npad = npad << 1
-    ypad = numpy.zeros(npad)
+    ypad = np.zeros(npad)
     ypad[:ny_orig] = y
 
     # FFT data minus the mean
@@ -100,7 +100,7 @@ def calculate_acf(data, delta_t=1.0, unbiased=False):
     # normalize the autocovariance
     # note that dividing by acf[0] is the same as ( y.var() * len(acf) )
     if unbiased:
-        acf /= y.var() * numpy.arange(len(acf), 0, -1)
+        acf /= y.var() * np.arange(len(acf), 0, -1)
     else:
         acf /= acf[0]
 
@@ -166,11 +166,11 @@ def calculate_acl(data, m=5, dtype=int):
     acf = calculate_acf(data)
 
     cacf = 2 * acf.numpy().cumsum() - 1
-    win = m * cacf <= numpy.arange(len(cacf))
+    win = m * cacf <= np.arange(len(cacf))
     if win.any():
-        acl = cacf[numpy.where(win)[0][0]]
+        acl = cacf[np.where(win)[0][0]]
         if dtype is int:
-            acl = int(numpy.ceil(acl))
+            acl = int(np.ceil(acl))
     else:
-        acl = numpy.inf
+        acl = np.inf
     return acl

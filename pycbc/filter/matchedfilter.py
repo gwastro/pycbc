@@ -29,7 +29,7 @@ utilities.
 import logging
 from math import sqrt
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.scheme
@@ -612,11 +612,11 @@ def compute_max_snr_over_sky_loc_stat(
 
     if out is None:
         out = zeros(len(hplus))
-        out.non_zero_locs = numpy.array([], dtype=out.dtype)
+        out.non_zero_locs = np.array([], dtype=out.dtype)
     elif not hasattr(out, "non_zero_locs"):
         # Doing this every time is not a zero-cost operation
         out.data[:] = 0
-        out.non_zero_locs = numpy.array([], dtype=out.dtype)
+        out.non_zero_locs = np.array([], dtype=out.dtype)
     else:
         # Only set non zero locations to zero
         out.data[out.non_zero_locs] = 0
@@ -642,7 +642,7 @@ def compute_max_snr_over_sky_loc_stat(
         hc_red = hcross[idx_c] * hcnorm
         stat_c = hp_red.real**2 + hp_red.imag**2 + hc_red.real**2 + hc_red.imag**2
         locs_c = idx_c[stat_c > (thresh * thresh)]
-        locs = numpy.unique(numpy.concatenate((locs_p, locs_c)))
+        locs = np.unique(np.concatenate((locs_p, locs_c)))
 
         hplus = hplus[locs]
         hcross = hcross[locs]
@@ -671,15 +671,9 @@ def compute_max_snr_over_sky_loc_stat(
     assert len(hplus) == len(hcross)
 
     # Now the stuff where comp. cost may be a problem
-    hplus_magsq = numpy.real(hplus) * numpy.real(hplus) + numpy.imag(
-        hplus
-    ) * numpy.imag(hplus)
-    hcross_magsq = numpy.real(hcross) * numpy.real(hcross) + numpy.imag(
-        hcross
-    ) * numpy.imag(hcross)
-    rho_pluscross = numpy.real(hplus) * numpy.real(hcross) + numpy.imag(
-        hplus
-    ) * numpy.imag(hcross)
+    hplus_magsq = np.real(hplus) * np.real(hplus) + np.imag(hplus) * np.imag(hplus)
+    hcross_magsq = np.real(hcross) * np.real(hcross) + np.imag(hcross) * np.imag(hcross)
+    rho_pluscross = np.real(hplus) * np.real(hcross) + np.imag(hplus) * np.imag(hcross)
 
     sqroot = (hplus_magsq - hcross_magsq) ** 2
     sqroot += (
@@ -689,20 +683,20 @@ def compute_max_snr_over_sky_loc_stat(
     )
     # Sometimes this can be less than 0 due to numeric imprecision, catch this.
     if (sqroot < 0).any():
-        indices = numpy.arange(len(sqroot))[sqroot < 0]
+        indices = np.arange(len(sqroot))[sqroot < 0]
         # This should not be *much* smaller than 0 due to numeric imprecision
         if (sqroot[indices] < -0.0001).any():
             err_msg = "Square root has become negative. Something wrong here!"
             raise ValueError(err_msg)
         sqroot[indices] = 0
-    sqroot = numpy.sqrt(sqroot)
+    sqroot = np.sqrt(sqroot)
     det_stat_sq = (
         0.5
         * (hplus_magsq + hcross_magsq - 2 * rho_pluscross * hphccorr + sqroot)
         / denom
     )
 
-    det_stat = numpy.sqrt(det_stat_sq)
+    det_stat = np.sqrt(det_stat_sq)
 
     if thresh:
         out.data[locs] = det_stat
@@ -730,15 +724,9 @@ def compute_u_val_for_sky_loc_stat(
 
     # Sanity checking in func. above should already have identified any points
     # which are bad, and should be used to construct indices for input here
-    hplus_magsq = numpy.real(hplus) * numpy.real(hplus) + numpy.imag(
-        hplus
-    ) * numpy.imag(hplus)
-    hcross_magsq = numpy.real(hcross) * numpy.real(hcross) + numpy.imag(
-        hcross
-    ) * numpy.imag(hcross)
-    rho_pluscross = numpy.real(hplus) * numpy.real(hcross) + numpy.imag(
-        hplus
-    ) * numpy.imag(hcross)
+    hplus_magsq = np.real(hplus) * np.real(hplus) + np.imag(hplus) * np.imag(hplus)
+    hcross_magsq = np.real(hcross) * np.real(hcross) + np.imag(hcross) * np.imag(hcross)
+    rho_pluscross = np.real(hplus) * np.real(hcross) + np.imag(hplus) * np.imag(hcross)
 
     a = hphccorr * hplus_magsq - rho_pluscross
     b = hplus_magsq - hcross_magsq
@@ -749,8 +737,8 @@ def compute_u_val_for_sky_loc_stat(
     sq_root = -sq_root
     # Catch the a->0 case
     bad_lgc = a == 0
-    dbl_bad_lgc = numpy.logical_and(c == 0, b == 0)
-    dbl_bad_lgc = numpy.logical_and(bad_lgc, dbl_bad_lgc)
+    dbl_bad_lgc = np.logical_and(c == 0, b == 0)
+    dbl_bad_lgc = np.logical_and(bad_lgc, dbl_bad_lgc)
     # Initialize u
     u = sq_root * 0.0
     # In this case u is completely degenerate, so set it to 1
@@ -761,7 +749,7 @@ def compute_u_val_for_sky_loc_stat(
     u[~bad_lgc] = (-b[~bad_lgc] + sq_root[~bad_lgc]) / (2 * a[~bad_lgc])
 
     snr_cplx = hplus * u + hcross
-    coa_phase = numpy.angle(snr_cplx)
+    coa_phase = np.angle(snr_cplx)
 
     return u, coa_phase
 
@@ -827,11 +815,11 @@ def compute_max_snr_over_sky_loc_stat_no_phase(
 
     if out is None:
         out = zeros(len(hplus))
-        out.non_zero_locs = numpy.array([], dtype=out.dtype)
+        out.non_zero_locs = np.array([], dtype=out.dtype)
     elif not hasattr(out, "non_zero_locs"):
         # Doing this every time is not a zero-cost operation
         out.data[:] = 0
-        out.non_zero_locs = numpy.array([], dtype=out.dtype)
+        out.non_zero_locs = np.array([], dtype=out.dtype)
     else:
         # Only set non zero locations to zero
         out.data[out.non_zero_locs] = 0
@@ -861,7 +849,7 @@ def compute_max_snr_over_sky_loc_stat_no_phase(
         hc_red = hcross[idx_c] * hcnorm
         stat_c = hp_red.real**2 + hp_red.imag**2 + hc_red.real**2 + hc_red.imag**2
         locs_c = idx_c[stat_c > (thresh * thresh)]
-        locs = numpy.unique(numpy.concatenate((locs_p, locs_c)))
+        locs = np.unique(np.concatenate((locs_p, locs_c)))
 
         hplus = hplus[locs]
         hcross = hcross[locs]
@@ -890,13 +878,13 @@ def compute_max_snr_over_sky_loc_stat_no_phase(
     assert len(hplus) == len(hcross)
 
     # Now the stuff where comp. cost may be a problem
-    hplus_magsq = numpy.real(hplus) * numpy.real(hplus)
-    hcross_magsq = numpy.real(hcross) * numpy.real(hcross)
-    rho_pluscross = numpy.real(hplus) * numpy.real(hcross)
+    hplus_magsq = np.real(hplus) * np.real(hplus)
+    hcross_magsq = np.real(hcross) * np.real(hcross)
+    rho_pluscross = np.real(hplus) * np.real(hcross)
 
     det_stat_sq = hplus_magsq + hcross_magsq - 2 * rho_pluscross * hphccorr
 
-    det_stat = numpy.sqrt(det_stat_sq / denom)
+    det_stat = np.sqrt(det_stat_sq / denom)
 
     if thresh:
         out.data[locs] = det_stat
@@ -924,22 +912,22 @@ def compute_u_val_for_sky_loc_stat_no_phase(
     if hcnorm is not None:
         hcross = hcross * hcnorm
 
-    rhoplusre = numpy.real(hplus)
-    rhocrossre = numpy.real(hcross)
-    overlap = numpy.real(hphccorr)
+    rhoplusre = np.real(hplus)
+    rhocrossre = np.real(hcross)
+    overlap = np.real(hphccorr)
 
     denom = -rhocrossre + overlap * rhoplusre
     # Initialize tan_kappa array
     u_val = denom * 0.0
     # Catch the denominator -> 0 case
-    numpy.putmask(u_val, denom == 0, 1e17)
+    np.putmask(u_val, denom == 0, 1e17)
     # Otherwise do normal statistic
-    numpy.putmask(
+    np.putmask(
         u_val,
         denom != 0,
         (-rhoplusre + overlap * rhocrossre) / (-rhocrossre + overlap * rhoplusre),
     )
-    coa_phase = numpy.zeros(len(indices), dtype=numpy.float32)
+    coa_phase = np.zeros(len(indices), dtype=np.float32)
 
     return u_val, coa_phase
 
@@ -1057,7 +1045,7 @@ class MatchedFilterSkyMaxControl:
                 high_frequency_cutoff=self.fhigh,
                 normalized=False,
             )
-            hplus_cross_corr = numpy.real(hplus_cross_corr)
+            hplus_cross_corr = np.real(hplus_cross_corr)
             hplus_cross_corr = hplus_cross_corr / (hcross_norm * hplus_norm) ** 0.5
             self.cached_hplus_hcross_correlation = hplus_cross_corr
             self.cached_hplus_hcross_hplus = id(hplus)
@@ -1252,7 +1240,7 @@ def sigmasq(htilde, psd=None, low_frequency_cutoff=None, high_frequency_cutoff=N
 
     if psd:
         try:
-            numpy.testing.assert_almost_equal(ht.delta_f, psd.delta_f)
+            np.testing.assert_almost_equal(ht.delta_f, psd.delta_f)
         except AssertionError as err:
             raise ValueError("Waveform does not have same delta_f as psd") from err
 
@@ -1412,7 +1400,7 @@ def matched_filter_core(
     if psd is not None:
         if isinstance(psd, FrequencySeries):
             try:
-                numpy.testing.assert_almost_equal(stilde.delta_f, psd.delta_f)
+                np.testing.assert_almost_equal(stilde.delta_f, psd.delta_f)
             except AssertionError as err:
                 raise ValueError("PSD delta_f does not match data") from err
             qtilde[kmin:kmax] /= psd[kmin:kmax]
@@ -1459,7 +1447,7 @@ def smear(idx, factor):
     for i in range(factor + 1):
         a = i - factor / 2
         s += [idx + a]
-    return numpy.unique(numpy.concatenate(s))
+    return np.unique(np.concatenate(s))
 
 
 def matched_filter(
@@ -1607,7 +1595,7 @@ def match(
 
     if return_phase:
         rounded_max_id = round(max_id)
-        phi = numpy.angle(snr[rounded_max_id])
+        phi = np.angle(snr[rounded_max_id])
         return maxsnr * snr_norm / sqrt(v2_norm), max_id, phi
     return maxsnr * snr_norm / sqrt(v2_norm), max_id
 
@@ -1796,26 +1784,26 @@ class LiveBatchMatchedFilter:
         self.power_chisq = vetoes.SingleDetPowerChisq(chisq_bins, None)
         self.sg_chisq = sg_chisq
 
-        durations = numpy.array([1.0 / t.delta_f for t in templates])
+        durations = np.array([1.0 / t.delta_f for t in templates])
 
         lsort = durations.argsort()
         durations = durations[lsort]
         templates = [templates[li] for li in lsort]
 
         # Figure out how to chunk together the templates into groups to process
-        _, counts = numpy.unique(durations, return_counts=True)
+        _, counts = np.unique(durations, return_counts=True)
         tsamples = [(len(t) - 1) * 2 for t in templates]
-        grabs = maxelements / numpy.unique(tsamples)
+        grabs = maxelements / np.unique(tsamples)
 
-        chunks = numpy.array([])
+        chunks = np.array([])
         num = 0
         # counts is per unique duration and grabs per unique sample length, so
         # these need not be the same length
         for count, grab in zip(counts, grabs, strict=False):
-            chunks = numpy.append(chunks, numpy.arange(num, count + num, grab))
-            chunks = numpy.append(chunks, [count + num])
+            chunks = np.append(chunks, np.arange(num, count + num, grab))
+            chunks = np.append(chunks, [count + num])
             num += count
-        chunks = numpy.unique(chunks).astype(numpy.uint32)
+        chunks = np.unique(chunks).astype(np.uint32)
 
         # We now have how many templates to grab at a time.
         self.chunks = chunks[1:] - chunks[0:-1]
@@ -1835,8 +1823,8 @@ class LiveBatchMatchedFilter:
         # of memory buffers for both, sized for the largest and using views
         # for the others.
         maxsize = int(max(size for _, size in mem_types))
-        self._out_pool = zeros(maxsize, dtype=numpy.complex64)
-        self._cout_pool = zeros(maxsize, dtype=numpy.complex64)
+        self._out_pool = zeros(maxsize, dtype=np.complex64)
+        self._cout_pool = zeros(maxsize, dtype=np.complex64)
         self.tgroups, self.mids = [], []
         for i, size in mem_types:
             dur, count = i
@@ -1881,7 +1869,7 @@ class LiveBatchMatchedFilter:
         """Combine results from different batches of filtering"""
         result = {}
         for key in results[0]:
-            result[key] = numpy.concatenate([r[key] for r in results])
+            result[key] = np.concatenate([r[key] for r in results])
         return result
 
     def process_data(self, data_reader):
@@ -1916,9 +1904,9 @@ class LiveBatchMatchedFilter:
 
     def _process_vetoes(self, results, veto_info):
         """Calculate signal based vetoes"""
-        chisq = numpy.array(numpy.zeros(len(veto_info)), numpy.float32, ndmin=1)
-        dof = numpy.array(numpy.zeros(len(veto_info)), numpy.uint32, ndmin=1)
-        sg_chisq = numpy.array(numpy.zeros(len(veto_info)), numpy.float32, ndmin=1)
+        chisq = np.array(np.zeros(len(veto_info)), np.float32, ndmin=1)
+        dof = np.array(np.zeros(len(veto_info)), np.uint32, ndmin=1)
+        sg_chisq = np.array(np.zeros(len(veto_info)), np.float32, ndmin=1)
         results["chisq"] = chisq
         results["chisq_dof"] = dof
         results["sg_chisq"] = sg_chisq
@@ -1944,7 +1932,7 @@ class LiveBatchMatchedFilter:
                     keep.append(i)
 
         if self.newsnr_threshold:
-            keep = numpy.array(keep, dtype=numpy.uint32)
+            keep = np.array(keep, dtype=np.uint32)
             for key in results:
                 results[key] = results[key][keep]
 
@@ -1980,10 +1968,10 @@ class LiveBatchMatchedFilter:
 
         self.block_id += 1
 
-        snr = numpy.zeros(len(tgroup), dtype=numpy.complex64)
-        time = numpy.zeros(len(tgroup), dtype=numpy.float64)
-        templates = numpy.zeros(len(tgroup), dtype=numpy.uint64)
-        sigmasq = numpy.zeros(len(tgroup), dtype=numpy.float32)
+        snr = np.zeros(len(tgroup), dtype=np.complex64)
+        time = np.zeros(len(tgroup), dtype=np.float64)
+        templates = np.zeros(len(tgroup), dtype=np.uint64)
+        sigmasq = np.zeros(len(tgroup), dtype=np.float32)
 
         time[:] = self.data.start_time
 
@@ -2006,7 +1994,7 @@ class LiveBatchMatchedFilter:
             norm = 4.0 * htilde.delta_f / (sgm**0.5)
 
             loc += valid_start
-            snrv = numpy.array([htilde.out[loc]])
+            snrv = np.array([htilde.out[loc]])
 
             # If nothing is above threshold we can exit this template
             s = abs(snrv[0]) * norm
@@ -2043,16 +2031,16 @@ class LiveBatchMatchedFilter:
             i += 1
 
         result["snr"] = abs(snr[0:i])
-        result["coa_phase"] = numpy.angle(snr[0:i])
+        result["coa_phase"] = np.angle(snr[0:i])
         result["end_time"] = time[0:i]
         result["template_id"] = templates[0:i]
         result["sigmasq"] = sigmasq[0:i]
 
         for key in tkeys:
-            result[key] = numpy.array(result[key])
+            result[key] = np.array(result[key])
 
         if "time_offset" in result:
-            result["time_offset"] = numpy.array(result["time_offset"])
+            result["time_offset"] = np.array(result["time_offset"])
 
         return result, veto_info
 
@@ -2127,8 +2115,8 @@ def followup_event_significance(
     # calculate onsource time range
     from pycbc.detector import Detector
 
-    onsource_start = -numpy.inf
-    onsource_end = numpy.inf
+    onsource_start = -np.inf
+    onsource_end = np.inf
     fdet = Detector(ifo)
 
     for cifo in coinc_times:
@@ -2389,10 +2377,10 @@ def optimized_match(
     htilde = make_frequency_series(vec1)
     stilde = make_frequency_series(vec2)
 
-    assert numpy.isclose(htilde.delta_f, stilde.delta_f)
+    assert np.isclose(htilde.delta_f, stilde.delta_f)
     delta_f = stilde.delta_f
 
-    assert numpy.isclose(htilde.delta_t, stilde.delta_t)
+    assert np.isclose(htilde.delta_t, stilde.delta_t)
     delta_t = stilde.delta_t
 
     # a first time shift to get in the nearby region;
@@ -2424,14 +2412,14 @@ def optimized_match(
     waveform_2 = waveform_2[mask]
     frequencies = frequencies[mask]
 
-    psd_arr = psd.numpy()[mask] if psd is not None else numpy.ones_like(waveform_1)
+    psd_arr = psd.numpy()[mask] if psd is not None else np.ones_like(waveform_1)
 
     def product(a, b):
-        integral = numpy.sum(numpy.conj(a) * b / psd_arr) * delta_f
-        return 4 * abs(integral), numpy.angle(integral)
+        integral = np.sum(np.conj(a) * b / psd_arr) * delta_f
+        return 4 * abs(integral), np.angle(integral)
 
     def product_offset(dt):
-        offset = numpy.exp(2j * numpy.pi * frequencies * dt)
+        offset = np.exp(2j * np.pi * frequencies * dt)
         return product(waveform_1, waveform_2 * offset)
 
     def to_minimize(dt):
@@ -2448,7 +2436,7 @@ def optimized_match(
         else v2_norm
     )
 
-    norm = numpy.sqrt(norm_1 * norm_2)
+    norm = np.sqrt(norm_1 * norm_2)
 
     res = minimize_scalar(to_minimize, method="brent", bracket=(-delta_t, delta_t))
     m, angle = product_offset(res.x)

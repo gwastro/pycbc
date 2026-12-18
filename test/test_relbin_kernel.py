@@ -26,7 +26,7 @@ import itertools
 import os
 import unittest
 
-import numpy
+import numpy as np
 from pycbc.inference.models.relbin_cpu import (
     likelihood_parts,
     likelihood_parts_v_pol,
@@ -55,15 +55,15 @@ def get_seed():
     """Use PYCBC_VALIDATION_SEED if set, otherwise a random seed"""
     seed = os.environ.get("PYCBC_VALIDATION_SEED")
     if seed is None:
-        seed = numpy.random.randint(0, 2**31)
+        seed = np.random.randint(0, 2**31)
     return int(seed)
 
 
 def summary(h1, h2, freqs, psd, bins):
     """Calculate the summary values for the inner product <h1|h2>"""
-    h12 = numpy.conjugate(h1) * h2 / psd
-    a0 = numpy.array([4.0 * DF * h12[lo:hi].sum() for lo, hi in bins])
-    a1 = numpy.array(
+    h12 = np.conjugate(h1) * h2 / psd
+    a0 = np.array([4.0 * DF * h12[lo:hi].sum() for lo, hi in bins])
+    a1 = np.array(
         [
             4.0 / (hi - lo) * (h12[lo:hi] * (freqs[lo:hi] - freqs[lo])).sum()
             for lo, hi in bins
@@ -74,9 +74,9 @@ def summary(h1, h2, freqs, psd, bins):
 
 def make_case(seed):
     """Build one set of kernel arguments"""
-    rng = numpy.random.default_rng(seed)
+    rng = np.random.default_rng(seed)
 
-    fine = numpy.arange(FLOW, FHIGH + DF, DF)
+    fine = np.arange(FLOW, FHIGH + DF, DF)
     psd = 1e-46 * ((fine / 100.0) ** -4.14 + 1.0 + (fine / 300.0) ** 2)
 
     # bins as the model lays them down for this band
@@ -96,11 +96,11 @@ def make_case(seed):
         )
 
     # the fiducial waveform, and data holding a signal slightly off it
-    h00f = numpy.array(waveform(fine, MASS1)[0])
-    noise = (
-        rng.normal(size=fine.size) + 1.0j * rng.normal(size=fine.size)
-    ) * numpy.sqrt(psd)
-    data = 1.05 * numpy.array(waveform(fine, MASS1 * 1.001)[0]) + noise
+    h00f = np.array(waveform(fine, MASS1)[0])
+    noise = (rng.normal(size=fine.size) + 1.0j * rng.normal(size=fine.size)) * np.sqrt(
+        psd
+    )
+    data = 1.05 * np.array(waveform(fine, MASS1 * 1.001)[0]) + noise
 
     a0, a1 = summary(h00f, data, fine, psd, bins)
     b0, b1 = summary(h00f, h00f, fine, psd, bins)
@@ -108,17 +108,17 @@ def make_case(seed):
     # a higher mode approximant, so hp and hc are not a pure phase apart
     # and the cross term of the quadratic form is reached
     hp, hc = waveform(edges, MASS1 * 1.001)
-    h00 = numpy.array(waveform(edges, MASS1)[0])
+    h00 = np.array(waveform(edges, MASS1)[0])
 
     return {
         "freqs": edges,
-        "hp": numpy.array(hp),
-        "hc": numpy.array(hc),
+        "hp": np.array(hp),
+        "hc": np.array(hc),
         "h00": h00,
         "a0": a0,
         "a1": a1,
-        "b0": numpy.abs(b0),
-        "b1": numpy.abs(b1),
+        "b0": np.abs(b0),
+        "b1": np.abs(b1),
         "fp": rng.uniform(-1, 1, NSAMPLE),
         "fc": rng.uniform(-1, 1, NSAMPLE),
         "dtc": rng.uniform(-0.1, 0.1, NSAMPLE),
@@ -127,11 +127,11 @@ def make_case(seed):
 
 def direct(freqs, fp, fc, dtc, *, hp, hc, h00, a0, a1, b0, b1):
     """Calculate <d|h> and <h|h> directly from their definition"""
-    r = numpy.exp(-2.0j * numpy.pi * dtc * freqs) * (fp * hp + fc * hc) / h00
-    x = numpy.abs(r) ** 2
+    r = np.exp(-2.0j * np.pi * dtc * freqs) * (fp * hp + fc * hc) / h00
+    x = np.abs(r) ** 2
     return (
-        numpy.conjugate((a0 * r[:-1] + a1 * numpy.diff(r)).sum()),
-        (b0 * x[:-1] + b1 * numpy.diff(x)).sum(),
+        np.conjugate((a0 * r[:-1] + a1 * np.diff(r)).sum()),
+        (b0 * x[:-1] + b1 * np.diff(x)).sum(),
     )
 
 
@@ -142,14 +142,14 @@ class TestRelbinKernel(unittest.TestCase):
         print(f"using PYCBC_VALIDATION_SEED={cls.seed}")
         cls.case = make_case(cls.seed)
         # with earth rotation fp, fc and the arrival are per bin
-        rng = numpy.random.RandomState(cls.seed + 1)
+        rng = np.random.RandomState(cls.seed + 1)
         n = len(cls.case["freqs"])
         cls.band = {
             "fp": rng.uniform(-1, 1, n),
             "fc": rng.uniform(-1, 1, n),
             "times": rng.uniform(-0.01, 0.01, n),
             "dtc": rng.uniform(-0.01, 0.01, n),
-            "pol": numpy.exp(2.0j * rng.uniform(0, numpy.pi, NSAMPLE)),
+            "pol": np.exp(2.0j * rng.uniform(0, np.pi, NSAMPLE)),
         }
 
     def check(self, out, effective, label):
@@ -161,7 +161,7 @@ class TestRelbinKernel(unittest.TestCase):
         """
         c = self.case
         hdv, hhv = out
-        err = numpy.empty((NSAMPLE, 2))
+        err = np.empty((NSAMPLE, 2))
         for j in range(NSAMPLE):
             hd, hh = direct(
                 c["freqs"],
@@ -191,7 +191,7 @@ class TestRelbinKernel(unittest.TestCase):
         c = self.case
         self.check(
             (
-                numpy.array(
+                np.array(
                     [
                         likelihood_parts(
                             c["freqs"],

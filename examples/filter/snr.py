@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.filter
 import pycbc.noise
@@ -26,7 +26,7 @@ hp.resize(len(stilde))
 snr = pycbc.filter.matched_filter(hp, stilde, psd=psd, low_frequency_cutoff=flow)
 
 
-pp.plot(snr.sample_times, abs(snr))
-pp.ylabel("signal-to-noise ratio")
-pp.xlabel("time (s)")
-pp.show()
+plt.plot(snr.sample_times, abs(snr))
+plt.ylabel("signal-to-noise ratio")
+plt.xlabel("time (s)")
+plt.show()

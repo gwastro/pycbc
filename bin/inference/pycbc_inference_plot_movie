@@ -44,13 +44,13 @@ import logging
 import os
 import subprocess
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
 from pycbc.pool import BroadcastPool as Pool
 
-matplotlib.use("agg")
-from matplotlib import pyplot
+mpl.use("agg")
+from matplotlib import pyplot as plt
 
 import pycbc.results
 from pycbc import conversions
@@ -84,21 +84,16 @@ def integer_logspace(start, end, num):
     """
     start += 1
     end += 1
-    out = numpy.zeros(num, dtype=int)
-    x = (
-        numpy.round(
-            numpy.logspace(numpy.log10(start), numpy.log10(end), num=num)
-        ).astype(int)
-        - 1
-    )
-    dx = numpy.diff(x)
+    out = np.zeros(num, dtype=int)
+    x = np.round(np.logspace(np.log10(start), np.log10(end), num=num)).astype(int) - 1
+    dx = np.diff(x)
     start_idx = 0
     while (dx == 0).any():
         # collect the unique values up to the point that their
         # difference becomes > 1
-        x = numpy.unique(x)
-        dx = numpy.diff(x)
-        stop_idx = numpy.where(dx > 1)[0][0]
+        x = np.unique(x)
+        dx = np.diff(x)
+        stop_idx = np.where(dx > 1)[0][0]
         keep = x[:stop_idx]
         stop_idx += start_idx
         out[start_idx:stop_idx] = keep
@@ -107,12 +102,10 @@ def integer_logspace(start, end, num):
         num -= len(keep)
         start = keep[-1] + 2
         x = (
-            numpy.round(
-                numpy.logspace(numpy.log10(start), numpy.log10(end), num=num)
-            ).astype(int)
+            np.round(np.logspace(np.log10(start), np.log10(end), num=num)).astype(int)
             - 1
         )
-        dx = numpy.diff(x)
+        dx = np.diff(x)
     out[start_idx : len(x) + start_idx] = x
     return out
 
@@ -250,15 +243,15 @@ if opts.frame_number:
     if opts.log_steps:
         indices = integer_logspace(start_index, samples.shape[1] - 1, opts.frame_number)
     else:
-        indices = numpy.unique(
-            numpy.linspace(
+        indices = np.unique(
+            np.linspace(
                 start_index, samples.shape[1] - 1, num=opts.frame_number
             ).astype(int)
         )
     samples = samples[:, indices]
 else:
     # set the index counter based on what was loaded
-    indices = numpy.arange(samples.shape[1]) * thinint + start_index
+    indices = np.arange(samples.shape[1]) * thinint + start_index
 
 
 # Get z-values
@@ -307,7 +300,7 @@ if opts.plot_injection_parameters:
             # injection doesn't have this parameter, skip
             logger.warning("Could not find injection parameter %s", p)
             continue
-        unique_vals = numpy.unique(vals)
+        unique_vals = np.unique(vals)
         if unique_vals.size != 1:
             raise ValueError(
                 "More than one injection found! To use "
@@ -335,7 +328,7 @@ for p in parameters:
 
 # set colors:
 # the 1d marginal colors will just be the first color in the style's cycle
-linecolor = next(iter(matplotlib.rcParams["axes.prop_cycle"]))["color"]
+linecolor = next(iter(mpl.rcParams["axes.prop_cycle"]))["color"]
 # make the hist color black or white, depending on if the
 # dark background is used
 hist_color = "white" if opts.mpl_style == "dark_background" else "black"
@@ -392,7 +385,7 @@ def _make_frame(frame):
     ytxt = 0.95
     scale_fac = get_scale_fac(fig)
     fontsize = 8 * scale_fac
-    pyplot.annotate(
+    plt.annotate(
         f"Iteration {iter_num}",
         xy=(xtxt, ytxt),
         xycoords="figure fraction",
@@ -402,7 +395,7 @@ def _make_frame(frame):
     )
 
     fig.savefig(output, bbox_inches="tight", dpi=opts.dpi)
-    pyplot.close()
+    plt.close()
     return fig.get_figheight() / fig.get_figwidth()
 
 

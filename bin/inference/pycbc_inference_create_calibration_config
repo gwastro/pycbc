@@ -26,7 +26,7 @@ import logging
 import os
 
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 import pycbc
 from pycbc.strain.recalibrate import (
@@ -268,20 +268,20 @@ if opts.plot_sanity_checks:
         log_nodes = prior_dict[f"log_nodes_{ifo}"]
         amp_median_nodes = prior_dict[f"amplitude_median_nodes_{ifo}"]
         amp_sigma_nodes = prior_dict[f"amplitude_sigma_nodes_{ifo}"]
-        d1 = numpy.loadtxt(calib_env_path)
+        d1 = np.loadtxt(calib_env_path)
         plt.figure(figsize=(8, 5))
         plt.plot(d1[:, 0], d1[:, 1], label=r"$\mu$")
         plt.plot(d1[:, 0], d1[:, 3], label=r"$\mu-\sigma$")
         plt.plot(d1[:, 0], d1[:, 5], label=r"$\mu+\sigma$")
-        plt.plot(numpy.exp(log_nodes), amp_median_nodes + 1, ".", label=r"$\mu$(Prior)")
+        plt.plot(np.exp(log_nodes), amp_median_nodes + 1, ".", label=r"$\mu$(Prior)")
         plt.plot(
-            numpy.exp(log_nodes),
+            np.exp(log_nodes),
             amp_median_nodes + 1 - amp_sigma_nodes,
             ".",
             label=r"$\mu-\sigma$ (Prior)",
         )
         plt.plot(
-            numpy.exp(log_nodes),
+            np.exp(log_nodes),
             amp_median_nodes + 1 + amp_sigma_nodes,
             ".",
             label=r"$\mu+\sigma$ (Prior)",
@@ -300,15 +300,15 @@ if opts.plot_sanity_checks:
         plt.plot(d1[:, 0], d1[:, 2], label=r"$\mu$")
         plt.plot(d1[:, 0], d1[:, 4], label=r"$\mu-\sigma$")
         plt.plot(d1[:, 0], d1[:, 6], label=r"$\mu+\sigma$")
-        plt.plot(numpy.exp(log_nodes), phase_median_nodes, ".", label=r"$\mu$ (Prior)")
+        plt.plot(np.exp(log_nodes), phase_median_nodes, ".", label=r"$\mu$ (Prior)")
         plt.plot(
-            numpy.exp(log_nodes),
+            np.exp(log_nodes),
             phase_median_nodes - phase_sigma_nodes,
             ".",
             label=r"$\mu-\sigma$ (Prior)",
         )
         plt.plot(
-            numpy.exp(log_nodes),
+            np.exp(log_nodes),
             phase_median_nodes + phase_sigma_nodes,
             ".",
             label=r"$\mu+\sigma$",

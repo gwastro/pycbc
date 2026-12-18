@@ -27,11 +27,11 @@
 
 import argparse
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("agg")
+mpl.use("agg")
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc.inference import io
@@ -87,17 +87,17 @@ betas = fp["sampler_info"].attrs["betas"]
 fp.close()
 
 # Correctly order all of the betas and log likelihoods
-order = numpy.argsort(betas)
+order = np.argsort(betas)
 betas = betas[order]
 logl = logl[order]
 
 if args.integrand_logarithmic:
-    y = betas * numpy.average(logl, axis=(1, 2))
+    y = betas * np.average(logl, axis=(1, 2))
     plt.ylabel(r"$\beta \, \langle ln \, \mathcal{L} \rangle_\beta$")
     plt.xscale("log")
 
 else:
-    y = numpy.average(logl, axis=(1, 2))
+    y = np.average(logl, axis=(1, 2))
     plt.ylabel(r"$\langle ln \, \mathcal{L} \rangle_\beta$")
 
     if args.beta_log_scale:

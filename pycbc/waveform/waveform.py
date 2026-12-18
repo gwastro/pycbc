@@ -31,7 +31,7 @@ import inspect
 import os
 
 import lal
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.scheme as _scheme
@@ -495,7 +495,7 @@ def get_obj_attrs(obj):
     """Return a dictionary built from the attributes of the given object."""
     pr = {}
     if obj is not None:
-        if isinstance(obj, numpy.record):
+        if isinstance(obj, np.record):
             for name in obj.dtype.names:
                 pr[name] = getattr(obj, name)
         elif hasattr(obj, "__dict__") and obj.__dict__:
@@ -538,7 +538,7 @@ def parse_mode_array(input_params):
         mode_array = input_params["mode_array"]
         if isinstance(mode_array, str):
             mode_array = mode_array.split()
-        if not isinstance(mode_array, (numpy.ndarray, list)):
+        if not isinstance(mode_array, (np.ndarray, list)):
             mode_array = [mode_array]
         for ii, ma in enumerate(mode_array):
             # if ma is a float or int, convert to str (e.g., 22. -> '22'), so
@@ -1087,11 +1087,11 @@ get_td_det_waveform_from_fd_det.__doc__ = (
 )
 
 
-def get_interpolated_fd_waveform(dtype=numpy.complex64, return_hc=True, **params):
+def get_interpolated_fd_waveform(dtype=np.complex64, return_hc=True, **params):
     """Return a fourier domain waveform approximant, using interpolation"""
 
     def rulog2(val):
-        return 2.0 ** numpy.ceil(numpy.log2(float(val)))
+        return 2.0 ** np.ceil(np.log2(float(val)))
 
     orig_approx = params["approximant"]
     params["approximant"] = params["approximant"].replace("_INTERP", "")

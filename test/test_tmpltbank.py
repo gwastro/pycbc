@@ -28,8 +28,8 @@ These are the unittests for the pycbc.tmpltbank module
 import gzip
 import math
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 from astropy.utils.data import conf
 
 import pycbc.pnutils
@@ -44,7 +44,7 @@ from pycbc.io import get_file
 from pycbc.types import Array
 from pycbc.waveform import get_fd_waveform
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 
 import argparse
 import unittest
@@ -189,8 +189,8 @@ class TmpltbankTestClass(unittest.TestCase):
             100000, mass_range_params, metric_params, self.f_upper, covary=False
         )
 
-        cov = numpy.cov(vals)
-        _, self.evecs_cv = numpy.linalg.eig(cov)
+        cov = np.cov(vals)
+        _, self.evecs_cv = np.linalg.eig(cov)
         metric_params.evecs_cv = {}
         metric_params.evecs_cv[self.f_upper] = self.evecs_cv
 
@@ -207,12 +207,12 @@ class TmpltbankTestClass(unittest.TestCase):
         fname = "stockEvals.dat.gz"
         apy_fname = get_file(DATA_FILE_URL.format(fname), cache=True)
         with gzip.open(apy_fname) as apy_fp:
-            evals_stock = Array(numpy.loadtxt(apy_fp))
+            evals_stock = Array(np.loadtxt(apy_fp))
 
         fname = "stockEvecs.dat.gz"
         apy_fname = get_file(DATA_FILE_URL.format(fname), cache=True)
         with gzip.open(apy_fname) as apy_fp:
-            evecs_stock = Array(numpy.loadtxt(apy_fp))
+            evecs_stock = Array(np.loadtxt(apy_fp))
 
         max_eval = max(evals_stock)
         evals_curr = Array(self.metric_params.evals[self.f_upper])
@@ -411,7 +411,7 @@ class TmpltbankTestClass(unittest.TestCase):
                 dist, _, _ = pycbc.tmpltbank.get_point_distance(
                     masses1, masses2, self.metric_params, self.f_upper
                 )
-            self.assertFalse(numpy.isnan(dist))
+            self.assertFalse(np.isnan(dist))
 
             htilde1, _ = get_fd_waveform(
                 approximant="TaylorF2",
@@ -445,29 +445,29 @@ class TmpltbankTestClass(unittest.TestCase):
         fname = "stockChirps.dat.gz"
         apy_fname = get_file(DATA_FILE_URL.format(fname), cache=True)
         with gzip.open(apy_fname) as apy_fp:
-            stock_chirps = numpy.loadtxt(apy_fp)
+            stock_chirps = np.loadtxt(apy_fp)
         diff = (chirps - stock_chirps) / stock_chirps
         err_msg = "Calculated chirp params differ from that expected."
         self.assertTrue(not (abs(diff) > 1e-4).any(), msg=err_msg)
 
     def test_hexagonal_placement(self):
         arrz = pycbc.tmpltbank.generate_hexagonal_lattice(10, 0, 10, 0, 0.03)
-        arrz = numpy.array(arrz)
+        arrz = np.array(arrz)
         fname = "stockHexagonal.dat.gz"
         apy_fname = get_file(DATA_FILE_URL.format(fname), cache=True)
         with gzip.open(apy_fname) as apy_fp:
-            stock_grid = numpy.loadtxt(apy_fp)
+            stock_grid = np.loadtxt(apy_fp)
         diff = arrz - stock_grid
         err_msg = "Calculated lattice differs from that expected."
         self.assertTrue(not (diff > 1e-4).any(), msg=err_msg)
 
     def test_anstar_placement(self):
         arrz = pycbc.tmpltbank.generate_anstar_3d_lattice(0, 10, 0, 10, 0, 10, 0.03)
-        arrz = numpy.array(arrz)
+        arrz = np.array(arrz)
         fname = "stockAnstar3D.dat.gz"
         apy_fname = get_file(DATA_FILE_URL.format(fname), cache=True)
         with gzip.open(apy_fname) as apy_fp:
-            stock_grid = numpy.loadtxt(apy_fp)
+            stock_grid = np.loadtxt(apy_fp)
         # Uncomment this line to regenerate the data file
         # numpy.savetxt("new_example.dat", arrz)  # noqa: ERA001
         err_msg = "Calculated lattice differs from that expected."

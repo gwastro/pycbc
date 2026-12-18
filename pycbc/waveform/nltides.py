@@ -1,6 +1,6 @@
 """Utilities for introducing nonlinear tidal effects into waveform approximants"""
 
-import numpy
+import numpy as np
 
 import pycbc.conversions
 from pycbc.constants import PI
@@ -45,7 +45,7 @@ def nltides_fourier_phase_difference(f, delta_f, f0, amplitude, n, m1, m2):
     )
 
     # Fourier phase shift below f0 from \Delta \phi(f)
-    delta_psi_f_le_f0 = numpy.ones(kmin)
+    delta_psi_f_le_f0 = np.ones(kmin)
     delta_psi_f_le_f0 *= -phi_of_f_factor * (f0 / f_ref) ** (n - 3.0)
 
     # Fourier phase shift above f0 from \Delta \phi(f)
@@ -62,7 +62,7 @@ def nltides_fourier_phase_difference(f, delta_f, f0, amplitude, n, m1, m2):
     )
 
     # Return the shift to the Fourier phase
-    return numpy.concatenate((delta_psi_f_le_f0, delta_psi_f_gt_f0), axis=0)
+    return np.concatenate((delta_psi_f_le_f0, delta_psi_f_gt_f0), axis=0)
 
 
 def nonlinear_tidal_spa(**kwds):
@@ -78,9 +78,9 @@ def nonlinear_tidal_spa(**kwds):
     hp, hc = waveform.get_fd_waveform(approximant="TaylorF2", **kwds)
 
     # Add the phasing difference from the nonlinear tides
-    f = numpy.arange(len(hp)) * hp.delta_f
+    f = np.arange(len(hp)) * hp.delta_f
     pd = Array(
-        numpy.exp(
+        np.exp(
             -1.0j
             * nltides_fourier_phase_difference(
                 f,

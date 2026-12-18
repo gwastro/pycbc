@@ -1,4 +1,4 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 import pycbc.noise
 import pycbc.psd
@@ -14,7 +14,7 @@ delta_t = 1.0 / 4096
 tsamples = int(32 / delta_t)
 ts = pycbc.noise.noise_from_psd(tsamples, delta_t, psd, seed=127)
 
-pp.plot(ts.sample_times, ts)
-pp.ylabel("Strain")
-pp.xlabel("Time (s)")
-pp.show()
+plt.plot(ts.sample_times, ts)
+plt.ylabel("Strain")
+plt.xlabel("Time (s)")
+plt.show()

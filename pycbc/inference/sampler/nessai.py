@@ -14,7 +14,7 @@ import nessai.livepoint
 import nessai.model
 import nessai.utils.multiprocessing
 import nessai.utils.settings
-import numpy
+import numpy as np
 import numpy.lib.recfunctions as rfn
 
 from pycbc.inference.io import NessaiFile, loadfile
@@ -76,7 +76,7 @@ class NessaiSampler(BaseSampler):
         # the importance nested sampler returns an array rather than a list,
         # so this cannot be a plain truth test
         if len(self._sampler.ns.nested_samples) > 0:
-            ns = numpy.array(self._sampler.ns.nested_samples)
+            ns = np.array(self._sampler.ns.nested_samples)
             samples = nessai.livepoint.live_points_to_dict(
                 ns,
                 self.model.sampling_params,

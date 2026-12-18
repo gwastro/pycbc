@@ -25,7 +25,7 @@
 
 import argparse
 
-import numpy
+import numpy as np
 
 
 class CommonMCMCMetadataIO:
@@ -202,7 +202,7 @@ class CommonMCMCMetadataIO:
 
     def iterations(self, parameter):
         """Returns the iteration each sample occurred at."""
-        return numpy.arange(0, self.last_iteration(parameter), self.thinned_by)
+        return np.arange(0, self.last_iteration(parameter), self.thinned_by)
 
     def write_sampler_metadata(self, sampler):
         """Writes the sampler's metadata."""
@@ -518,11 +518,11 @@ class MCMCMetadataIO:
             # of iterations; this will cause those chains to not return
             # any samples
             thin_start[~self.is_burned_in] = int(
-                numpy.ceil(self.niterations / self.thinned_by)
+                np.ceil(self.niterations / self.thinned_by)
             )
         except ValueError:
             # no burn in, just return array of zeros
-            return numpy.zeros(self.nchains, dtype=int)
+            return np.zeros(self.nchains, dtype=int)
         else:
             return thin_start
 
@@ -537,10 +537,10 @@ class MCMCMetadataIO:
         try:
             acl = self.acl
         except ValueError:
-            return numpy.ones(self.nchains, dtype=int)
+            return np.ones(self.nchains, dtype=int)
         # replace any infs with the number of samples
-        acl[numpy.isinf(acl)] = self.niterations / self.thinned_by
-        return numpy.ceil(acl).astype(int)
+        acl[np.isinf(acl)] = self.niterations / self.thinned_by
+        return np.ceil(acl).astype(int)
 
 
 class EnsembleMCMCMetadataIO:
@@ -575,7 +575,7 @@ class EnsembleMCMCMetadataIO:
             acl = self.acl
         except ValueError:
             acl = 1
-        return int(numpy.ceil(acl)) if numpy.isfinite(acl) else 1
+        return int(np.ceil(acl)) if np.isfinite(acl) else 1
 
 
 def write_samples(
@@ -758,7 +758,7 @@ def _ensemble_get_walker_index(fp, walkers=None):
 
     """
     if walkers is not None:
-        widx = numpy.zeros(fp.nwalkers, dtype=bool)
+        widx = np.zeros(fp.nwalkers, dtype=bool)
         widx[walkers] = True
         nwalkers = widx.sum()
     else:
@@ -908,9 +908,9 @@ def _format_slice_arg(value, default, chains):
     elif value is None:
         # use the default, with the desired values extracted
         value = default[chains]
-    elif isinstance(value, (int, numpy.int_)):
+    elif isinstance(value, (int, np.int_)):
         # a single integer was provided, repeat into an array
-        value = numpy.repeat(value, len(chains))
+        value = np.repeat(value, len(chains))
     elif len(value) != len(chains):
         # a list of values was provided, but the length does not match the
         # chains, raise an error
@@ -1029,4 +1029,4 @@ def nsamples_in_chain(start_iter, interval, niterations):
     cgtn = count > niterations
     cok = (count >= 0) & (count <= niterations)
     count = cgtn * niterations + cok * count
-    return numpy.ceil(count / interval).astype(int)
+    return np.ceil(count / interval).astype(int)

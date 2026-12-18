@@ -27,7 +27,7 @@ These are the unittests for the correlate functions in pycbc.filter.matchedfilte
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import parse_args_all_schemes, simple_exit
 
 from pycbc.filter import correlate
@@ -45,10 +45,10 @@ class Testcorrelate(unittest.TestCase):
         self.context = _context
         self.scheme = _scheme
         self.tolerance = 1e-6
-        xr = numpy.random.uniform(low=-1, high=1.0, size=2**20)
-        yr = numpy.random.uniform(low=-1, high=1.0, size=2**20)
-        xi = numpy.random.uniform(low=-1, high=1.0, size=2**20)
-        yi = numpy.random.uniform(low=-1, high=1.0, size=2**20)
+        xr = np.random.uniform(low=-1, high=1.0, size=2**20)
+        yr = np.random.uniform(low=-1, high=1.0, size=2**20)
+        xi = np.random.uniform(low=-1, high=1.0, size=2**20)
+        yi = np.random.uniform(low=-1, high=1.0, size=2**20)
         self.x = Array(xr + xi * 1.0j, dtype=complex64)
         self.y = Array(yr + yi * 1.0j, dtype=complex64)
         self.z = zeros(2**20, dtype=complex64)

@@ -1,9 +1,9 @@
-import matplotlib.pyplot as pp
+import matplotlib.pyplot as plt
 
 from pycbc.waveform import get_td_waveform
 
 # Let's plot what our new waveform looks like
-pp.figure()
+plt.figure()
 
 # You can select sets of modes or individual modes using the 'mode_array'
 # The standard format is to provide a list of (l, m) modes, however
@@ -37,8 +37,8 @@ for mode_select in [
 
     (hp / a).plot(label=label)
 
-pp.xlim(-1, 0.05)
-pp.legend()
-pp.xlabel("Time [s]")
-pp.ylabel("Relative Strain")
-pp.show()
+plt.xlim(-1, 0.05)
+plt.legend()
+plt.xlabel("Time [s]")
+plt.ylabel("Relative Strain")
+plt.show()

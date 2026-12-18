@@ -24,10 +24,10 @@ for upload to gracedb.
 import argparse
 import logging
 
-import matplotlib
+import matplotlib as mpl
 import numpy as np
 
-matplotlib.use("agg")
+mpl.use("agg")
 
 import lal
 import lal.series

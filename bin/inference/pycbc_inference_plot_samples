@@ -25,7 +25,7 @@ from matplotlib import use
 use("agg")
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import pyplot as plt
 
 import pycbc
@@ -122,16 +122,14 @@ for i, arg in enumerate(parameters):
     if opts.chains is not None:
         for chain in chains_arg:
             # plot each chain as a different line on the subplot
-            axs[i].plot(
-                (numpy.arange(len(chain))) * thinned_by + xmin, chain, alpha=0.6
-            )
+            axs[i].plot((np.arange(len(chain))) * thinned_by + xmin, chain, alpha=0.6)
     else:
         # plot the average of all chains for the parameter on the subplot
-        chains_arg = numpy.array(chains_arg)
+        chains_arg = np.array(chains_arg)
         avg_chain = [
             chains_arg[:, j].sum() / fp.nchains for j in range(len(chains_arg[0]))
         ]
-        axs[i].plot((numpy.arange(len(avg_chain))) * thinned_by + xmin, avg_chain)
+        axs[i].plot((np.arange(len(avg_chain))) * thinned_by + xmin, avg_chain)
     # Set y labels
     axs[i].set_ylabel(labels[arg])
 fp.close()

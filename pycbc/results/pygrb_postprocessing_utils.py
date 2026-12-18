@@ -29,7 +29,7 @@ import logging
 
 import h5py
 import igwn_segments as segments
-import numpy
+import numpy as np
 from igwn_segments.utils import fromsegwizard
 from scipy import stats
 
@@ -347,12 +347,12 @@ def load_data(input_file, ifos, rw_snr_threshold=None, data_tag=None, slide_id=N
     rw_snr = (
         trigs["network/reweighted_snr"][:]
         if "network/reweighted_snr" in trigs
-        else numpy.array([])
+        else np.array([])
     )
     net_ids = (
         trigs["network/event_id"][:]
         if "network/event_id" in trigs
-        else numpy.array([], dtype=numpy.int64)
+        else np.array([], dtype=np.int64)
     )
 
     # Output the number of items loaded only upon a request by the user who is
@@ -369,7 +369,7 @@ def load_data(input_file, ifos, rw_snr_threshold=None, data_tag=None, slide_id=N
         ifo_ids[ifo] = (
             trigs[ifo + "/event_id"][:]
             if ifo + "/event_id" in trigs
-            else numpy.array([], dtype=numpy.int64)
+            else np.array([], dtype=np.int64)
         )
     trigs.close()
 
@@ -398,9 +398,9 @@ def load_data(input_file, ifos, rw_snr_threshold=None, data_tag=None, slide_id=N
     for ifo in ifos:
         input_ids = ifo_ids[ifo]
         # 2. Do not assume ifo_ids are sorted and produce a sorting tracker
-        sorter = numpy.argsort(input_ids)
+        sorter = np.argsort(input_ids)
         # 3. Find out where the target_ids are in the sorted ifo_ids[ifo]
-        insert_indices = numpy.searchsorted(input_ids, target_ids, sorter=sorter)
+        insert_indices = np.searchsorted(input_ids, target_ids, sorter=sorter)
         # 4. Safety checks:
         # a. searchsorted returns len(arr) when the element is not in the arr
         # b. ensure that all target_ids were recovered in ifo_ids[ifo]
@@ -415,11 +415,11 @@ def load_data(input_file, ifos, rw_snr_threshold=None, data_tag=None, slide_id=N
     with HFile(input_file, "r") as trigs:
         # Prepare a default mask that will preserve all points after
         # the ones below threshold have already been removed
-        mask = numpy.full(sum(above_thresh), True)
+        mask = np.full(sum(above_thresh), True)
         # When necessary and possible, update the mask so it selects a given
         # slide id
         if slide_id is not None and "network/slide_id" in trigs:
-            mask = numpy.where(trigs["network/slide_id"][above_thresh] == slide_id)[0]
+            mask = np.where(trigs["network/slide_id"][above_thresh] == slide_id)[0]
         for path, dset in _dataset_iterator(trigs):
             # The dataset contains search or missed injections information,
             # not properties of triggers or found injections: just copy it
@@ -432,7 +432,7 @@ def load_data(input_file, ifos, rw_snr_threshold=None, data_tag=None, slide_id=N
                 if ifo_ids_above_thresh_locations[ifo].size != 0:
                     trigs_dict[path] = dset[:][ifo_ids_above_thresh_locations[ifo]]
                 else:
-                    trigs_dict[path] = numpy.array([])
+                    trigs_dict[path] = np.array([])
             # The dataset is trig/inj network info: cut it before copying
             else:
                 trigs_dict[path] = dset[above_thresh]
@@ -490,12 +490,12 @@ def apply_vetoes_to_found_injs(
         t_id_key = "network/template_id"
         if t_id_key not in keep_keys:
             keep_keys = [*keep_keys, t_id_key]
-        empty_dict = dict.fromkeys(keep_keys, numpy.array([]))
-        empty_dict[t_id_key] = empty_dict[t_id_key].astype(dtype=numpy.int64)
+        empty_dict = dict.fromkeys(keep_keys, np.array([]))
+        empty_dict[t_id_key] = empty_dict[t_id_key].astype(dtype=np.int64)
         return (empty_dict, empty_dict, None, None)
 
-    found_idx = numpy.arange(len(found_injs[ifos[0] + "/end_time"][:]))
-    veto_idx = numpy.array([], dtype=numpy.int64)
+    found_idx = np.arange(len(found_injs[ifos[0] + "/end_time"][:]))
+    veto_idx = np.array([], dtype=np.int64)
 
     if veto_file:
         logger.info("Applying data vetoes to found injections...")
@@ -506,12 +506,12 @@ def apply_vetoes_to_found_injs(
             )
             if len(segs) > 0:
                 idx, _ = veto.indices_outside_segments(inj_time, [veto_file], ifo, None)
-                veto_idx = numpy.append(veto_idx, idx)
+                veto_idx = np.append(veto_idx, idx)
                 logger.info("%d injections vetoed due to %s.", len(idx), ifo)
                 idx, _ = veto.indices_within_segments(inj_time, [veto_file], ifo, None)
-                found_idx = numpy.intersect1d(found_idx, idx)
+                found_idx = np.intersect1d(found_idx, idx)
 
-        veto_idx = numpy.unique(veto_idx)
+        veto_idx = np.unique(veto_idx)
         logger.info("%d injections vetoed.", len(veto_idx))
         logger.info("%d injections surviving vetoes.", len(found_idx))
 
@@ -520,7 +520,7 @@ def apply_vetoes_to_found_injs(
     for key in keep_keys:
         if key == "network/coincident_snr":
             found_injs[key] = get_coinc_snr(found_injs)
-        if isinstance(found_injs[key], numpy.ndarray):
+        if isinstance(found_injs[key], np.ndarray):
             found_after_vetoes[key] = found_injs[key][found_idx]
             missed_after_vetoes[key] = found_injs[key][veto_idx]
 
@@ -543,7 +543,7 @@ def _get_antenna_single_response(antenna, ra, dec, geocent_time):
 
 
 # Vectorize the function above on all but the first argument
-get_antenna_responses = numpy.vectorize(_get_antenna_single_response, otypes=[float])
+get_antenna_responses = np.vectorize(_get_antenna_single_response, otypes=[float])
 get_antenna_responses.excluded.add(0)
 
 
@@ -555,7 +555,7 @@ def get_antenna_dist_factor(antenna, ra, dec, geocent_time, inc=0.0):
     """
     fp, fc = antenna.antenna_pattern(ra, dec, 0, geocent_time)
 
-    return numpy.sqrt(fp**2 * (1 + numpy.cos(inc)) ** 2 / 4 + fc**2)
+    return np.sqrt(fp**2 * (1 + np.cos(inc)) ** 2 / 4 + fc**2)
 
 
 # =============================================================================
@@ -583,7 +583,7 @@ def sort_trigs(trial_dict, trigs, slide_dict, seg_dict):
 
         # Check the triggers are all in the analysed segment lists
         for event_id in sorted_trigs[slide_id]:
-            index = numpy.flatnonzero(trigs["network/event_id"] == event_id)[0]
+            index = np.flatnonzero(trigs["network/event_id"] == event_id)[0]
             end_time = trigs["network/end_time_gc"][index]
             if end_time not in curr_seg_list:
                 # This can be raised if the trigger is on the segment boundary,
@@ -639,7 +639,7 @@ def extract_trig_properties(trial_dict, trigs, slide_dict, seg_dict, keys):
 
     for slide_id in slide_dict:
         slide_trigs = sorted_trigs[slide_id]
-        indices = numpy.nonzero(numpy.isin(trigs["network/event_id"], slide_trigs))[0]
+        indices = np.nonzero(np.isin(trigs["network/event_id"], slide_trigs))[0]
         for key in keys:
             if slide_trigs:
                 found_trigs[key][slide_id] = (
@@ -648,7 +648,7 @@ def extract_trig_properties(trial_dict, trigs, slide_dict, seg_dict, keys):
                     else trigs[key][indices]
                 )
             else:
-                found_trigs[key][slide_id] = numpy.asarray([])
+                found_trigs[key][slide_id] = np.asarray([])
 
     logger.info("Triggers information extracted.")
 
@@ -687,19 +687,19 @@ def load_time_slides(hdf_file_path):
     logger.info("Loading timeslides.")
     hdf_file = HFile(hdf_file_path, "r")
     ifos = extract_ifos(hdf_file_path)
-    ids = numpy.arange(len(hdf_file[f"{ifos[0]}/search/time_slides"]))
+    ids = np.arange(len(hdf_file[f"{ifos[0]}/search/time_slides"]))
     time_slide_dict = {
         slide_id: {ifo: hdf_file[f"{ifo}/search/time_slides"][slide_id] for ifo in ifos}
         for slide_id in ids
     }
 
     # Check time_slide_ids are ordered correctly.
-    if not (numpy.all(ids[1:] == numpy.array(ids[:-1]) + 1) and ids[0] == 0):
+    if not (np.all(ids[1:] == np.array(ids[:-1]) + 1) and ids[0] == 0):
         err_msg = "time_slide_ids list should start at zero and increase by "
         err_msg += "one for every element"
         raise RuntimeError(err_msg)
     # Check that the zero-lag slide has time_slide_id == 0.
-    if not numpy.all(numpy.array(list(time_slide_dict[0].values())) == 0):
+    if not np.all(np.array(list(time_slide_dict[0].values())) == 0):
         err_msg = "The slide with time_slide_id == 0 should be the "
         err_msg += "zero-lag-slide but it has non-zero slide values: "
         err_msg += f"{time_slide_dict[0]}."
@@ -722,7 +722,7 @@ def load_segment_dict(hdf_file_path):
     hdf_file = HFile(hdf_file_path, "r")
     ifos = extract_ifos(hdf_file_path)
     # Get slide IDs
-    slide_ids = numpy.arange(len(hdf_file[f"{ifos[0]}/search/time_slides"]))
+    slide_ids = np.arange(len(hdf_file[f"{ifos[0]}/search/time_slides"]))
     # Get segment start/end times
     seg_starts = hdf_file["network/search/segments/start_times"][:]
     seg_ends = hdf_file["network/search/segments/end_times"][:]
@@ -788,7 +788,7 @@ def construct_trials(
                     break
                 curr_trial = segments.segment(trial_end - trial_time, trial_end)
                 if not seg_buffer.intersects_segment(curr_trial):
-                    intersect = numpy.any(
+                    intersect = np.any(
                         [
                             slid_vetoes[ifo].intersects_segment(curr_trial)
                             for ifo in ifos
@@ -811,7 +811,7 @@ def construct_trials(
 def sort_stat(time_veto_max_stat):
     """Sort a dictionary of loudest SNRs/BestNRs"""
     full_time_veto_max_stat = list(time_veto_max_stat.values())
-    full_time_veto_max_stat = numpy.concatenate(full_time_veto_max_stat)
+    full_time_veto_max_stat = np.concatenate(full_time_veto_max_stat)
     full_time_veto_max_stat.sort()
 
     return full_time_veto_max_stat
@@ -832,7 +832,7 @@ def max_median_stat(slide_dict, time_veto_max_stat, trig_stat, total_trials):
     if total_trials % 2:
         median_stat = full_time_veto_max_stat[(total_trials - 1) // 2]
     else:
-        median_stat = numpy.mean(
+        median_stat = np.mean(
             (full_time_veto_max_stat)[total_trials // 2 - 1 : total_trials // 2 + 1]
         )
 
@@ -850,11 +850,11 @@ def mc_cal_wf_errs(num_mc_injs, inj_dists, cal_err, wf_err, max_dc_cal_err):
 
     num_injs = len(inj_dists)
 
-    inj_dist_mc = numpy.ndarray((num_mc_injs + 1, num_injs))
+    inj_dist_mc = np.ndarray((num_mc_injs + 1, num_injs))
     inj_dist_mc[0, :] = inj_dists
     for i in range(num_mc_injs):
         cal_dist_red = stats.norm.rvs(size=num_injs) * cal_err
-        wf_dist_red = numpy.abs(stats.norm.rvs(size=num_injs) * wf_err)
+        wf_dist_red = np.abs(stats.norm.rvs(size=num_injs) * wf_err)
         inj_dist_mc[i + 1, :] = inj_dists / (
             max_dc_cal_err * (1 + cal_dist_red) * (1 + wf_dist_red)
         )
@@ -867,11 +867,11 @@ def mc_cal_wf_errs(num_mc_injs, inj_dists, cal_err, wf_err, max_dc_cal_err):
 # =============================================================================
 def get_coinc_snr(trigs_or_injs):
     """Calculate coincident SNR using coherent and null SNRs"""
-    coinc_snr = numpy.array([])
+    coinc_snr = np.array([])
     if "network/coherent_snr" in trigs_or_injs and "network/null_snr" in trigs_or_injs:
-        coh_snr_sq = numpy.square(trigs_or_injs["network/coherent_snr"][:])
-        null_snr_sq = numpy.square(trigs_or_injs["network/null_snr"][:])
-        coinc_snr = numpy.sqrt(coh_snr_sq + null_snr_sq)
+        coh_snr_sq = np.square(trigs_or_injs["network/coherent_snr"][:])
+        null_snr_sq = np.square(trigs_or_injs["network/null_snr"][:])
+        coinc_snr = np.sqrt(coh_snr_sq + null_snr_sq)
 
     return coinc_snr
 
@@ -890,12 +890,12 @@ def template_hash_to_id(trigger_file, bank_path):
     """
     ifos = [k for k in trigger_file if k != "network"]
     if ifos[0] + "/template_hash" not in trigger_file:
-        return numpy.array([], dtype=int)
+        return np.array([], dtype=int)
     with HFile(bank_path, "r") as bank:
         hashes = bank["template_hash"][:]
     trig_hashes = trigger_file[f"{ifos[0]}/template_hash"][:]
-    trig_ids = numpy.zeros(trig_hashes.shape[0], dtype=int)
+    trig_ids = np.zeros(trig_hashes.shape[0], dtype=int)
     for idx, t_hash in enumerate(hashes):
-        matches = numpy.where(trig_hashes == t_hash)
+        matches = np.where(trig_hashes == t_hash)
         trig_ids[matches] = idx
     return trig_ids

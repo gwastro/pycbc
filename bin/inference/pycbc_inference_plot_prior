@@ -21,7 +21,7 @@ import itertools
 import logging
 import sys
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("agg")
@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 def cartesian(arrays):
     """Returns a cartesian product from a list of iterables."""
-    return numpy.array([numpy.array(element) for element in itertools.product(*arrays)])
+    return np.array([np.array(element) for element in itertools.product(*arrays)])
 
 
 # command line usage

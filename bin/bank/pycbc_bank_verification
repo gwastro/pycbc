@@ -24,10 +24,10 @@ metric approximation to the parameter space.
 import argparse
 import logging
 
-import matplotlib
-import numpy
+import matplotlib as mpl
+import numpy as np
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 from igwn_ligolw import lsctables
 from igwn_ligolw import utils as ligolw_utils
 from matplotlib import pyplot as plt
@@ -168,7 +168,7 @@ if opts.psd_estimation:
 
 # Set random seed if needed
 if opts.random_seed is not None:
-    numpy.random.seed(opts.random_seed)
+    np.random.seed(opts.random_seed)
 
 # If we are going to use h(t) to estimate a PSD we need h(t)
 if opts.psd_estimation:
@@ -181,7 +181,7 @@ else:
 logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
-nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
+nyquist_freq = 2 ** np.ceil(np.log2(opts.f_upper))
 num_samples = round(nyquist_freq / opts.delta_f) + 1
 psd = pycbc.psd.from_cli(
     opts,
@@ -205,7 +205,7 @@ if not opts.vary_fupper:
 else:
     # determine upper frequency cutoffs corresponding to the min and max
     # total masses
-    fs = numpy.array(list(metric_params.evals.keys()), dtype=float)
+    fs = np.array(list(metric_params.evals.keys()), dtype=float)
     fs.sort()
     low_eve, high_eve = tmpltbank.find_max_and_min_frequencies(
         opts.bank_fupper_formula, mass_range_params, fs
@@ -219,8 +219,8 @@ logger.info("Calculating covariance matrix")
 vals = tmpltbank.estimate_mass_range(
     1000000, mass_range_params, metric_params, ref_freq, covary=False
 )
-cov = numpy.cov(vals)
-evals_cv, evecs_cv = numpy.linalg.eig(cov)
+cov = np.cov(vals)
+evals_cv, evecs_cv = np.linalg.eig(cov)
 metric_params.evecs_cv = {}
 metric_params.evecs_cv[ref_freq] = evecs_cv
 
@@ -276,7 +276,7 @@ points_closestidxes = []
 outbins = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 
 if opts.point_file:
-    temp_data = numpy.loadtxt(opts.point_file)
+    temp_data = np.loadtxt(opts.point_file)
     r_mass1 = temp_data[:, 0]
     r_mass2 = temp_data[:, 1]
     r_spin1z = temp_data[:, 2]
@@ -302,14 +302,14 @@ if opts.vary_fupper:
         for freq in fs
         if freq >= low_eve and freq <= high_eve
     ]
-    mus = numpy.array(mus)
+    mus = np.array(mus)
 else:
-    ref_eve = numpy.zeros(100000)
-    mus = numpy.zeros([1, 1, 100000])
+    ref_eve = np.zeros(100000)
+    mus = np.zeros([1, 1, 100000])
 vecs = tmpltbank.get_cov_params(
     r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params, ref_freq
 )
-vecs = numpy.array(vecs)
+vecs = np.array(vecs)
 
 for idx_curr in range(opts.num_points):
     vs = vecs[:, idx_curr]
@@ -331,11 +331,11 @@ for idx_curr in range(opts.num_points):
     points_closestidxes.append(idxes)
 
 # Convert to numpy arrays
-points_mass1 = numpy.array(points_mass1)
-points_mass2 = numpy.array(points_mass2)
-points_spin1z = numpy.array(points_spin1z)
-points_spin2z = numpy.array(points_spin2z)
-points_fittingfactor = numpy.array(points_fittingfactor)
+points_mass1 = np.array(points_mass1)
+points_mass2 = np.array(points_mass2)
+points_spin1z = np.array(points_spin1z)
+points_spin2z = np.array(points_spin2z)
+points_fittingfactor = np.array(points_fittingfactor)
 
 logger.info("Distances calculated.")
 

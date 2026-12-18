@@ -19,9 +19,9 @@ Plot histograms of ratio of IFAR and ranking statistic of injections
 between two comparable runs
 """
 
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import argparse
 
 import matplotlib.pyplot as plt

@@ -25,7 +25,7 @@ template's SNR time series matches a direct calculation regardless of that
 stale data.
 """
 import unittest
-import numpy
+import numpy as np
 from pycbc.types import FrequencySeries
 from pycbc.filter.matchedfilter import LiveBatchMatchedFilter, correlate
 from utils import parse_args_cpu_only, simple_exit
@@ -37,23 +37,23 @@ SAMPLE_RATE = 256.0
 # different slot sizes, so each group's zero-padded region overlaps data
 # written by the others.
 BINS = [(4, 3), (8, 5), (12, 2), (20, 4)]
-PARAMS_DTYPE = numpy.dtype([('mass1', 'f8'), ('mass2', 'f8')])
+PARAMS_DTYPE = np.dtype([('mass1', 'f8'), ('mass2', 'f8')])
 
 
 def _random_fseries(rng, flen, delta_f):
     data = rng.normal(size=flen) + 1j * rng.normal(size=flen)
     data[0] = 0
-    return FrequencySeries(data.astype(numpy.complex64), delta_f=delta_f)
+    return FrequencySeries(data.astype(np.complex64), delta_f=delta_f)
 
 
 def _make_templates(seed=1):
-    rng = numpy.random.default_rng(seed)
+    rng = np.random.default_rng(seed)
     templates = []
     for dur, count in BINS:
         flen = int(dur * SAMPLE_RATE) // 2 + 1
         for _ in range(count):
             htilde = _random_fseries(rng, flen, 1.0 / dur)
-            htilde.params = numpy.array(
+            htilde.params = np.array(
                 [(1.4, 1.4)], dtype=PARAMS_DTYPE
             )[0]
             htilde.id = len(templates)
@@ -71,7 +71,7 @@ class _FakeStrain(object):
     start_time = 1000000000
 
     def __init__(self, seed):
-        self.rng = numpy.random.default_rng(seed)
+        self.rng = np.random.default_rng(seed)
         self.cache = {}
 
     def overwhitened_data(self, delta_f):
@@ -79,7 +79,7 @@ class _FakeStrain(object):
             flen = round(SAMPLE_RATE / delta_f) // 2 + 1
             stilde = _random_fseries(self.rng, flen, delta_f)
             stilde.psd = FrequencySeries(
-                numpy.ones(flen, dtype=numpy.float32), delta_f=delta_f
+                np.ones(flen, dtype=np.float32), delta_f=delta_f
             )
             self.cache[delta_f] = stilde
         return self.cache[delta_f]
@@ -90,9 +90,9 @@ def _expected_snr(htilde, stilde):
     frequencies, zero the negative frequencies, unnormalized inverse FFT."""
     flen = len(htilde)
     n = (flen - 1) * 2
-    corr = numpy.zeros(n, dtype=numpy.complex128)
-    corr[:flen] = numpy.conj(htilde.numpy()) * stilde.numpy()
-    return numpy.fft.ifft(corr) * n
+    corr = np.zeros(n, dtype=np.complex128)
+    corr[:flen] = np.conj(htilde.numpy()) * stilde.numpy()
+    return np.fft.ifft(corr) * n
 
 
 class TestLiveBatchMatchedFilter(unittest.TestCase):
@@ -109,11 +109,11 @@ class TestLiveBatchMatchedFilter(unittest.TestCase):
             for htilde in tgroup:
                 stilde = strain.overwhitened_data(htilde.delta_f)
                 expected = _expected_snr(htilde, stilde)
-                got = htilde.out.numpy().astype(numpy.complex128)
+                got = htilde.out.numpy().astype(np.complex128)
                 self.assertEqual(len(got), len(expected))
-                err = numpy.max(numpy.abs(got - expected))
+                err = np.max(np.abs(got - expected))
                 self.assertLess(
-                    err, 1e-4 * numpy.max(numpy.abs(expected)),
+                    err, 1e-4 * np.max(np.abs(expected)),
                     msg=f'SNR mismatch for template {htilde.id} '
                         f'(duration {1.0 / htilde.delta_f:g} s)'
                 )
@@ -167,7 +167,7 @@ class TestLiveBatchMatchedFilter(unittest.TestCase):
             self.assertEqual(len(largest), max(sizes))
             for view in mem.values():
                 self.assertTrue(
-                    numpy.shares_memory(view.numpy(), largest.numpy())
+                    np.shares_memory(view.numpy(), largest.numpy())
                 )
 
 

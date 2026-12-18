@@ -21,7 +21,7 @@ from the command line.
 import logging
 
 import h5py
-import numpy
+import numpy as np
 
 import pycbc.detector
 from pycbc import conversions, pnutils
@@ -88,7 +88,7 @@ def bank_bins_from_cli(opts):
     if opts.bank_bins:
         bins_idx = coinc.background_bin_from_string(opts.bank_bins, bank)
     else:
-        bins_idx = {"all": numpy.arange(0, len(bank[next(iter(fp.keys()))]))}
+        bins_idx = {"all": np.arange(0, len(bank[next(iter(fp.keys()))]))}
     fp.close()
     return bins_idx, bank
 
@@ -194,7 +194,7 @@ def get_found_param(injfile, bankfile, trigfile, param, ifo, args=None):
     """
     foundtmp = injfile["found_after_vetoes/template_id"][:]
     # will record whether inj was found in the given ifo
-    found_in_ifo = numpy.ones_like(foundtmp, dtype=bool)
+    found_in_ifo = np.ones_like(foundtmp, dtype=bool)
     if trigfile is not None:
         try:  # old 2-ifo behaviour
             # get the name of the ifo in the injection file, eg "detector_1"

@@ -1,6 +1,6 @@
 """Tools and functions to calculate interpolate waveforms using multi-banding"""
 
-import numpy
+import numpy as np
 
 from pycbc.types import TimeSeries, zeros
 
@@ -59,10 +59,10 @@ def multiband_fd_waveform(bands=None, lengths=None, overlap=0, **p):
     tlen = int(1.0 / dt / df)
     flen = tlen / 2 + 1
     wf_plus = TimeSeries(
-        zeros(tlen, dtype=numpy.float32), copy=False, delta_t=dt, epoch=-1.0 / df
+        zeros(tlen, dtype=np.float32), copy=False, delta_t=dt, epoch=-1.0 / df
     )
     wf_cross = TimeSeries(
-        zeros(tlen, dtype=numpy.float32), copy=False, delta_t=dt, epoch=-1.0 / df
+        zeros(tlen, dtype=np.float32), copy=False, delta_t=dt, epoch=-1.0 / df
     )
 
     # Iterate over the sub-bands
@@ -95,10 +95,10 @@ def multiband_fd_waveform(bands=None, lengths=None, overlap=0, **p):
         # apply window function to smooth over transition regions
         kmin = int(p2["f_lower"] / dfs[i])
         kmax = int(p2["f_final"] / dfs[i])
-        taper = numpy.hanning(int(overlap * 2 / dfs[i]))
+        taper = np.hanning(int(overlap * 2 / dfs[i]))
 
         for wf, h in zip([wf_plus, wf_cross], [hp, hc], strict=True):
-            h = h.astype(numpy.complex64)
+            h = h.astype(np.complex64)
 
             if taper_start:
                 h[kmin : kmin + len(taper) // 2] *= taper[: len(taper) // 2]

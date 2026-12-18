@@ -19,7 +19,7 @@ Plot histograms of triggers around gated times.
 import argparse
 import logging
 
-import numpy
+import numpy as np
 from matplotlib import use
 
 use("Agg")
@@ -93,7 +93,7 @@ if args.snr_cut_type:
     else:
         raise ValueError("At least one SNR cut value must be provided!")
 else:
-    snr_cut_vals = numpy.array([0])
+    snr_cut_vals = np.array([0])
 
 if args.template_duration:
     args.duration_ltgt = args.template_duration[0]
@@ -114,7 +114,7 @@ for single_file in args.single_trigger_files:
 
     if gating_type in data["gating"]:
         logger.info("Extracting gated times...")
-        gate_time = numpy.unique(data[f"gating/{gating_type}/time"][:])
+        gate_time = np.unique(data[f"gating/{gating_type}/time"][:])
         n_gates += len(gate_time)
         logger.info("%i %s gates found", len(gate_time), args.gating_type)
     else:
@@ -142,7 +142,7 @@ for single_file in args.single_trigger_files:
             if len(rchisq) > 0:
                 snr_val = ranking.newsnr(data["snr"][:], rchisq)
             else:
-                snr_val = numpy.array([])
+                snr_val = np.array([])
             del rchisq
         if args.template_duration:
             if args.duration_ltgt == "LT":
@@ -157,7 +157,7 @@ for single_file in args.single_trigger_files:
             times = times[snr_val >= thr]
             snr_val = snr_val[snr_val >= thr]
         for gt in gate_time:
-            idx = numpy.logical_and(times < gt + args.window, times > gt - args.window)
+            idx = np.logical_and(times < gt + args.window, times > gt - args.window)
             time_trigger = times[idx] - gt
             time_triggers[i].extend(time_trigger)
         ifo_trigger_times[i].extend(time_triggers[i])
@@ -204,7 +204,7 @@ if n_gates > 0:
     for i, thr in enumerate(snr_cut_vals):
         plt.hist(
             ifo_trigger_times[i],
-            bins=numpy.linspace(-args.window, args.window, nbins),
+            bins=np.linspace(-args.window, args.window, nbins),
             label=[f"{args.snr_cut_type} > {thr:.1f}" if args.snr_cut_type else ""],
         )
     if args.log_y:

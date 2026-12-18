@@ -25,7 +25,7 @@ Utilities for handling frequency compressed an unequally spaced frequency
 domain waveforms.
 """
 
-import numpy
+import numpy as np
 
 from pycbc.types import complex_same_precision_as, real_same_precision_as
 
@@ -54,11 +54,11 @@ def inline_linear_interp(
 
     rprec = real_same_precision_as(output)
     cprec = complex_same_precision_as(output)
-    sample_frequencies = numpy.asarray(sample_frequencies, dtype=rprec)
-    amp = numpy.asarray(amp, dtype=rprec)
-    phase = numpy.asarray(phase, dtype=rprec)
+    sample_frequencies = np.asarray(sample_frequencies, dtype=rprec)
+    amp = np.asarray(amp, dtype=rprec)
+    phase = np.asarray(phase, dtype=rprec)
     sflen = len(sample_frequencies)
-    h = numpy.array(output.data, copy=False, dtype=cprec)
+    h = np.array(output.data, copy=False, dtype=cprec)
     hlen = len(output)
     delta_f = float(df)
     if output.precision == "single":
@@ -86,11 +86,11 @@ def inline_quadratic_interp(
 
     rprec = real_same_precision_as(output)
     cprec = complex_same_precision_as(output)
-    sample_frequencies = numpy.asarray(sample_frequencies, dtype=rprec)
-    amp = numpy.asarray(amp, dtype=rprec)
-    phase = numpy.asarray(phase, dtype=rprec)
+    sample_frequencies = np.asarray(sample_frequencies, dtype=rprec)
+    amp = np.asarray(amp, dtype=rprec)
+    phase = np.asarray(phase, dtype=rprec)
     sflen = len(sample_frequencies)
-    h = numpy.array(output.data, copy=False, dtype=cprec)
+    h = np.array(output.data, copy=False, dtype=cprec)
     hlen = len(output)
     delta_f = float(df)
     if output.precision == "single":
@@ -118,11 +118,11 @@ def inline_cubic_interp(
 
     rprec = real_same_precision_as(output)
     cprec = complex_same_precision_as(output)
-    sample_frequencies = numpy.asarray(sample_frequencies, dtype=rprec)
-    amp = numpy.asarray(amp, dtype=rprec)
-    phase = numpy.asarray(phase, dtype=rprec)
+    sample_frequencies = np.asarray(sample_frequencies, dtype=rprec)
+    amp = np.asarray(amp, dtype=rprec)
+    phase = np.asarray(phase, dtype=rprec)
     sflen = len(sample_frequencies)
-    h = numpy.array(output.data, copy=False, dtype=cprec)
+    h = np.array(output.data, copy=False, dtype=cprec)
     hlen = len(output)
     delta_f = float(df)
     if output.precision == "single":
@@ -150,11 +150,11 @@ def inline_quartic_interp(
 
     rprec = real_same_precision_as(output)
     cprec = complex_same_precision_as(output)
-    sample_frequencies = numpy.asarray(sample_frequencies, dtype=rprec)
-    amp = numpy.asarray(amp, dtype=rprec)
-    phase = numpy.asarray(phase, dtype=rprec)
+    sample_frequencies = np.asarray(sample_frequencies, dtype=rprec)
+    amp = np.asarray(amp, dtype=rprec)
+    phase = np.asarray(phase, dtype=rprec)
     sflen = len(sample_frequencies)
-    h = numpy.array(output.data, copy=False, dtype=cprec)
+    h = np.array(output.data, copy=False, dtype=cprec)
     hlen = len(output)
     delta_f = float(df)
     if output.precision == "single":

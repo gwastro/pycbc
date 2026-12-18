@@ -22,7 +22,7 @@ import logging
 import os
 import shlex
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.workflow.inference_followups as inffu
@@ -302,7 +302,7 @@ for num_event, event in enumerate(events):
     )
 
     # build the summary page
-    zpad = int(numpy.ceil(numpy.log10(len(samples_files))))
+    zpad = int(np.ceil(np.log10(len(samples_files))))
     layout.two_column_layout(
         rdir.base,
         summary_files,

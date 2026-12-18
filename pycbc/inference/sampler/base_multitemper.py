@@ -29,7 +29,7 @@ samplers.
 import logging
 
 import h5py
-import numpy
+import numpy as np
 
 from pycbc.filter import autocorrelation
 from pycbc.inference.io import loadfile
@@ -102,9 +102,9 @@ def read_betas_from_hdf(filename):
     # get the path of the file containing inverse temperatures values.
     with h5py.File(filename, "r") as fp:
         try:
-            betas = numpy.array(fp.attrs["betas"])
+            betas = np.array(fp.attrs["betas"])
             # betas must be in decending order
-            betas = numpy.sort(betas)[::-1]
+            betas = np.sort(betas)[::-1]
         except KeyError as err:
             raise AttributeError("No attribute called betas") from err
     return betas
@@ -141,7 +141,7 @@ def default_beta_ladder(ndim, ntemps=None, Tmax=None):  # noqa: N803
         The array of inverse temperatures ("betas").
 
     """
-    tstep = numpy.array(
+    tstep = np.array(
         [
             25.2741,
             7.0,
@@ -249,16 +249,16 @@ def default_beta_ladder(ndim, ntemps=None, Tmax=None):  # noqa: N803
 
     if ndim > dmax:
         # An approximation to the temperature step at large dimension
-        tstep = 1.0 + 2.0 * numpy.sqrt(numpy.log(4.0)) / numpy.sqrt(ndim)
+        tstep = 1.0 + 2.0 * np.sqrt(np.log(4.0)) / np.sqrt(ndim)
     else:
         tstep = tstep[ndim - 1]
 
     if ntemps is None and Tmax is None:
         raise ValueError("must specify one of ``ntemps`` and ``Tmax``")
     if ntemps is None:
-        ntemps = int(numpy.log(Tmax) / numpy.log(tstep) + 2)
+        ntemps = int(np.log(Tmax) / np.log(tstep) + 2)
 
-    return numpy.exp(numpy.linspace(0, -(ntemps - 1) * numpy.log(tstep), ntemps))
+    return np.exp(np.linspace(0, -(ntemps - 1) * np.log(tstep), ntemps))
 
 
 #
@@ -315,7 +315,7 @@ def compute_acf(
             parameters = [parameters]
         temps = _get_temps_idx(fp, temps)
         if chains is None:
-            chains = numpy.arange(fp.nchains)
+            chains = np.arange(fp.nchains)
         for param in parameters:
             subacfs = []
             for tk in temps:
@@ -334,7 +334,7 @@ def compute_acf(
                 # stack the chains
                 subacfs.append(subsubacfs)
             # stack the temperatures
-            acfs[param] = numpy.stack(subacfs)
+            acfs[param] = np.stack(subacfs)
     return acfs
 
 
@@ -373,17 +373,17 @@ def compute_acl(filename, start_index=None, end_index=None, min_nsamples=10):
     # defined here so that we can use map for this below
     def _getacl(si):
         # si: the samples loaded for a specific chain; may have nans in it
-        si = si[~numpy.isnan(si)]
-        acl = numpy.inf if len(si) < min_nsamples else autocorrelation.calculate_acl(si)
+        si = si[~np.isnan(si)]
+        acl = np.inf if len(si) < min_nsamples else autocorrelation.calculate_acl(si)
         if acl <= 0:
-            acl = numpy.inf
+            acl = np.inf
         return acl
 
     acls = {}
     with loadfile(filename, "r") as fp:
-        tidx = numpy.arange(fp.ntemps)
+        tidx = np.arange(fp.ntemps)
         for param in fp.variable_params:
-            these_acls = numpy.zeros((fp.ntemps, fp.nchains))
+            these_acls = np.zeros((fp.ntemps, fp.nchains))
             for tk in tidx:
                 samples = fp.read_raw_samples(
                     param,
@@ -397,17 +397,17 @@ def compute_acl(filename, start_index=None, end_index=None, min_nsamples=10):
                 samples = samples[0, ...]
                 # samples now has shape nchains x maxiters
                 if samples.shape[-1] < min_nsamples:
-                    these_acls[tk, :] = numpy.inf
+                    these_acls[tk, :] = np.inf
                 else:
                     these_acls[tk, :] = list(map(_getacl, samples))
             acls[param] = these_acls
         # report the mean ACL: take the max over the temps and parameters
         act = acl_from_raw_acls(acls) * fp.thinned_by
-        finite = act[numpy.isfinite(act)]
+        finite = act[np.isfinite(act)]
         logger.info(
             "ACTs: min %s, mean (of finite) %s, max %s",
             str(act.min()),
-            str(finite.mean() if finite.size > 0 else numpy.inf),
+            str(finite.mean() if finite.size > 0 else np.inf),
             str(act.max()),
         )
     return acls
@@ -434,7 +434,7 @@ def acl_from_raw_acls(acls):
         The ACL of each chain.
 
     """
-    return numpy.array(list(acls.values())).max(axis=0).max(axis=0)
+    return np.array(list(acls.values())).max(axis=0).max(axis=0)
 
 
 def ensemble_compute_acf(
@@ -502,7 +502,7 @@ def ensemble_compute_acf(
                 if per_walker:
                     # just call myself with a single walker
                     if walkers is None:
-                        walkers = numpy.arange(fp.nwalkers)
+                        walkers = np.arange(fp.nwalkers)
                     arrays = [
                         ensemble_compute_acf(
                             filename,
@@ -519,7 +519,7 @@ def ensemble_compute_acf(
                     # nwalkers x niterations array; when these are stacked
                     # below, we'll get a ntemps x nwalkers x niterations
                     # array
-                    subacfs.append(numpy.vstack(arrays))
+                    subacfs.append(np.vstack(arrays))
                 else:
                     samples = fp.read_raw_samples(
                         param,
@@ -536,7 +536,7 @@ def ensemble_compute_acf(
                     thisacf = autocorrelation.calculate_acf(samples).numpy()
                     subacfs.append(thisacf)
             # stack the temperatures
-            acfs[param] = numpy.stack(subacfs)
+            acfs[param] = np.stack(subacfs)
     return acfs
 
 
@@ -574,9 +574,9 @@ def ensemble_compute_acl(filename, start_index=None, end_index=None, min_nsample
     with loadfile(filename, "r") as fp:
         if end_index is None:
             end_index = fp.niterations
-        tidx = numpy.arange(fp.ntemps)
+        tidx = np.arange(fp.ntemps)
         for param in fp.variable_params:
-            these_acls = numpy.zeros(fp.ntemps)
+            these_acls = np.zeros(fp.ntemps)
             for tk in tidx:
                 samples = fp.read_raw_samples(
                     param,
@@ -590,14 +590,14 @@ def ensemble_compute_acl(filename, start_index=None, end_index=None, min_nsample
                 # the (length 1) temp dimension
                 samples = samples.mean(axis=1)[0, :]
                 if samples.size < min_nsamples:
-                    acl = numpy.inf
+                    acl = np.inf
                 else:
                     acl = autocorrelation.calculate_acl(samples)
                 if acl <= 0:
-                    acl = numpy.inf
+                    acl = np.inf
                 these_acls[tk] = acl
             acls[param] = these_acls
-        maxacl = numpy.array(list(acls.values())).max()
+        maxacl = np.array(list(acls.values())).max()
         logger.info("ACT: %s", str(maxacl * fp.thinned_by))
     return acls
 
@@ -607,7 +607,7 @@ def _get_temps_idx(fp, temps):
     if isinstance(temps, int):
         temps = [temps]
     elif temps == "all":
-        temps = numpy.arange(fp.ntemps)
+        temps = np.arange(fp.ntemps)
     elif temps is None:
         temps = [0]
     return temps

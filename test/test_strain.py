@@ -4,7 +4,7 @@ These unit tests are for the pycbc.strain.strain module
 
 import unittest
 
-import numpy
+import numpy as np
 from utils import simple_exit
 
 from pycbc.strain.strain import (
@@ -17,7 +17,7 @@ from pycbc.types import TimeSeries
 class TestStrain(unittest.TestCase):
     def setUp(self):
 
-        self.rng = numpy.random.default_rng()
+        self.rng = np.random.default_rng()
         self.td_data = TimeSeries(
             self.rng.normal(size=100),
             delta_t=0.2,

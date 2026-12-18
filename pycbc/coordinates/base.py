@@ -30,7 +30,7 @@ cartesian and spherical coordinates.
 
 import logging
 
-import numpy
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def cartesian_to_spherical_rho(x, y, z):
         The radial amplitude.
 
     """
-    return numpy.sqrt(x**2 + y**2 + z**2)
+    return np.sqrt(x**2 + y**2 + z**2)
 
 
 def cartesian_to_spherical_azimuthal(x, y):
@@ -77,8 +77,8 @@ def cartesian_to_spherical_azimuthal(x, y):
 
     """
     y = float(y) if isinstance(y, int) else y
-    phi = numpy.arctan2(y, x)
-    return phi % (2 * numpy.pi)
+    phi = np.arctan2(y, x)
+    return phi % (2 * np.pi)
 
 
 def cartesian_to_spherical_polar(x, y, z):
@@ -102,9 +102,9 @@ def cartesian_to_spherical_polar(x, y, z):
 
     """
     rho = cartesian_to_spherical_rho(x, y, z)
-    if numpy.isscalar(rho):
-        return numpy.arccos(z / rho) if rho else 0.0
-    return numpy.arccos(numpy.divide(z, rho, out=numpy.ones_like(z), where=rho != 0))
+    if np.isscalar(rho):
+        return np.arccos(z / rho) if rho else 0.0
+    return np.arccos(np.divide(z, rho, out=np.ones_like(z), where=rho != 0))
 
 
 def cartesian_to_spherical(x, y, z):
@@ -161,9 +161,9 @@ def spherical_to_cartesian(rho, phi, theta):
         Z-coordinate.
 
     """
-    x = rho * numpy.cos(phi) * numpy.sin(theta)
-    y = rho * numpy.sin(phi) * numpy.sin(theta)
-    z = rho * numpy.cos(theta)
+    x = rho * np.cos(phi) * np.sin(theta)
+    y = rho * np.sin(phi) * np.sin(theta)
+    z = rho * np.cos(theta)
     return x, y, z
 
 

@@ -20,7 +20,7 @@ import logging
 import warnings
 from configparser import Error
 
-import numpy
+import numpy as np
 
 from pycbc import VARARGS_DELIM, boundaries
 
@@ -308,14 +308,14 @@ class BoundedDist:
         isin = self.contains(kwargs)
         if not getattr(isin, "ndim", 0):
             return func(**kwargs) if isin else outside
-        out = numpy.full(isin.shape, outside, dtype=float)
+        out = np.full(isin.shape, outside, dtype=float)
         if isin.any():
             inside = dict(kwargs)
             inside.update(
                 {
-                    p: numpy.asarray(kwargs[p])[isin]
+                    p: np.asarray(kwargs[p])[isin]
                     for p in self._params
-                    if numpy.ndim(kwargs[p])
+                    if np.ndim(kwargs[p])
                 }
             )
             out[isin] = func(**inside)
@@ -353,7 +353,7 @@ class BoundedDist:
         arrays.
         """
         return self._in_bounds(
-            self._logpdf, -numpy.inf, **self.apply_boundary_conditions(**kwargs)
+            self._logpdf, -np.inf, **self.apply_boundary_conditions(**kwargs)
         )
 
     def _logpdf(self, **kwargs):
@@ -386,10 +386,10 @@ class BoundedDist:
     def rvs(self, size=1, **kwds):
         """Draw random value"""
         dtype = [(p, float) for p in self.params]
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         draw = {}
         for param in self.params:
-            draw[param] = numpy.random.uniform(0, 1, size=size)
+            draw[param] = np.random.uniform(0, 1, size=size)
         exp = self.cdfinv(**draw)
         for param in self.params:
             arr[param] = exp[param]

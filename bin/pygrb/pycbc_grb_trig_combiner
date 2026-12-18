@@ -24,7 +24,7 @@ import os
 
 import h5py
 import igwn_segments as segments
-import numpy
+import numpy as np
 import tqdm
 from gwdatafind.utils import file_segment, filename_metadata
 
@@ -79,7 +79,7 @@ def merge_hdf5_files(inputfiles, outputfile, verbose=False, **compression_kw):
             shape = obj.shape
             dtype = obj.dtype
             try:
-                shape = numpy.sum(datasets[name][0] + shape, keepdims=True)
+                shape = np.sum(datasets[name][0] + shape, keepdims=True)
             except KeyError:
                 pass
             else:
@@ -174,7 +174,7 @@ def merge_hdf5_files(inputfiles, outputfile, verbose=False, **compression_kw):
                     if dset in once_only_datasets:
                         break
 
-            h5out.create_dataset(dset, data=numpy.concatenate(data), **compression_kw)
+            h5out.create_dataset(dset, data=np.concatenate(data), **compression_kw)
             del data
         # END OF DATASET LOOP
 
@@ -199,7 +199,7 @@ def merge_hdf5_files(inputfiles, outputfile, verbose=False, **compression_kw):
                 n_events_h5in = len(h5in[dset][:])
                 data += [h5in[dset][:] + [n_events] * n_events_h5in]
                 n_events += n_events_h5in
-        data = numpy.concatenate(data)
+        data = np.concatenate(data)
         for dset in all_event_id_names:
             logger.info("Storing %s dataset", dset)
             h5out.create_dataset(dset, data=data, **compression_kw)
@@ -241,12 +241,12 @@ def bin_events(
                 def _in_bin(t, segl=segl):
                     return segl[0] <= t < segl[1]
 
-            func = numpy.vectorize(_in_bin, otypes=[bool])
+            func = np.vectorize(_in_bin, otypes=[bool])
             include = func(times)
 
             # find which single-ifo events to keep
             ifo_index = {
-                ifo: numpy.unique(
+                ifo: np.unique(
                     h5in[f"network/{ifo}_event_id"][()][include],
                 )
                 for ifo in ifos
@@ -283,7 +283,7 @@ def bin_events(
                             h5in.copy(h5in[old.name], h5out, old.name)
                             bar.update()
                 for ifo in ifos:
-                    idx = numpy.isin(h5in[ifo]["event_id"][()], ifo_index[ifo])
+                    idx = np.isin(h5in[ifo]["event_id"][()], ifo_index[ifo])
                     for old in h5in[ifo].values():
                         if isinstance(old, h5py.Dataset):
                             h5out.create_dataset(
@@ -457,10 +457,10 @@ logger.info(
 offsource_ntrials = [int(abs(b) / trialtime) for b in bins["OFFSOURCE"]]
 
 # Seed random number generator
-numpy.random.seed(args.seed)
+np.random.seed(args.seed)
 
 # Randomly pick num_trials offsource trials
-offtrials = numpy.random.choice(
+offtrials = np.random.choice(
     range(sum(offsource_ntrials)), args.num_trials, replace=False
 )
 offtrials.sort()

@@ -23,7 +23,7 @@ Stochastic aligned spin bank generator.
 import argparse
 import logging
 
-import numpy
+import numpy as np
 
 import pycbc
 import pycbc.psd
@@ -131,7 +131,7 @@ if opts.psd_estimation:
 
 # Set random seed if needed
 if opts.random_seed is not None:
-    numpy.random.seed(opts.random_seed)
+    np.random.seed(opts.random_seed)
 
 # If we are going to use h(t) to estimate a PSD we need h(t)
 if opts.psd_estimation:
@@ -144,7 +144,7 @@ else:
 logger.info("Obtaining PSD")
 # Want the number of samples to be a binary number and Nyquist must be above
 # opts.f_upper. All this assumes that 1 / delta_f is a binary number
-nyquist_freq = 2 ** numpy.ceil(numpy.log2(opts.f_upper))
+nyquist_freq = 2 ** np.ceil(np.log2(opts.f_upper))
 num_samples = round(nyquist_freq / opts.delta_f) + 1
 psd = pycbc.psd.from_cli(
     opts,
@@ -172,7 +172,7 @@ if not opts.vary_fupper:
 else:
     # determine upper frequency cutoffs corresponding to the min and max
     # total masses
-    fs = numpy.array(list(metric_params.evals.keys()), dtype=float)
+    fs = np.array(list(metric_params.evals.keys()), dtype=float)
     fs.sort()
     low_eve, high_eve = tmpltbank.find_max_and_min_frequencies(
         opts.bank_fupper_formula, mass_range_params, fs
@@ -186,8 +186,8 @@ logger.info("Calculating covariance matrix")
 vals = tmpltbank.estimate_mass_range(
     1000000, mass_range_params, metric_params, ref_freq, covary=False
 )
-cov = numpy.cov(vals)
-evals_cv, evecs_cv = numpy.linalg.eig(cov)
+cov = np.cov(vals)
+evals_cv, evecs_cv = np.linalg.eig(cov)
 evecs_cv_dict = {}
 evecs_cv_dict[ref_freq] = evecs_cv
 metric_params.evecs_cv = evecs_cv_dict
@@ -241,11 +241,11 @@ while True:
                 metric_params.pn_order,
             )
             mus = [tmpltbank.get_mu_params(lambdas, metric_params, freq) for freq in fs]
-            mus = numpy.array(mus)
+            mus = np.array(mus)
         vecs = tmpltbank.get_cov_params(
             r_mass1, r_mass2, r_spin1z, r_spin2z, metric_params, ref_freq
         )
-        vecs = numpy.array(vecs)
+        vecs = np.array(vecs)
         Ns = 0
     # Then we check each point for acceptance
     if not (Np % 100000):

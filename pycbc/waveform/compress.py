@@ -29,7 +29,7 @@ import logging
 import time
 
 import h5py
-import numpy
+import numpy as np
 from scipy import interpolate
 
 from pycbc import filter
@@ -74,7 +74,7 @@ def rough_time_estimate(m1, m2, flow, fudge_length=1.1, fudge_min=0.02):
     """
     m = m1 + m2
     msun = m * MTSUN_SI
-    t = 5.0 / 256.0 * m * m * msun / (m1 * m2) / (numpy.pi * msun * flow) ** (8.0 / 3.0)
+    t = 5.0 / 256.0 * m * m * msun / (m1 * m2) / (np.pi * msun * flow) ** (8.0 / 3.0)
 
     # fudge factoriness
     return 0.022 if t < 0 else (t + fudge_min) * fudge_length
@@ -120,7 +120,7 @@ def mchirp_compression(m1, m2, fmin, fmax, min_seglen=0.02, df_multiple=None, sc
     # add the last point
     if sample_points[-1] < fmax:
         sample_points.append(fmax)
-    return numpy.array(sample_points)
+    return np.array(sample_points)
 
 
 def spa_compression(
@@ -169,12 +169,12 @@ def spa_compression(
     while f < fmax:
         f = int(f / htilde.delta_f) * htilde.delta_f
         sample_points.append(f)
-        jj = numpy.searchsorted(sample_frequencies, f)
+        jj = np.searchsorted(sample_frequencies, f)
         f += 1.0 / (tf[jj:].max() + min_seglen) * scale
     # add the last point
     if sample_points[-1] < fmax:
         sample_points.append(fmax)
-    return numpy.array(sample_points)
+    return np.array(sample_points)
 
 
 compression_algorithms = {"mchirp": mchirp_compression, "spa": spa_compression}
@@ -203,7 +203,7 @@ def vecdiff(htilde, hinterp, sample_points, psd=None):
     Computes a statistic indicating between which sample points a waveform
     and the interpolated waveform differ the most.
     """
-    vecdiffs = numpy.zeros(sample_points.size - 1, dtype=float)
+    vecdiffs = np.zeros(sample_points.size - 1, dtype=float)
     for kk, thisf in enumerate(sample_points[:-1]):
         nextf = sample_points[kk + 1]
         vecdiffs[kk] = abs(_vecdiff(htilde, hinterp, thisf, nextf, psd=psd))
@@ -267,8 +267,8 @@ def compress_waveform(
 
     """
     df = htilde.delta_f
-    sample_points = numpy.sort(numpy.unique(numpy.asarray(sample_points, dtype=float)))
-    sample_index = numpy.unique((sample_points / df).astype(int))
+    sample_points = np.sort(np.unique(np.asarray(sample_points, dtype=float)))
+    sample_index = np.unique((sample_points / df).astype(int))
     sample_index.sort()
     sample_points = (sample_index * df).astype(real_same_precision_as(htilde))
     fmin = sample_points[0]
@@ -358,7 +358,7 @@ def compress_waveform(
             break
 
         # --- 3. Update and Sort ---
-        sample_index = numpy.unique(numpy.concatenate((sample_index, new_addidxs)))
+        sample_index = np.unique(np.concatenate((sample_index, new_addidxs)))
         sample_index.sort()
         sample_index = sample_index.astype(int)
         sample_points = (sample_index * df).astype(real_same_precision_as(htilde))
@@ -440,9 +440,9 @@ _precision_map = {
     "complex128": "double",
 }
 
-_complex_dtypes = {"single": numpy.complex64, "double": numpy.complex128}
+_complex_dtypes = {"single": np.complex64, "double": np.complex128}
 
-_real_dtypes = {"single": numpy.float32, "double": numpy.float64}
+_real_dtypes = {"single": np.float32, "double": np.float64}
 
 
 @schemed("pycbc.waveform.decompress_")
@@ -722,9 +722,9 @@ def fd_decompress(
     if out is None:
         if df is None:
             raise ValueError("Either provide output memory or a df")
-        hlen = int(numpy.ceil(sample_frequencies.max() / df + 1))
+        hlen = int(np.ceil(sample_frequencies.max() / df + 1))
         out = FrequencySeries(
-            numpy.zeros(hlen, dtype=_complex_dtypes[precision]), copy=False, delta_f=df
+            np.zeros(hlen, dtype=_complex_dtypes[precision]), copy=False, delta_f=df
         )
     else:
         # check for precision compatibility
@@ -745,8 +745,8 @@ def fd_decompress(
             raise ValueError("f_lower is > than the maximum sample frequency")
         if f_lower < sample_frequencies.min():
             raise ValueError("f_lower is < than the minimum sample frequency")
-        imin = int(numpy.searchsorted(sample_frequencies, f_lower, side="right")) - 1  # pylint:disable=unused-variable
-        start_index = int(numpy.ceil(f_lower / df))
+        imin = int(np.searchsorted(sample_frequencies, f_lower, side="right")) - 1  # pylint:disable=unused-variable
+        start_index = int(np.ceil(f_lower / df))
     if start_index >= hlen:
         raise ValueError("requested f_lower >= largest frequency in out")
     # interpolate the amplitude and the phase
@@ -772,9 +772,9 @@ def fd_decompress(
         )
     else:
         # use scipy for fancier interpolation
-        sample_frequencies = numpy.asarray(sample_frequencies)
-        amp = numpy.asarray(amp)
-        phase = numpy.asarray(phase)
+        sample_frequencies = np.asarray(sample_frequencies)
+        amp = np.asarray(amp)
+        phase = np.asarray(phase)
         outfreq = out.sample_frequencies.numpy()
         amp_interp = interpolate.interp1d(
             sample_frequencies,
@@ -794,7 +794,7 @@ def fd_decompress(
         )
         out_amp = amp_interp(outfreq)
         phi = phase_interp(outfreq)
-        out.data[:] = out_amp * numpy.cos(phi) + (1j) * out_amp * numpy.sin(phi)
+        out.data[:] = out_amp * np.cos(phi) + (1j) * out_amp * np.sin(phi)
     return out
 
 

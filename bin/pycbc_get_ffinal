@@ -12,7 +12,7 @@ import argparse
 import logging
 import sys
 
-import numpy
+import numpy as np
 from igwn_ligolw import ligolw
 from igwn_ligolw import utils as ligolw_utils
 
@@ -220,7 +220,7 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
                 f_lower=f_min,
             )
 
-        freq = hplus.delta_f * numpy.nonzero(abs(hplus.data))[0][-1]
+        freq = hplus.delta_f * np.nonzero(abs(hplus.data))[0][-1]
 
     else:
         # cycle over the sample rates finding the lowest one that works
@@ -253,7 +253,7 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
 
         # Remove possible zero padding at the end of the waveforms
         amp = hplus**2 + hcross**2
-        end_pnt = numpy.nonzero(amp.data)[0][-1] + 1
+        end_pnt = np.nonzero(amp.data)[0][-1] + 1
         hplus = hplus[:end_pnt]
         hcross = hcross[:end_pnt]
 

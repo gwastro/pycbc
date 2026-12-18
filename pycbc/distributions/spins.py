@@ -18,7 +18,7 @@ This modules provides spin distributions of CBCs.
 
 import logging
 
-import numpy
+import numpy as np
 
 from pycbc import conversions
 from pycbc.distributions.angular import UniformAngle
@@ -137,14 +137,14 @@ class IndependentChiPChiEff(Arbitrary):
         if nsamples is None:
             nsamples = 1e4
         # save the current random state
-        rstate = numpy.random.get_state()
+        rstate = np.random.get_state()
         # set the seed
         if seed is None:
             seed = 0
-        numpy.random.seed(seed)
+        np.random.seed(seed)
         rvals = self.rvs(size=int(nsamples))
         # reset the random state back to what it was
-        numpy.random.set_state(rstate)
+        np.random.set_state(rstate)
         bounds = dict(
             b for distr in self.distributions.values() for b in distr.bounds.items()
         )
@@ -257,7 +257,7 @@ class IndependentChiPChiEff(Arbitrary):
         except KeyError:
             xi2 = self.xi2_distr.rvs(size=size)["xi2"]
         dtype = [(p, float) for p in self.params]
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         arr["mass1"] = mass1
         arr["mass2"] = mass2
         arr["phi_a"] = phi_a
@@ -275,7 +275,7 @@ class IndependentChiPChiEff(Arbitrary):
         """Returns random values for all of the parameters."""
         size = int(size)
         dtype = [(p, float) for p in self.params]
-        arr = numpy.zeros(size, dtype=dtype)
+        arr = np.zeros(size, dtype=dtype)
         remaining = size
         keepidx = 0
         while remaining:
