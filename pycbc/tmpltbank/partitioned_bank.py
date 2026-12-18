@@ -21,7 +21,7 @@ import numpy
 
 from pycbc.tmpltbank import coord_utils
 
-logger = logging.getLogger("pycbc.tmpltbank.partitioned_bank")
+logger = logging.getLogger(__name__)
 
 
 class PartitionedTmpltbank:
@@ -42,11 +42,11 @@ class PartitionedTmpltbank:
 
         Parameters
         ----------
-        mass_range_params : massRangeParameters object
-            An initialized massRangeParameters object holding the details of
+        mass_range_params : MassRangeParameters object
+            An initialized MassRangeParameters object holding the details of
             the mass and spin ranges being considered.
-        metric_params : metricParameters object
-            An initialized metricParameters object holding the details of the
+        metric_params : MetricParameters object
+            An initialized MetricParameters object holding the details of the
             parameter space metric that is being used.
         ref_freq : float
             The reference frequency to use as the upper frequency cutoff of
@@ -122,7 +122,7 @@ class PartitionedTmpltbank:
         self.chi2_max = chi2_max
 
         # How many adjacent bins should we check?
-        self.bin_range_check = 1
+        self.bin_range_check = bin_range_check
         self.bin_loop_order = coord_utils.outspiral_loop(self.bin_range_check)
 
     def get_point_from_bins_and_idx(self, chi1_bin, chi2_bin, idx):
@@ -539,19 +539,18 @@ class PartitionedTmpltbank:
 
         """
         # Test that masses are the expected way around (ie. mass1 > mass2)
-        if mass2 > mass1:
-            if not self.spin_warning_given:
-                warn_msg = "Am adding a template where mass2 > mass1. The "
-                warn_msg += "convention is that mass1 > mass2. Swapping mass1 "
-                warn_msg += "and mass2 and adding point to bank. This message "
-                warn_msg += "will not be repeated."
-                logger.warning(warn_msg)
-                self.spin_warning_given = True
+        if mass2 > mass1 and not self.spin_warning_given:
+            warn_msg = "Am adding a template where mass2 > mass1. The "
+            warn_msg += "convention is that mass1 > mass2. Swapping mass1 "
+            warn_msg += "and mass2 and adding point to bank. This message "
+            warn_msg += "will not be repeated."
+            logger.warning(warn_msg)
+            self.spin_warning_given = True
 
         # These that masses obey the restrictions of mass_range_params
         if self.mass_range_params.is_outside_range(mass1, mass2, spin1z, spin2z):
             err_msg = "Point with masses given by "
-            err_msg += "%f %f %f %f " % (mass1, mass2, spin1z, spin2z)
+            err_msg += f"{mass1:f} {mass2:f} {spin1z:f} {spin2z:f} "
             err_msg += "(mass1, mass2, spin1z, spin2z) is not consistent "
             err_msg += "with the provided command-line restrictions on masses "
             err_msg += "and spins."
@@ -580,11 +579,12 @@ class PartitionedTmpltbank:
                 spin1z,
                 spin2z,
                 self.metric_params.f0,
-                self.metric_params.pnOrder,
+                self.metric_params.pn_order,
             )
-            mus = []
-            for freq in self.frequency_map:
-                mus.append(coord_utils.get_mu_params(lambdas, self.metric_params, freq))
+            mus = [
+                coord_utils.get_mu_params(lambdas, self.metric_params, freq)
+                for freq in self.frequency_map
+            ]
             mus = numpy.array(mus)
         else:
             freq_cutoff = None
@@ -667,8 +667,8 @@ class PartitionedTmpltbank:
         mass2 = []
         spin1z = []
         spin2z = []
-        for i in self.massbank.keys():
-            for j in self.massbank[i].keys():
+        for i in self.massbank:
+            for j in self.massbank[i]:
                 for k in range(len(self.massbank[i][j]["mass1s"])):
                     curr_bank = self.massbank[i][j]
                     mass1.append(curr_bank["mass1s"][k])

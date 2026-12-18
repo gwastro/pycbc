@@ -35,10 +35,10 @@ import pycbc.scheme
 # different between python 2 and python 3.
 try:
     import skcuda.fft as cu_fft
-except:
+except Exception as err:
     raise ImportError(
         "Unable to import skcuda.fft; try direct import to get full traceback"
-    )
+    ) from err
 from .core import _BaseFFT, _BaseIFFT
 
 _forward_plans = {}
@@ -77,12 +77,12 @@ def _get_inv_plan(itype, otype, outlen, batch=1):
     return theplan
 
 
-def fft(invec, outvec, prec, itype, otype):
+def fft(invec, outvec, prec, itype, otype):  # noqa: ARG001
     cuplan = _get_fwd_plan(invec.dtype, outvec.dtype, len(invec))
     cu_fft.fft(invec.data, outvec.data, cuplan)
 
 
-def ifft(invec, outvec, prec, itype, otype):
+def ifft(invec, outvec, prec, itype, otype):  # noqa: ARG001
     cuplan = _get_inv_plan(invec.dtype, outvec.dtype, len(outvec))
     cu_fft.ifft(invec.data, outvec.data, cuplan)
 

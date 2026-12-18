@@ -24,7 +24,7 @@ import numpy
 from pycbc import VARARGS_DELIM, boundaries
 from pycbc.distributions import bounded, uniform
 
-logger = logging.getLogger("pycbc.distributions.angular")
+logger = logging.getLogger(__name__)
 
 
 class UniformAngle(uniform.Uniform):
@@ -82,7 +82,8 @@ class UniformAngle(uniform.Uniform):
             # check that the bounds are in the domain
             if bnds.min < self._domain.min or bnds.max > self._domain.max:
                 raise ValueError(
-                    f"bounds must be in [{self._domain.min},{self._domain.max}); got [{bnds.min},{bnds.max})"
+                    f"bounds must be in [{self._domain.min},{self._domain.max}); "
+                    f"got [{bnds.min},{bnds.max})"
                 )
 
             # update
@@ -208,7 +209,7 @@ class SinAngle(UniformAngle):
         in [0,PI]. These are converted to radians for storage. None may also
         be passed; in that case, the domain bounds will be used.
 
-    """
+    """  # noqa: E501
 
     name = "sin_angle"
     _func = numpy.cos
@@ -238,8 +239,7 @@ class SinAngle(UniformAngle):
         """Return inverse of cdf for mapping unit interval to parameter bounds."""
         scale = numpy.cos(self._bounds[arg][0]) - numpy.cos(self._bounds[arg][1])
         offset = 1.0 + numpy.cos(self._bounds[arg][1]) / scale
-        new_value = numpy.arccos(-scale * (value - offset))
-        return new_value
+        return numpy.arccos(-scale * (value - offset))
 
     def _pdf(self, **kwargs):
         """
@@ -289,8 +289,7 @@ class CosAngle(SinAngle):
         b = self._bounds[param][1]
         scale = numpy.sin(b) - numpy.sin(a)
         offset = 1.0 - numpy.sin(b) / (numpy.sin(b) - numpy.sin(a))
-        new_value = numpy.arcsin((value - offset) * scale)
-        return new_value
+        return numpy.arcsin((value - offset) * scale)
 
 
 class UniformSolidAngle(bounded.BoundedDist):
@@ -381,6 +380,7 @@ class UniformSolidAngle(bounded.BoundedDist):
             return self._polardist._cdfinv_param(param, value)
         if param == self.azimuthal_angle:
             return self._azimuthaldist._cdfinv_param(param, value)
+        return None
 
     def apply_boundary_conditions(self, **kwargs):
         r"""
@@ -526,14 +526,13 @@ class UniformSolidAngle(bounded.BoundedDist):
 
         if polar_angle not in variable_args:
             raise Error(
-                "polar-angle %s is not one of the variable args (%s)"
-                % (polar_angle, ", ".join(variable_args))
+                f"polar-angle {polar_angle} is not one of the variable args "
+                f"({', '.join(variable_args)})"
             )
         if azimuthal_angle not in variable_args:
             raise Error(
-                "azimuthal-angle %s is not one of the variable args "
-                % (azimuthal_angle)
-                + "(%s)" % (", ".join(variable_args))
+                f"azimuthal-angle {azimuthal_angle} is not one of the variable args "
+                f"({', '.join(variable_args)})"
             )
 
         # get the bounds, if provided

@@ -27,7 +27,7 @@ import os
 import subprocess
 import sys
 
-logger = logging.getLogger("pycbc._version")
+logger = logging.getLogger(__name__)
 
 
 def print_link(library):
@@ -46,9 +46,9 @@ def print_link(library):
             link = subprocess.check_output(
                 ["otool", "-L", library], stderr=subprocess.DEVNULL, text=True
             )
-        except:
+        except (OSError, subprocess.CalledProcessError):
             link = err_msg
-    except:
+    except subprocess.CalledProcessError:
         link = err_msg
     return link
 
@@ -98,7 +98,7 @@ class PyCBCVersionAction(argparse._StoreAction):
             **kw,
         )
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         version_no = 0 if values is None else values
         import pycbc
 
@@ -141,7 +141,7 @@ class PyCBCVersionAction(argparse._StoreAction):
             else:
                 version_str += get_lal_info(lalsimulation, "_lalsimulation*.so")
 
-        print(version_str)
+        print(version_str)  # noqa: T201
         sys.exit(0)
 
 

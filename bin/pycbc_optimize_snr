@@ -24,6 +24,8 @@ from pycbc.live import snr_optimizer
 from pycbc.psd import interpolate
 from pycbc.types import MultiDetOptionAction, load_frequencyseries
 
+logger = logging.getLogger(__name__)
+
 parser = argparse.ArgumentParser(description=__doc__)
 pycbc.add_common_pycbc_options(parser)
 parser.add_argument(
@@ -109,7 +111,7 @@ args = parser.parse_args()
 pycbc.init_logging(args.verbose)
 
 if args.snr_opt_seed is not None and args.snr_opt_seed != "random":
-    logging.info("Setting snr optimizer random seed.")
+    logger.info("Setting snr optimizer random seed.")
     numpy.random.seed(int(args.snr_opt_seed))
 
 # Input checking
@@ -131,7 +133,7 @@ MIN_CPT_MASS = snr_optimizer.MIN_CPT_MASS
 MAX_ETA = 0.24999999999
 MIN_ETA = 0.01
 
-logging.info("Starting optimize SNR")
+logger.info("Starting optimize SNR")
 
 data = {}
 ifos = list(args.data_files.keys())
@@ -148,7 +150,7 @@ if args.enable_gracedb_upload and not original_gid:
         "Params must include original gracedb ID in order to upload followup!"
     )
 if original_gid:
-    logging.info("Following up GID %s", original_gid)
+    logger.info("Following up GID %s", original_gid)
 
 coinc_times = {}
 for ifo in ifos:
@@ -232,12 +234,12 @@ else:
     initial_point = None
 
 with scheme_context:
-    logging.info("Starting optimization")
+    logger.info("Starting optimization")
 
     optimize_func = snr_optimizer.optimize_funcs[args.snr_opt_method]
     opt_params = optimize_func(bounds, args, extra_args, initial_point)
 
-    logging.info("Optimization complete")
+    logger.info("Optimization complete")
 
     fup_ifos = set(ifos) - set(coinc_ifos)
     for ifo in fup_ifos:
@@ -275,7 +277,7 @@ for ifo in ifos:
         float(coinc_times[ifo] - snr_series_dict[ifo].start_time)
         * snr_series_dict[ifo].sample_rate
     )
-    onsource_idx = int(round(onsource_idx))
+    onsource_idx = round(onsource_idx)
     onsource_slice = slice(
         onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
     )
@@ -313,7 +315,7 @@ for ifo in ifos:
     snr_series_dict[ifo] = snr_series_dict[ifo][new_snr_slice]
 
 netsnr = 0
-for idx, ifo in enumerate(ifos):
+for ifo in ifos:
     coinc_results["foreground/" + ifo + "/mass1"] = mass1
     coinc_results["foreground/" + ifo + "/mass2"] = mass2
     coinc_results["foreground/" + ifo + "/spin1z"] = spin1z
@@ -359,7 +361,7 @@ coinc_results["foreground/stat"] = numpy.sqrt(netsnr)
 coinc_results["foreground/ifar"] = fp["ifar"][()]
 
 channel_names = {}
-for ifo in fp["channel_names"].keys():
+for ifo in fp["channel_names"]:
     channel_names[ifo] = fp["channel_names"][ifo].asstr()[()]
 
 mc_area_args = load_hdf5_to_dict(fp, "mc_area_args/")
@@ -385,7 +387,7 @@ xml_path = os.path.join(
 )
 
 if args.enable_gracedb_upload:
-    logging.info("Uploading optimized candidate to GraceDB")
+    logger.info("Uploading optimized candidate to GraceDB")
 
     comment = (
         "Automatic PyCBC followup of trigger "
@@ -406,7 +408,7 @@ if args.enable_gracedb_upload:
         labels=args.gracedb_labels,
     )
     if gid is not None:
-        logging.info("Event uploaded as %s", gid)
+        logger.info("Event uploaded as %s", gid)
 
         # add a note to the original G event pointing to the optimized one
         from ligo.gracedb.rest import GraceDb
@@ -416,10 +418,13 @@ if args.enable_gracedb_upload:
             if args.gracedb_server is not None
             else GraceDb(api_version="v2")
         )
-        comment = f'Result of SNR maximization uploaded as <a href="/events/{gid}/view">{gid}</a>'
+        comment = (
+            "Result of SNR maximization uploaded as "
+            f'<a href="/events/{gid}/view">{gid}</a>'
+        )
         gracedb.write_log(original_gid, comment, tag_name=["analyst_comments"])
 else:
-    logging.info("Saving optimized candidate")
+    logger.info("Saving optimized candidate")
     doc.save(xml_path)
 
-logging.info("Done")
+logger.info("Done")

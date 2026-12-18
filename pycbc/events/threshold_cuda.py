@@ -25,6 +25,7 @@ import logging
 
 import mako.template
 import numpy
+import pycuda.driver as drv
 from pycuda.compiler import SourceModule
 from pycuda.elementwise import ElementwiseKernel
 from pycuda.tools import dtype_to_ctype
@@ -33,7 +34,7 @@ import pycbc.scheme
 
 from .eventmgr import _BaseThresholdCluster
 
-logger = logging.getLogger("pycbc.events.threshold_cuda")
+logger = logging.getLogger(__name__)
 
 threshold_op = """
     if (i == 0)
@@ -49,19 +50,12 @@ threshold_op = """
 """
 
 threshold_kernel = ElementwiseKernel(
-    " %(tp_in)s *in, %(tp_out1)s *outv, %(tp_out2)s *outl, %(tp_th)s threshold, %(tp_n)s *bn"
-    % {
-        "tp_in": dtype_to_ctype(numpy.complex64),
-        "tp_out1": dtype_to_ctype(numpy.complex64),
-        "tp_out2": dtype_to_ctype(numpy.uint32),
-        "tp_th": dtype_to_ctype(numpy.float32),
-        "tp_n": dtype_to_ctype(numpy.uint32),
-    },
+    f" {dtype_to_ctype(numpy.complex64)} *in, {dtype_to_ctype(numpy.complex64)} *outv, "
+    f"{dtype_to_ctype(numpy.uint32)} *outl, {dtype_to_ctype(numpy.float32)} threshold, "
+    f"{dtype_to_ctype(numpy.uint32)} *bn",
     threshold_op,
     "getstuff",
 )
-
-import pycuda.driver as drv
 
 
 class T:
@@ -98,7 +92,8 @@ if type(drv).__name__ not in ("MagicMock", "_MockModule"):
 tkernel1 = mako.template.Template("""
 #include <stdio.h>
 
-__global__ void threshold_and_cluster(float2* in, float2* outv, int* outl, int window, float threshold){
+__global__ void threshold_and_cluster(float2* in, float2* outv, int* outl,
+                                      int window, float threshold){
     int s = window * blockIdx.x;
     int e = s + window;
 
@@ -199,7 +194,8 @@ __global__ void threshold_and_cluster(float2* in, float2* outv, int* outl, int w
 
 tkernel2 = mako.template.Template("""
 #include <stdio.h>
-__global__ void threshold_and_cluster2(float2* outv, int* outl, float threshold, int window){
+__global__ void threshold_and_cluster2(float2* outv, int* outl,
+                                       float threshold, int window){
     __shared__ int loc[${blocks}];
     __shared__ float val[${blocks}];
 
@@ -324,5 +320,5 @@ class CUDAThresholdCluster(_BaseThresholdCluster):
         return cv[w], cl[w]
 
 
-def _threshold_cluster_factory(series):
+def _threshold_cluster_factory(series):  # noqa: ARG001
     return CUDAThresholdCluster

@@ -24,7 +24,7 @@ import numpy
 
 from pycbc import VARARGS_DELIM, boundaries
 
-logger = logging.getLogger("pycbc.distributions.bounded")
+logger = logging.getLogger(__name__)
 
 
 #
@@ -99,8 +99,8 @@ def get_param_bounds_from_config(cp, section, tag, param):
         bnds = None
     elif minbnd is None or maxbnd is None:
         raise ValueError(
-            "if specifying bounds for %s, " % (param)
-            + "you must provide both a minimum and a maximum"
+            f"if specifying bounds for {param}, "
+            "you must provide both a minimum and a maximum"
         )
     else:
         bndargs = {"min_bound": minbnd, "max_bound": maxbnd}
@@ -181,11 +181,11 @@ def bounded_from_config(
     for param in variable_args:
         bounds = get_param_bounds_from_config(cp, section, tag, param)
         if bounds_required and bounds is None:
-            raise ValueError("min and/or max missing for parameter %s" % (param))
+            raise ValueError(f"min and/or max missing for parameter {param}")
         dist_args[param] = bounds
 
     # add any additional options that user put in that section
-    for key in cp.options("-".join([section, tag])):
+    for key in cp.options(f"{section}-{tag}"):
         # ignore options that are already included
         if key in special_args:
             continue
@@ -234,10 +234,11 @@ class BoundedDist:
                 warnings.warn(
                     f"Param {param} has one or more "
                     "reflected boundaries. Reflected boundaries "
-                    "can cause issues when used in an MCMC."
+                    "can cause issues when used in an MCMC.",
+                    stacklevel=1,
                 )
         self._bounds = params
-        self._params = sorted(list(params.keys()))
+        self._params = sorted(params.keys())
 
     @property
     def params(self):
@@ -259,10 +260,10 @@ class BoundedDist:
         try:
             for p in self._params:
                 isin = isin & self._bounds[p].contains_conditioned(params[p])
-        except KeyError:
+        except KeyError as err:
             raise ValueError(
-                "must provide all parameters [%s]" % (", ".join(self._params))
-            )
+                f"must provide all parameters [{', '.join(self._params)}]"
+            ) from err
         return isin
 
     __contains__ = contains

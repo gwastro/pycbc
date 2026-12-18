@@ -26,8 +26,6 @@
 This modules provides a device independent Array class based on PyCUDA and Numpy.
 """
 
-BACKEND_PREFIX = "pycbc.types.array_"
-
 import os as _os
 from functools import wraps
 
@@ -41,9 +39,11 @@ from pycbc.libutils import import_optional
 from pycbc.opt import LimitedSizeDict
 from pycbc.scheme import cpuonly, schemed
 
+BACKEND_PREFIX = "pycbc.types.array_"
+
 _lal = import_optional("lal")
 
-#! FIXME: the uint32 datatype has not been fully tested,
+# FIXME: the uint32 datatype has not been fully tested,
 # we should restrict any functions that do not allow an
 # array of uint32 integers
 _ALLOWED_DTYPES = [
@@ -56,9 +56,9 @@ _ALLOWED_DTYPES = [
     int,
 ]
 try:
-    _ALLOWED_SCALARS = [int, long, float, complex] + _ALLOWED_DTYPES
+    _ALLOWED_SCALARS = [int, long, float, complex, *_ALLOWED_DTYPES]
 except NameError:
-    _ALLOWED_SCALARS = [int, float, complex] + _ALLOWED_DTYPES
+    _ALLOWED_SCALARS = [int, float, complex, *_ALLOWED_DTYPES]
 
 
 def _convert_to_scheme(ary):
@@ -117,25 +117,28 @@ def common_kind(*dtypes):
 @schemed(BACKEND_PREFIX)
 def _to_device(array):
     """Move input to device"""
-    err_msg = "This function is a stub that should be overridden using the "
-    err_msg += "scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using the "
+        "scheme. You shouldn't be seeing this error!"
+    )
 
 
 @schemed(BACKEND_PREFIX)
 def _copy_base_array(array):
     """Copy a backend array"""
-    err_msg = "This function is a stub that should be overridden using the "
-    err_msg += "scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using the "
+        "scheme. You shouldn't be seeing this error!"
+    )
 
 
 @schemed(BACKEND_PREFIX)
 def _scheme_matches_base_array(array):
     """Check that input matches array type for scheme"""
-    err_msg = "This function is a stub that should be overridden using the "
-    err_msg += "scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using the "
+        "scheme. You shouldn't be seeing this error!"
+    )
 
 
 def check_same_len_precision(a, b):
@@ -149,6 +152,119 @@ def check_same_len_precision(a, b):
     if a.precision != b.precision:
         msg = f"precisions do not match ({a.precision} vs {b.precision})"
         raise TypeError(msg)
+
+
+def _memoize_single(func):
+    @wraps(func)
+    def memoize_single(self, arg):
+        badh = str(arg)
+
+        if badh in self._saved:
+            return self._saved[badh]
+
+        res = func(self, arg)  # pylint:disable=not-callable
+        self._saved[badh] = res
+        return res
+
+    return memoize_single
+
+
+def _returnarray(func):
+    @wraps(func)
+    def returnarray(self, *args, **kwargs):
+        return Array(func(self, *args, **kwargs), copy=False)  # pylint:disable=not-callable
+
+    return returnarray
+
+
+def _returntype(func):
+    @wraps(func)
+    def returntype(self, *args, **kwargs):
+        ary = func(self, *args, **kwargs)  # pylint:disable=not-callable
+        if ary is NotImplemented:
+            return NotImplemented
+        return self._return(ary)
+
+    return returntype
+
+
+def _checkother(func):
+    @wraps(func)
+    def checkother(self, *args):
+        nargs = ()
+        for other in args:
+            self._typecheck(other)
+            if type(other) in _ALLOWED_SCALARS:
+                other = force_precision_to_match(other, self.precision)
+                nargs += (other,)
+            elif isinstance(other, type(self)) or type(other) is Array:
+                check_same_len_precision(self, other)
+                _convert_to_scheme(other)
+                nargs += (other._data,)
+            else:
+                return NotImplemented
+
+        return func(self, *nargs)  # pylint:disable=not-callable
+
+    return checkother
+
+
+def _vcheckother(func):
+    @wraps(func)
+    def vcheckother(self, *args):
+        nargs = ()
+        for other in args:
+            self._typecheck(other)
+            if isinstance(other, type(self)) or type(other) is Array:
+                check_same_len_precision(self, other)
+                _convert_to_scheme(other)
+                nargs += (other._data,)
+            else:
+                raise TypeError("array argument required")
+
+        return func(self, *nargs)  # pylint:disable=not-callable
+
+    return vcheckother
+
+
+def _vrcheckother(func):
+    @wraps(func)
+    def vrcheckother(self, *args):
+        nargs = ()
+        for other in args:
+            if isinstance(other, type(self)) or type(other) is Array:
+                check_same_len_precision(self, other)
+                _convert_to_scheme(other)
+                nargs += (other._data,)
+            else:
+                raise TypeError("array argument required")
+
+        return func(self, *nargs)  # pylint:disable=not-callable
+
+    return vrcheckother
+
+
+def _icheckother(func):
+    @wraps(func)
+    def icheckother(self, other):
+        """Checks the input to in-place operations"""
+        self._typecheck(other)
+        if type(other) in _ALLOWED_SCALARS:
+            if self.kind == "real" and type(other) is complex:
+                raise TypeError("dtypes are incompatible")
+            other = force_precision_to_match(other, self.precision)
+        elif isinstance(other, type(self)) or type(other) is Array:
+            check_same_len_precision(self, other)
+            if self.kind == "real" and other.kind == "complex":
+                raise TypeError("dtypes are incompatible")
+            _convert_to_scheme(other)
+            other = other._data
+        else:
+            return NotImplemented
+
+        return func(self, other)  # pylint:disable=not-callable
+
+    return icheckother
 
 
 class Array:
@@ -246,117 +362,11 @@ class Array:
     def shape(self):
         return self._data.shape
 
-    def _memoize_single(func):
-        @wraps(func)
-        def memoize_single(self, arg):
-            badh = str(arg)
-
-            if badh in self._saved:
-                return self._saved[badh]
-
-            res = func(self, arg)  # pylint:disable=not-callable
-            self._saved[badh] = res
-            return res
-
-        return memoize_single
-
-    def _returnarray(func):
-        @wraps(func)
-        def returnarray(self, *args, **kwargs):
-            return Array(func(self, *args, **kwargs), copy=False)  # pylint:disable=not-callable
-
-        return returnarray
-
-    def _returntype(func):
-        @wraps(func)
-        def returntype(self, *args, **kwargs):
-            ary = func(self, *args, **kwargs)  # pylint:disable=not-callable
-            if ary is NotImplemented:
-                return NotImplemented
-            return self._return(ary)
-
-        return returntype
-
     def _return(self, ary):
         """Wrap the ary to return an Array type"""
         if isinstance(ary, Array):
             return ary
         return Array(ary, copy=False)
-
-    def _checkother(func):
-        @wraps(func)
-        def checkother(self, *args):
-            nargs = ()
-            for other in args:
-                self._typecheck(other)
-                if type(other) in _ALLOWED_SCALARS:
-                    other = force_precision_to_match(other, self.precision)
-                    nargs += (other,)
-                elif isinstance(other, type(self)) or type(other) is Array:
-                    check_same_len_precision(self, other)
-                    _convert_to_scheme(other)
-                    nargs += (other._data,)
-                else:
-                    return NotImplemented
-
-            return func(self, *nargs)  # pylint:disable=not-callable
-
-        return checkother
-
-    def _vcheckother(func):
-        @wraps(func)
-        def vcheckother(self, *args):
-            nargs = ()
-            for other in args:
-                self._typecheck(other)
-                if isinstance(other, type(self)) or type(other) is Array:
-                    check_same_len_precision(self, other)
-                    _convert_to_scheme(other)
-                    nargs += (other._data,)
-                else:
-                    raise TypeError("array argument required")
-
-            return func(self, *nargs)  # pylint:disable=not-callable
-
-        return vcheckother
-
-    def _vrcheckother(func):
-        @wraps(func)
-        def vrcheckother(self, *args):
-            nargs = ()
-            for other in args:
-                if isinstance(other, type(self)) or type(other) is Array:
-                    check_same_len_precision(self, other)
-                    _convert_to_scheme(other)
-                    nargs += (other._data,)
-                else:
-                    raise TypeError("array argument required")
-
-            return func(self, *nargs)  # pylint:disable=not-callable
-
-        return vrcheckother
-
-    def _icheckother(func):
-        @wraps(func)
-        def icheckother(self, other):
-            """Checks the input to in-place operations"""
-            self._typecheck(other)
-            if type(other) in _ALLOWED_SCALARS:
-                if self.kind == "real" and type(other) == complex:
-                    raise TypeError("dtypes are incompatible")
-                other = force_precision_to_match(other, self.precision)
-            elif isinstance(other, type(self)) or type(other) is Array:
-                check_same_len_precision(self, other)
-                if self.kind == "real" and other.kind == "complex":
-                    raise TypeError("dtypes are incompatible")
-                _convert_to_scheme(other)
-                other = other._data
-            else:
-                return NotImplemented
-
-            return func(self, other)  # pylint:disable=not-callable
-
-        return icheckother
 
     def _typecheck(self, other):
         """
@@ -512,7 +522,7 @@ class Array:
         """
         # Writing the first test as below allows this method to be safely
         # called from subclasses.
-        if type(self) != type(other):
+        if type(self) is not type(other):
             return False
         if self.dtype != other.dtype:
             return False
@@ -532,6 +542,9 @@ class Array:
         # method of that array returns 'True' only if every element
         # of that array of booleans is True.
         return (sary == oary).all()
+
+    # Defining __eq__ makes instances unhashable; make that explicit
+    __hash__ = None
 
     def almost_equal_elem(self, other, tol, relative=True):
         """
@@ -584,7 +597,7 @@ class Array:
         # Check that the meta-data agree; the type check is written in
         # this way so that this method may be safely called from
         # subclasses as well.
-        if type(other) != type(self):
+        if type(other) is not type(self):
             return False
         if self.dtype != other.dtype:
             return False
@@ -650,7 +663,7 @@ class Array:
         # Check that the meta-data agree; the type check is written in
         # this way so that this method may be safely called from
         # subclasses as well.
-        if type(other) != type(self):
+        if type(other) is not type(self):
             return False
         if self.dtype != other.dtype:
             return False
@@ -689,9 +702,10 @@ class Array:
     @schemed(BACKEND_PREFIX)
     def squared_norm(self):
         """Return the elementwise squared norm of the array"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_returntype
     @_checkother
@@ -703,121 +717,136 @@ class Array:
         Self is modified in place and returned as output.
         Precisions of inputs must match.
         """
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_vrcheckother
     @_convert
     @schemed(BACKEND_PREFIX)
     def inner(self, other):
         """Return the inner product of the array with complex conjugation."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_vrcheckother
     @_convert
     @schemed(BACKEND_PREFIX)
     def vdot(self, other):
         """Return the inner product of the array with complex conjugation."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @schemed(BACKEND_PREFIX)
     def clear(self):
         """Clear out the values of the array."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_vrcheckother
     @_convert
     @schemed(BACKEND_PREFIX)
     def weighted_inner(self, other, weight):
         """Return the inner product of the array with complex conjugation."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @schemed(BACKEND_PREFIX)
     def sum(self):
         """Return the sum of the the array."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_returntype
     @_convert
     @schemed(BACKEND_PREFIX)
     def cumsum(self):
         """Return the cumulative sum of the the array."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @_nocomplex
     @schemed(BACKEND_PREFIX)
     def max(self):
         """Return the maximum value in the array."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @_nocomplex
     @schemed(BACKEND_PREFIX)
     def max_loc(self):
         """Return the maximum value in the array along with the index location"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @schemed(BACKEND_PREFIX)
     def abs_arg_max(self):
         """Return location of the maximum argument max"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @schemed(BACKEND_PREFIX)
     def abs_max_loc(self):
-        """Return the maximum elementwise norm in the array along with the index location"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        """Return the maximum elementwise norm in the array along with the index
+        location"""
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @_nocomplex
     @schemed(BACKEND_PREFIX)
     def min(self):
         """Return the maximum value in the array."""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_returnarray
     @_convert
     @schemed(BACKEND_PREFIX)
     def take(self, indices):
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     @_vcheckother
     @schemed(BACKEND_PREFIX)
     def dot(self, other):
         """Return the dot product"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @schemed(BACKEND_PREFIX)
     def _getvalue(self, index):
@@ -825,9 +854,10 @@ class Array:
         Helper function to return a single value from an array. May be very
         slow if the memory is on a gpu.
         """
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_memoize_single
     @_returntype
@@ -889,9 +919,10 @@ class Array:
         Helper function to copy between two arrays. The arrays references
         should be bare array types and not `Array` class instances.
         """
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     def __setitem__(self, index, other):
@@ -920,15 +951,15 @@ class Array:
 
     @property
     def precision(self):
-        if self.dtype == float32 or self.dtype == complex64:
+        if self.dtype in (float32, complex64):
             return "single"
         return "double"
 
     @property
     def kind(self):
-        if self.dtype == float32 or self.dtype == float64:
+        if self.dtype in (float32, float64):
             return "real"
-        if self.dtype == complex64 or self.dtype == complex128:
+        if self.dtype in (complex64, complex128):
             return "complex"
         return "unknown"
 
@@ -951,9 +982,10 @@ class Array:
     @schemed(BACKEND_PREFIX)
     def ptr(self):
         """Returns a pointer to the memory of this array"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @property
     def itemsize(self):
@@ -977,9 +1009,10 @@ class Array:
     @schemed(BACKEND_PREFIX)
     def numpy(self):
         """Returns a Numpy Array that contains this data"""
-        err_msg = "This function is a stub that should be overridden using "
-        err_msg += "the scheme. You shouldn't be seeing this error!"
-        raise ValueError(err_msg)
+        raise NotImplementedError(
+            "This function is a stub that should be overridden using "
+            "the scheme. You shouldn't be seeing this error!"
+        )
 
     @_convert
     def lal(self):
@@ -1096,6 +1129,7 @@ def real_same_precision_as(data):
         return float32
     if data.precision == "double":
         return float64
+    raise ValueError(f"Unknown precision: {data.precision}")
 
 
 def complex_same_precision_as(data):
@@ -1103,6 +1137,7 @@ def complex_same_precision_as(data):
         return complex64
     if data.precision == "double":
         return complex128
+    raise ValueError(f"Unknown precision: {data.precision}")
 
 
 def _return_array(func):
@@ -1117,18 +1152,20 @@ def _return_array(func):
 @schemed(BACKEND_PREFIX)
 def zeros(length, dtype=float64):
     """Return an Array filled with zeros."""
-    err_msg = "This function is a stub that should be overridden using "
-    err_msg += "the scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using "
+        "the scheme. You shouldn't be seeing this error!"
+    )
 
 
 @_return_array
 @schemed(BACKEND_PREFIX)
 def empty(length, dtype=float64):
     """Return an empty Array (no initialization)"""
-    err_msg = "This function is a stub that should be overridden using "
-    err_msg += "the scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using "
+        "the scheme. You shouldn't be seeing this error!"
+    )
 
 
 def load_array(path, group=None):
@@ -1167,8 +1204,7 @@ def load_array(path, group=None):
     elif ext == ".hdf":
         key = "data" if group is None else group
         with h5py.File(path, "r") as f:
-            array = Array(f[key])
-        return array
+            return Array(f[key])
     else:
         raise ValueError("Path must end with .npy, .hdf, or .txt")
 
@@ -1178,7 +1214,6 @@ def load_array(path, group=None):
         return Array(data[:, 0] + 1j * data[:, 1])
 
     raise ValueError(
-        "File has %s dimensions, cannot convert to Array, \
+        f"File has {data.ndim} dimensions, cannot convert to Array, \
                       must be 1 (real) or 2 (complex)"
-        % data.ndim
     )

@@ -20,6 +20,8 @@ Plot ratios of VTs calculated at various IFARs using pycbc_page_sensitivity
 (run with --hdf-out option) for two comparable analyses
 """
 
+import logging
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -32,6 +34,8 @@ from matplotlib.pyplot import cm
 
 from pycbc import add_common_pycbc_options, init_logging
 from pycbc.io.hdf import HFile
+
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description=__doc__)
 add_common_pycbc_options(parser)
@@ -78,11 +82,7 @@ keys = f1["data"].keys()
 assert keys == f2["data"].keys(), "keys do not match for the two files"
 
 nkeys = len(keys)
-# if nkeys != 6:
-#   raise RuntimeError("Only prepared for number of chirp mass bins to be six")
-
-# fig, axs = plt.subplots(3, 2, sharex=True, sharey=True)
-nrows = int(ceil(nkeys / 2.0))
+nrows = ceil(nkeys / 2.0)
 fig, axs = plt.subplots(nrows, 2, sharex=True, sharey=True)
 
 stitle = fig.suptitle(args.plot_title)
@@ -93,7 +93,7 @@ alpha = 0.6
 # loop through each chirp mass bin:
 lines = []
 
-for n, key in zip(range(nkeys), keys):
+for n, key in zip(range(nkeys), keys, strict=True):
     c = next(color)
 
     data1 = f1["data"][key][:]
@@ -115,8 +115,8 @@ for n, key in zip(range(nkeys), keys):
     ax = axs[n % nrows, n // nrows]
     ax.axhline(y=1.0, alpha=0.5, ls="--", color="k")
     ax.plot(xvals, ys, c="k")
-    (l,) = ax.plot(xvals, ys, c=c)
-    lines.append(l)
+    (line,) = ax.plot(xvals, ys, c=c)
+    lines.append(line)
     ax.fill_between(
         xvals,
         ys - yerr_errlow,
@@ -131,7 +131,7 @@ for n, key in zip(range(nkeys), keys):
     if args.log_y:
         ax.set_yscale("log")
 
-    print(f"Bin {key}: minimum ratio {ys.min()}, maximum ratio {ys.max()}")
+    logger.info("Bin %s: minimum ratio %s, maximum ratio %s", key, ys.min(), ys.max())
 
 for ax in axs.flat:
     ax.set(xlabel="Inverse False Alarm Rate (years)", ylabel="VT ratio")

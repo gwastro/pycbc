@@ -22,6 +22,8 @@
 # =============================================================================
 #
 
+# GPU kernel notation (N is the correlation length passed to the kernels,
+# BS a block size).
 import functools
 
 import cupy as cp
@@ -216,22 +218,22 @@ extern "C" __global__ void power_chisq_at_points_${NP}_pow2(
 
 
 @functools.cache
-def get_pchisq_fn(np, fuse_correlate=False):
+def get_pchisq_fn(npoints, fuse_correlate=False):
     nt = 256
     fn = cp.RawKernel(
-        chisqkernel.render(NT=nt, NP=np, fuse=fuse_correlate, **LALARGS),
-        f"power_chisq_at_points_{np}",
+        chisqkernel.render(NT=nt, NP=npoints, fuse=fuse_correlate, **LALARGS),
+        f"power_chisq_at_points_{npoints}",
         backend="nvcc",
     )
     return fn, nt
 
 
 @functools.cache
-def get_pchisq_fn_pow2(np, fuse_correlate=False):
+def get_pchisq_fn_pow2(npoints, fuse_correlate=False):
     nt = 256
     fn = cp.RawKernel(
-        chisqkernel_pow2.render(NT=nt, NP=np, fuse=fuse_correlate, **LALARGS),
-        f"power_chisq_at_points_{np}_pow2",
+        chisqkernel_pow2.render(NT=nt, NP=npoints, fuse=fuse_correlate, **LALARGS),
+        f"power_chisq_at_points_{npoints}_pow2",
         backend="nvcc",
     )
     return fn, nt
@@ -249,7 +251,7 @@ def get_cached_bin_layout(bins):
         else:
             k = list(numpy.arange(s, e, BS / 2))
             kmin += k
-            kmax += k[1:] + [e]
+            kmax += [*k[1:], e]
             bv += [i] * len(k)
     bv = cp.array(bv, dtype=cp.uint32)
     kmin = cp.array(kmin, dtype=cp.uint32)
@@ -258,16 +260,12 @@ def get_cached_bin_layout(bins):
 
 
 def shift_sum_points(num, N, arg_tuple):
-    # fuse = 'fuse' in corr.gpu_callback_method
     fuse = False
 
     fn, nt = get_pchisq_fn(num, fuse_correlate=fuse)
-    corr, outp, phase, np, nb, N, kmin, kmax, bv, nbins = arg_tuple
-    if fuse:
-        args = [corr.htilde.data, corr.stilde.data]
-    else:
-        args = [corr.data]
-    args += [outp, N] + phase[0:num]
+    corr, outp, phase, npoints, nb, N, kmin, kmax, bv, nbins = arg_tuple
+    args = [corr.htilde.data, corr.stilde.data] if fuse else [corr.data]
+    args += [outp, N, *phase[0:num]]
     args += [kmin, kmax, bv, nbins]
     fn(
         (nb,),
@@ -277,28 +275,24 @@ def shift_sum_points(num, N, arg_tuple):
 
     outp = outp[num * nbins :]
     phase = phase[num:]
-    np -= num
-    return outp, phase, np
+    npoints -= num
+    return outp, phase, npoints
 
 
 def shift_sum_points_pow2(num, arg_tuple):
-    # fuse = 'fuse' in corr.gpu_callback_method
     fuse = False
 
     fn, nt = get_pchisq_fn_pow2(num, fuse_correlate=fuse)
 
-    corr, outp, points, np, nb, N, kmin, kmax, bv, nbins = arg_tuple
-    if fuse:
-        args = [corr.htilde.data, corr.stilde.data]
-    else:
-        args = [corr.data]
-    args += [outp, N] + points[0:num] + [kmin, kmax, bv, nbins]
+    corr, outp, points, npoints, nb, N, kmin, kmax, bv, nbins = arg_tuple
+    args = [corr.htilde.data, corr.stilde.data] if fuse else [corr.data]
+    args += [outp, N, *points[0:num], kmin, kmax, bv, nbins]
     fn((nb,), (nt,), tuple(args))
 
     outp = outp[num * nbins :]
     points = points[num:]
-    np -= num
-    return outp, points, np
+    npoints -= num
+    return outp, points, npoints
 
 
 @functools.cache
@@ -306,7 +300,7 @@ def get_cached_pow2(N):
     return not (N & (N - 1))
 
 
-def shift_sum(corr, points, bins):
+def shift_sum(corr, points, bins, weights=None):
     kmin, kmax, bv = get_cached_bin_layout(bins)
     nb = len(kmin)
     N = numpy.uint32(len(corr))
@@ -314,33 +308,36 @@ def shift_sum(corr, points, bins):
     nbins = numpy.uint32(len(bins) - 1)
     outc = cp.zeros((len(points), nbins), dtype=numpy.complex64)
     outp = outc.reshape(nbins * len(points))
-    np = len(points)
+    npoints = len(points)
 
     if is_pow2:
         lpoints = points.tolist()
-        while np > 0:
-            cargs = (corr, outp, lpoints, np, nb, N, kmin, kmax, bv, nbins)
+        while npoints > 0:
+            cargs = (corr, outp, lpoints, npoints, nb, N, kmin, kmax, bv, nbins)
 
-            if np >= 4:
-                outp, lpoints, np = shift_sum_points_pow2(4, cargs)
-            elif np >= 3:
-                outp, lpoints, np = shift_sum_points_pow2(3, cargs)
-            elif np >= 2:
-                outp, lpoints, np = shift_sum_points_pow2(2, cargs)
-            elif np == 1:
-                outp, lpoints, np = shift_sum_points_pow2(1, cargs)
+            if npoints >= 4:
+                outp, lpoints, npoints = shift_sum_points_pow2(4, cargs)
+            elif npoints >= 3:
+                outp, lpoints, npoints = shift_sum_points_pow2(3, cargs)
+            elif npoints >= 2:
+                outp, lpoints, npoints = shift_sum_points_pow2(2, cargs)
+            elif npoints == 1:
+                outp, lpoints, npoints = shift_sum_points_pow2(1, cargs)
     else:
         phase = [numpy.float32(p * 2.0 * numpy.pi / N) for p in points]
-        while np > 0:
-            cargs = (corr, outp, phase, np, nb, N, kmin, kmax, bv, nbins)
+        while npoints > 0:
+            cargs = (corr, outp, phase, npoints, nb, N, kmin, kmax, bv, nbins)
 
-            if np >= 4:
-                outp, phase, np = shift_sum_points(4, cargs)  # pylint:disable=no-value-for-parameter
-            elif np >= 3:
-                outp, phase, np = shift_sum_points(3, cargs)  # pylint:disable=no-value-for-parameter
-            elif np >= 2:
-                outp, phase, np = shift_sum_points(2, cargs)  # pylint:disable=no-value-for-parameter
-            elif np == 1:
-                outp, phase, np = shift_sum_points(1, cargs)  # pylint:disable=no-value-for-parameter
+            if npoints >= 4:
+                outp, phase, npoints = shift_sum_points(4, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints >= 3:
+                outp, phase, npoints = shift_sum_points(3, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints >= 2:
+                outp, phase, npoints = shift_sum_points(2, cargs)  # pylint:disable=no-value-for-parameter
+            elif npoints == 1:
+                outp, phase, npoints = shift_sum_points(1, cargs)  # pylint:disable=no-value-for-parameter
 
-    return cp.asnumpy((outc.conj() * outc).sum(axis=1).real)
+    power = (outc.conj() * outc).real
+    if weights is not None:
+        power = power * cp.asarray(weights, dtype=power.dtype)
+    return cp.asnumpy(power.sum(axis=1))

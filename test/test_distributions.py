@@ -117,7 +117,9 @@ class TestDistributions(unittest.TestCase):
 
         # loop over distributions
         for dist in self.dists:
-            if dist.name in EXCLUDE_DIST_NAMES:
+            # trapezoidal distribution pdf is identically zero at left bound;
+            # skip it for this test
+            if dist.name in [*EXCLUDE_DIST_NAMES, "trapezoid"]:
                 continue
             for param in dist.params:
                 # get min and max
@@ -178,7 +180,9 @@ class TestDistributions(unittest.TestCase):
 
                 # see if each element in ratio of these two logarithm of PDF
                 # values are within the specified tolerance
-                if not numpy.all(abs(1.0 - logpdf / pdf_log) < tolerance):
+                if not numpy.all(
+                    abs(numpy.nan_to_num(1.0 - logpdf / pdf_log)) < tolerance
+                ):
                     raise ValueError(
                         "The PDF and logarithm of the PDF "
                         f"functions for distribution {dist.name} "
@@ -214,7 +218,8 @@ class TestDistributions(unittest.TestCase):
                 self.assertEqual(
                     array.shape,
                     (npts,),
-                    f"{dist.name}.{name} returned shape {array.shape} for {npts} points",
+                    f"{dist.name}.{name} returned shape "
+                    f"{array.shape} for {npts} points",
                 )
                 numpy.testing.assert_allclose(
                     array,

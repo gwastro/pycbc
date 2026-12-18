@@ -1,9 +1,12 @@
 #!/usr/bin/python
 import ctypes
+import logging
 import os
 import subprocess
 
 from mako.template import Template
+
+logger = logging.getLogger(__name__)
 
 full_corr = """
     __device__ cufftComplex in_call(void* input, size_t offset,
@@ -107,10 +110,11 @@ fftsrc = Template("""
 
     __constant__ param_t callback_params;
 
-    #define checkCudaErrors(val)  __checkCudaErrors__ ( (val), #val, __FILE__, __LINE__ )
+    #define checkCudaErrors(val) __checkCudaErrors__((val), #val, __FILE__, __LINE__)
 
     template <typename T>
-    inline void __checkCudaErrors__(T code, const char *func, const char *file, int line)
+    inline void __checkCudaErrors__(T code, const char *func, const char *file,
+                                    int line)
     {
         if (code) {
             fprintf(stderr, "CUDA error at %s:%d code=%d \\"%s\\" \\n",
@@ -156,9 +160,11 @@ fftsrc = Template("""
         return plan;
     }
 
-    extern "C" void execute(cufftHandle* plan, cufftComplex* in, cufftComplex* out, param_t* p){
+    extern "C" void execute(cufftHandle* plan, cufftComplex* in, cufftComplex* out,
+                            param_t* p){
          if (p != NULL)
-            checkCudaErrors(cudaMemcpyToSymbolAsync(callback_params, p, sizeof(param_t), 0,  cudaMemcpyHostToDevice, 0));
+            checkCudaErrors(cudaMemcpyToSymbolAsync(callback_params, p, sizeof(param_t),
+                                                    0, cudaMemcpyHostToDevice, 0));
          checkCudaErrors(cufftExecC2C(*plan, in, out, CUFFT_INVERSE));
     }
 """)
@@ -170,22 +176,22 @@ def compile(source, name):
     the static version of cufft for callback support.
     """
     # If we start using this again, we should find a better place for the cache
-    cache = os.path.join("/tmp", name)
+    cache = os.path.join("/tmp", name)  # noqa: S108
     hash_file = cache + ".hash"
     lib_file = cache + ".so"
     obj_file = cache + ".o"
 
     try:
-        if int(open(hash_file).read()) == hash(source):
+        with open(hash_file) as fp:
+            cached_hash = int(fp.read())
+        if cached_hash == hash(source):
             return lib_file
-        raise ValueError
-    except:
+    except (OSError, ValueError):
         pass
 
     src_file = cache + ".cu"
-    fsrc = open(src_file, "w")
-    fsrc.write(source)
-    fsrc.close()
+    with open(src_file, "w") as fsrc:
+        fsrc.write(source)
 
     cmd = [
         "nvcc",
@@ -200,7 +206,7 @@ def compile(source, name):
         "-c",
         src_file,
     ]
-    print(" ".join(cmd))
+    logger.info("%s", " ".join(cmd))
     subprocess.check_call(cmd)
 
     cmd = [
@@ -215,13 +221,13 @@ def compile(source, name):
         "-lcufft_static",
         "-lculibos",
     ]
-    print(" ".join(cmd))
+    logger.info("%s", " ".join(cmd))
 
     subprocess.check_call(cmd)
 
     hash_file = cache + ".hash"
-    fhash = open(hash_file, "w")
-    fhash.write(str(hash(source)))
+    with open(hash_file, "w") as fhash:
+        fhash.write(str(hash(source)))
     return lib_file
 
 
@@ -245,11 +251,11 @@ def get_fn_plan(callback=None, out_callback=None, name="pycbc_cufft", parameters
 _plans = {}
 
 
-class param(ctypes.Structure):
+class Param(ctypes.Structure):
     _fields_ = [("htilde", ctypes.c_void_p)]
 
 
-hparam = param()
+hparam = Param()
 
 
 def c2c_correlate_ifft(htilde, stilde, outvec):
@@ -263,7 +269,7 @@ def c2c_correlate_ifft(htilde, stilde, outvec):
     fn(plan, int(stilde.data.gpudata), int(outvec.data.gpudata), ctypes.pointer(hparam))
 
 
-class param2(ctypes.Structure):
+class Param2(ctypes.Structure):
     _fields_ = [
         ("htilde", ctypes.c_void_p),
         ("in_kmax", ctypes.c_uint),
@@ -272,7 +278,7 @@ class param2(ctypes.Structure):
     ]
 
 
-hparam_zeros = param2()
+hparam_zeros = Param2()
 
 
 def c2c_half_correlate_ifft(htilde, stilde, outvec):

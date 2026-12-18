@@ -34,6 +34,8 @@ import numpy
 from pycbc.filter import autocorrelation
 from pycbc.inference.io import loadfile
 
+logger = logging.getLogger(__name__)
+
 
 class MultiTemperedSupport:
     """Provides methods for supporting multi-tempered samplers."""
@@ -103,12 +105,12 @@ def read_betas_from_hdf(filename):
             betas = numpy.array(fp.attrs["betas"])
             # betas must be in decending order
             betas = numpy.sort(betas)[::-1]
-        except KeyError:
-            raise AttributeError("No attribute called betas")
+        except KeyError as err:
+            raise AttributeError("No attribute called betas") from err
     return betas
 
 
-def default_beta_ladder(ndim, ntemps=None, Tmax=None):
+def default_beta_ladder(ndim, ntemps=None, Tmax=None):  # noqa: N803
     r"""
     Returns a ladder of :math:`\beta \equiv 1/T`.
 
@@ -372,10 +374,7 @@ def compute_acl(filename, start_index=None, end_index=None, min_nsamples=10):
     def _getacl(si):
         # si: the samples loaded for a specific chain; may have nans in it
         si = si[~numpy.isnan(si)]
-        if len(si) < min_nsamples:
-            acl = numpy.inf
-        else:
-            acl = autocorrelation.calculate_acl(si)
+        acl = numpy.inf if len(si) < min_nsamples else autocorrelation.calculate_acl(si)
         if acl <= 0:
             acl = numpy.inf
         return acl
@@ -405,7 +404,7 @@ def compute_acl(filename, start_index=None, end_index=None, min_nsamples=10):
         # report the mean ACL: take the max over the temps and parameters
         act = acl_from_raw_acls(acls) * fp.thinned_by
         finite = act[numpy.isfinite(act)]
-        logging.info(
+        logger.info(
             "ACTs: min %s, mean (of finite) %s, max %s",
             str(act.min()),
             str(finite.mean() if finite.size > 0 else numpy.inf),
@@ -599,7 +598,7 @@ def ensemble_compute_acl(filename, start_index=None, end_index=None, min_nsample
                 these_acls[tk] = acl
             acls[param] = these_acls
         maxacl = numpy.array(list(acls.values())).max()
-        logging.info("ACT: %s", str(maxacl * fp.thinned_by))
+        logger.info("ACT: %s", str(maxacl * fp.thinned_by))
     return acls
 
 

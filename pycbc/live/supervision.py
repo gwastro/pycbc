@@ -25,13 +25,13 @@ import logging
 import os
 import subprocess
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 
 from dateutil.relativedelta import relativedelta
 
 import pycbc
 
-logger = logging.getLogger("pycbc.live.supervision")
+logger = logging.getLogger(__name__)
 
 
 def symlink(target, link_name):
@@ -45,9 +45,9 @@ def symlink(target, link_name):
     logger.info("Linking %s to %s", target, link_name)
     try:
         subprocess.run(["ln", "-sf", target, link_name], check=True)
-    except subprocess.CalledProcessError as sub_err:
-        logging.exception("Could not link %s to %s", target, link_name)
-        raise sub_err
+    except subprocess.CalledProcessError:
+        logger.exception("Could not link %s to %s", target, link_name)
+        raise
 
 
 def dict_to_args(opts_dict):
@@ -62,8 +62,7 @@ def dict_to_args(opts_dict):
             continue
         if len(value.split()) > 1:
             # value is a list, append individually
-            for v in value.split():
-                dargs.append(v)
+            dargs.extend(value.split())
         else:
             # Single value option - append once
             dargs.append(value)
@@ -83,9 +82,9 @@ def mail_volunteers_error(controls, mail_body_lines, subject):
     mail_body = "\n".join(mail_body_lines)
     try:
         subprocess.run(mail_command, input=mail_body, text=True, check=True)
-    except subprocess.CalledProcessError as sub_err:
-        logging.exception("Could not send mail on error")
-        raise sub_err
+    except subprocess.CalledProcessError:
+        logger.exception("Could not send mail on error")
+        raise
 
 
 def run_and_error(command_arguments, controls):
@@ -93,7 +92,7 @@ def run_and_error(command_arguments, controls):
     Wrapper around subprocess.run to catch errors and send emails if required
     """
     logger.info("Running %s", " ".join(command_arguments))
-    command_output = subprocess.run(command_arguments, capture_output=True)
+    command_output = subprocess.run(command_arguments, capture_output=True, check=False)
 
     if command_output.returncode:
         error_contents = [
@@ -115,7 +114,7 @@ def run_and_error(command_arguments, controls):
 def wait_for_utc_time(target_str):
     """Wait until the UTC time is as given by `target_str`, in HH:MM:SS format."""
     target_hour, target_minute, target_second = map(int, target_str.split(":"))
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     # for today's target, take now and replace the time
     target_today = now + relativedelta(
         hour=target_hour, minute=target_minute, second=target_second

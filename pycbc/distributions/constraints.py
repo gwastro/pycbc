@@ -25,7 +25,7 @@ import scipy.spatial
 from pycbc import transforms
 from pycbc.io import HFile, record
 
-logger = logging.getLogger("pycbc.distributions.constraints")
+logger = logging.getLogger(__name__)
 
 
 class Constraint:
@@ -46,24 +46,23 @@ class Constraint:
         )
         for arg, val in static_args.items():
             swp = f"'{val}'" if isinstance(val, str) else str(val)
-            # Substitute static arg name for value if it appears in the
-            # constraint_arg string at the beginning of a word and is not
-            # followed by an underscore or equals sign.
-            # This ensures that static_args that are also kwargs in function calls are
-            # handled correctly, i.e., the kwarg is not touched while its value is replaced
-            # with the static_arg value.
+            # Substitute static arg name for value if it appears in the constraint_arg
+            # string at the beginning of a word and is not followed by an underscore or
+            # equals sign. This ensures that static_args that are also kwargs in
+            # function calls are handled correctly, i.e., the kwarg is not touched while
+            # its value is replaced with the static_arg value.
             constraint_arg = re.sub(rf"\b{arg}(?!\_|\=)", swp, constraint_arg)
         self.constraint_arg = constraint_arg
         self.transforms = transforms
-        for kwarg in kwargs:
-            setattr(self, kwarg, kwargs[kwarg])
+        for kwarg, value in kwargs.items():
+            setattr(self, kwarg, value)
 
     def __call__(self, params):
         """Evaluates constraint."""
         if isinstance(params, dict):
             params = record.FieldArray.from_kwargs(**params)
         elif not isinstance(params, record.FieldArray):
-            raise ValueError("params must be dict or FieldArray instance")
+            raise TypeError("params must be dict or FieldArray instance")
 
         try:
             out = self._constraint(params)
@@ -102,9 +101,9 @@ class SupernovaeConvexHull(Constraint):
             pc_file = HFile(pc_filename, "r")
             pc_coefficients = numpy.array(pc_file.get("coefficients"))
             pc_file.close()
-            hull_points = []
-            for dim in range(self.hull_dimention):
-                hull_points.append(pc_coefficients[:, dim])
+            hull_points = [
+                pc_coefficients[:, dim] for dim in range(self.hull_dimention)
+            ]
             hull_points = numpy.array(hull_points).T
             pc_coeffs_hull = scipy.spatial.Delaunay(hull_points)
             self._hull = pc_coeffs_hull

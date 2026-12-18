@@ -46,8 +46,25 @@ from pycbc.waveform.utils import (
 from . import ringdown, supernovae, waveform, waveform_modes
 from .waveform import FailedWaveformError
 
+logger = logging.getLogger(__name__)
+
 # utility functions/class
 failed_counter = 0
+
+
+def _gdecorator(generate_func):
+    """
+    A decorator that allows for seemless pre/post manipulation of
+    the waveform generator function.
+    """
+
+    def dostuff(self):
+        for func in self._pregenerate_functions:
+            self.current_params = func(self.current_params)
+        res = generate_func(self)  # pylint:disable=not-callable
+        return self._postgenerate(res)
+
+    return dostuff
 
 
 class BaseGenerator:
@@ -137,26 +154,11 @@ class BaseGenerator:
         """
         return res
 
-    def _gdecorator(generate_func):
-        """
-        A decorator that allows for seemless pre/post manipulation of
-        the waveform generator function.
-        """
-
-        def dostuff(self):
-            for func in self._pregenerate_functions:
-                self.current_params = func(self.current_params)
-            res = generate_func(self)  # pylint:disable=not-callable
-            return self._postgenerate(res)
-
-        return dostuff
-
     @_gdecorator
     def _generate_from_current(self):
         """Generates a waveform from the current parameters."""
         try:
-            new_waveform = self.generator(**self.current_params)
-            return new_waveform
+            return self.generator(**self.current_params)
         except RuntimeError as e:
             if self.record_failures:
                 from pycbc.io.hdf import HFile, dump_state
@@ -164,7 +166,7 @@ class BaseGenerator:
                 global failed_counter
 
                 if self.mpi_enabled:
-                    outname = "failed/params_%s.hdf" % self.mpi_rank
+                    outname = f"failed/params_{self.mpi_rank}.hdf"
                 else:
                     outname = "failed/params.hdf"
 
@@ -183,7 +185,7 @@ class BaseGenerator:
             raise FailedWaveformError(
                 "Failed to generate waveform with "
                 f"parameters:\n{strparams}\nError was: {e}"
-            )
+            ) from e
 
 
 class BaseCBCGenerator(BaseGenerator):
@@ -205,11 +207,11 @@ class BaseCBCGenerator(BaseGenerator):
         # parameters to those used by the waveform generation interface
         all_args = set(list(self.frozen_params.keys()) + list(self.variable_args))
         # check that there are no unused (non-calibration) parameters
-        calib_args = set([a for a in self.variable_args if a.startswith("calib_")])
+        calib_args = {a for a in self.variable_args if a.startswith("calib_")}
         all_args = all_args - calib_args
         unused_args = all_args - self.possible_args
         if len(unused_args):
-            logging.warning(
+            logger.warning(
                 "WARNING: The following parameters are generally "
                 "not used by CBC waveform generators: %s. If you "
                 "have provided a transform that converted these "
@@ -234,7 +236,10 @@ class FDomainCBCGenerator(BaseCBCGenerator):
     Initialize a generator:
 
     >>> from pycbc.waveform.generator import FDomainCBCGenerator
-    >>> generator = FDomainCBCGenerator(variable_args=['mass1', 'mass2'], delta_f=1./32, f_lower=30., approximant='TaylorF2')
+    >>> generator = FDomainCBCGenerator(
+    ...     variable_args=['mass1', 'mass2'], delta_f=1./32, f_lower=30.,
+    ...     approximant='TaylorF2'
+    ... )
 
     Create a waveform with the variable arguments (in this case, mass1, mass2):
 
@@ -282,7 +287,10 @@ class TDomainCBCGenerator(BaseCBCGenerator):
     Initialize a generator:
 
     >>> from pycbc.waveform.generator import TDomainCBCGenerator
-    >>> generator = TDomainCBCGenerator(variable_args=['mass1', 'mass2'], delta_t=1./4096, f_lower=30., approximant='TaylorT4')
+    >>> generator = TDomainCBCGenerator(
+    ...     variable_args=['mass1', 'mass2'], delta_t=1./4096, f_lower=30.,
+    ...     approximant='TaylorT4'
+    ... )
 
     Create a waveform with the variable arguments (in this case, mass1, mass2):
 
@@ -365,9 +373,11 @@ class FDomainMassSpinRingdownGenerator(BaseGenerator):
     Initialize a generator:
 
     >>> from pycbc.waveform.generator import FDomainMassSpinRingdownGenerator
-    >>> generator = FDomainMassSpinRingdownGenerator(variable_args=['final_mass',
-                    'final_spin','amp220','amp210','phi220','phi210'], lmns=['221','211'],
-                    delta_f=1./32, f_lower=30., f_final=500)
+    >>> generator = FDomainMassSpinRingdownGenerator(
+    ...     variable_args=['final_mass', 'final_spin', 'amp220', 'amp210',
+    ...                    'phi220', 'phi210'],
+    ...     lmns=['221', '211'], delta_f=1./32, f_lower=30., f_final=500
+    ... )
 
     Create a ringdown with the variable arguments:
 
@@ -439,9 +449,11 @@ class TDomainMassSpinRingdownGenerator(BaseGenerator):
     Initialize a generator:
 
     >>> from pycbc.waveform.generator import TDomainMassSpinRingdownGenerator
-    >>> generator = TDomainMassSpinRingdownGenerator(variable_args=['final_mass',
-                    'final_spin','amp220','amp210','phi220','phi210'], lmns=['221','211'],
-                    delta_t=1./2048)
+    >>> generator = TDomainMassSpinRingdownGenerator(
+    ...     variable_args=['final_mass', 'final_spin', 'amp220', 'amp210',
+    ...                    'phi220', 'phi210'],
+    ...     lmns=['221', '211'], delta_t=1./2048
+    ... )
 
     Create a ringdown with the variable arguments:
 
@@ -530,7 +542,7 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform in the radiation frame,
         e.g., FDomainCBCGenerator. This should be the class, not an
         instance of the class (the class will be initialized with the
@@ -539,7 +551,7 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -562,7 +574,7 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -574,14 +586,14 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
 
     """
 
-    location_args = set([])
+    location_args = set()
     """Set: Should be overriden by children classes with a set of parameters
         that set the binary's location.
     """
 
     def __init__(
         self,
-        rFrameGeneratorClass,
+        rframe_generator_class,
         epoch,
         detectors=None,
         variable_args=(),
@@ -603,7 +615,7 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
         # variables that are sent to the rFrame generator
         rframe_variables = list(set(self.variable_args) - self.location_args)
         # initialize the radiation frame generator
-        self.rframe_generator = rFrameGeneratorClass(
+        self.rframe_generator = rframe_generator_class(
             variable_args=rframe_variables, **frozen_params
         )
         self.set_epoch(epoch)
@@ -620,10 +632,9 @@ class BaseFDomainDetFrameGenerator(metaclass=ABCMeta):
             ]
             if any(missing_args):
                 raise ValueError(
-                    "detectors provided, but missing location "
-                    "parameters %s. "
-                    % (", ".join(missing_args))
-                    + "These must be either in the frozen params or the "
+                    "detectors provided, but missing location parameters "
+                    f"{', '.join(missing_args)}. "
+                    "These must be either in the frozen params or the "
                     "variable args."
                 )
         else:
@@ -667,7 +678,7 @@ class FDomainDetFrameGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform in the radiation frame,
         e.g., FDomainCBCGenerator. This should be the class, not an
         instance of the class (the class will be initialized with the
@@ -676,7 +687,7 @@ class FDomainDetFrameGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -703,7 +714,7 @@ class FDomainDetFrameGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -718,17 +729,26 @@ class FDomainDetFrameGenerator(BaseFDomainDetFrameGenerator):
     Initialize a generator:
 
     >>> from pycbc.waveform.generator import FDomainDetFrameGenerator
-    >>> generator = FDomainDetFrameGenerator(waveform.FDomainCBCGenerator, 0., variable_args=['mass1', 'mass2', 'spin1z', 'spin2z', 'tc', 'ra', 'dec', 'polarization'], detectors=['H1', 'L1'], delta_f=1./64, f_lower=20., approximant='SEOBNRv2_ROM_DoubleSpin')
+    >>> generator = FDomainDetFrameGenerator(
+    ...     waveform.FDomainCBCGenerator, 0.,
+    ...     variable_args=['mass1', 'mass2', 'spin1z', 'spin2z', 'tc', 'ra', 'dec',
+    ...                    'polarization'],
+    ...     detectors=['H1', 'L1'], delta_f=1./64, f_lower=20.,
+    ...     approximant='SEOBNRv2_ROM_DoubleSpin'
+    ... )
 
     Generate a waveform:
 
-    >>> generator.generate(mass1=38.6, mass2=29.3, spin1z=0.33, spin2z=-0.94, tc=2.43, ra=1.37, dec=-1.26, polarization=2.76)
+    >>> generator.generate(
+    ...     mass1=38.6, mass2=29.3, spin1z=0.33, spin2z=-0.94, tc=2.43, ra=1.37,
+    ...     dec=-1.26, polarization=2.76
+    ... )
     {'H1': <pycbc.types.frequencyseries.FrequencySeries at 0x116637350>,
      'L1': <pycbc.types.frequencyseries.FrequencySeries at 0x116637a50>}
 
     """
 
-    location_args = set(["tc", "ra", "dec", "polarization"])
+    location_args = {"tc", "ra", "dec", "polarization"}
     """set(['tc', 'ra', 'dec', 'polarization']):
         The set of location parameters. These are not passed to the rFrame
         generator class; instead, they are used to apply the detector response
@@ -822,7 +842,7 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform in the radiation frame,
         e.g., FDomainCBCGenerator. This should be the class, not an
         instance of the class (the class will be initialized with the
@@ -831,7 +851,7 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -858,7 +878,7 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -870,7 +890,7 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
 
     """
 
-    location_args = set(["tc", "ra", "dec"])
+    location_args = {"tc", "ra", "dec"}
     """ set(['tc', 'ra', 'dec']):
         The set of location parameters. These are not passed to the rFrame
         generator class; instead, they are used to apply the detector response
@@ -951,15 +971,13 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
             # resize all to nearest power of 2
             hps = {}
             hcs = {}
-            for det in h:
-                hp = h[det]
-                hc = h[det]
+            for det, (hp, hc) in h.items():
                 hp.resize(ceilpow2(len(hp) - 1) + 1)
                 hc.resize(ceilpow2(len(hc) - 1) + 1)
                 hps[det] = hp
                 hcs[det] = hc
             hps = strain.apply_gates_to_fd(hps, self.gates)
-            hcs = strain.apply_gates_to_fd(hps, self.gates)
+            hcs = strain.apply_gates_to_fd(hcs, self.gates)
             h = {det: (hps[det], hcs[det]) for det in h}
         return h
 
@@ -982,7 +1000,7 @@ class FDomainDetFrameTwoPolNoRespGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform in the radiation frame,
         e.g., FDomainCBCGenerator. This should be the class, not an
         instance of the class (the class will be initialized with the
@@ -991,7 +1009,7 @@ class FDomainDetFrameTwoPolNoRespGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -1018,7 +1036,7 @@ class FDomainDetFrameTwoPolNoRespGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -1088,7 +1106,7 @@ class FDomainDetFrameTwoPhaseGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform in the radiation frame,
         e.g., FDomainCBCGenerator. This should be the class, not an
         instance of the class (the class will be initialized with the
@@ -1097,7 +1115,7 @@ class FDomainDetFrameTwoPhaseGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : {float, lal.LIGOTimeGPS}
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -1135,7 +1153,7 @@ class FDomainDetFrameTwoPhaseGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -1147,7 +1165,7 @@ class FDomainDetFrameTwoPhaseGenerator(BaseFDomainDetFrameGenerator):
 
     """
 
-    location_args = set(["tc", "ra", "dec", "polarization"])
+    location_args = {"tc", "ra", "dec", "polarization"}
     """set(['tc', 'ra', 'dec', 'polarization']):
         The set of location parameters. These are not passed to the rFrame
         generator class; instead, they are used to apply the detector response
@@ -1263,7 +1281,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform modes in the radiation
         frame, e.g., :py:class:`FDomainCBCModesGenerator`. This should be the
         class, not an instance of the class (the class will be initialized with
@@ -1273,7 +1291,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -1300,7 +1318,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -1312,7 +1330,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
 
     """
 
-    location_args = set(["tc", "ra", "dec"])
+    location_args = {"tc", "ra", "dec"}
     """ set(['tc', 'ra', 'dec']):
         The set of location parameters. These are not passed to the rFrame
         generator class; instead, they are used to apply the detector response
@@ -1405,7 +1423,7 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
                     ulms[det] = ulm
                     vlms[det] = vlm
                 ulms = strain.apply_gates_to_fd(ulms, self.gates)
-                vlms = strain.apply_gates_to_fd(ulms, self.gates)
+                vlms = strain.apply_gates_to_fd(vlms, self.gates)
                 for det in ulms:
                     h[det][mode] = (ulms[det], vlms[det])
         return h
@@ -1429,7 +1447,7 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
 
     Parameters
     ----------
-    rFrameGeneratorClass : class
+    rframe_generator_class : class
         The class to use for generating the waveform modes in the radiation
         frame, e.g., :py:class:`FDomainCBCModesGenerator`. This should be the
         class, not an instance of the class (the class will be initialized with
@@ -1439,7 +1457,7 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
         The names of the detectors to use. If provided, all location parameters
         must be included in either the variable args or the frozen params. If
         None, the generate function will just return the plus polarization
-        returned by the rFrameGeneratorClass shifted by any desired time shift.
+        returned by the rframe_generator_class shifted by any desired time shift.
     epoch : float
         The epoch start time to set the waveform to. A time shift = tc - epoch is
         applied to waveforms before returning.
@@ -1477,7 +1495,7 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
     current_params : dict
         A dictionary of name, value pairs of the arguments that were last
         used by the generate function.
-    rframe_generator : instance of rFrameGeneratorClass
+    rframe_generator : instance of rframe_generator_class
         The instance of the radiation-frame generator that is used for waveform
         generation. All parameters in current_params except for the
         location params are passed to this class's generate function.
@@ -1489,7 +1507,7 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
 
     """
 
-    location_args = set(["tc", "ra", "dec"])
+    location_args = {"tc", "ra", "dec"}
     """ set(['tc', 'ra', 'dec']):
         The set of location parameters. These are not passed to the rFrame
         generator class; instead, they are used to apply the detector response
@@ -1602,8 +1620,8 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
                     hslms[det] = hslm
                 hclm = strain.apply_gates_to_fd(hclm, self.gates)
                 hslm = strain.apply_gates_to_fd(hslm, self.gates)
-                for det in hlm:
-                    hlm[det][mode] = (hclm[det], hslm[det])
+                for det, det_modes in hlm.items():
+                    det_modes[mode] = (hclm[det], hslm[det])
         return hlm
 
     @staticmethod
@@ -1628,7 +1646,7 @@ class FDomainDirectDetFrameGenerator(BaseCBCGenerator):
 
     def __init__(
         self,
-        rFrameGeneratorClass=None,
+        rframe_generator_class=None,
         epoch=None,
         detectors=None,
         variable_args=(),
@@ -1637,7 +1655,7 @@ class FDomainDirectDetFrameGenerator(BaseCBCGenerator):
         **frozen_params,
     ):
 
-        if rFrameGeneratorClass is not None:
+        if rframe_generator_class is not None:
             raise ValueError(
                 f"{self.__class__.__name__} does not supprt using a radiation "
                 "frame generator class."
@@ -1674,7 +1692,7 @@ class FDomainDirectDetFrameGenerator(BaseCBCGenerator):
         return self._epoch
 
     @staticmethod
-    def select_rframe_generator(approximant):
+    def select_rframe_generator(approximant):  # noqa: ARG004
         """
         Returns the radiation frame generator.
 
@@ -1797,6 +1815,7 @@ def select_waveform_generator(approximant, domain=None):
             return get_fd_generator(approximant)
         except ValueError:
             return get_td_generator(approximant)
+    return None
 
 
 def select_waveform_modes_generator(approximant, domain=None):
@@ -1832,3 +1851,4 @@ def select_waveform_modes_generator(approximant, domain=None):
             return get_fd_generator(approximant, modes=True)
         except ValueError:
             return get_td_generator(approximant, modes=True)
+    return None

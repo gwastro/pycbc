@@ -82,18 +82,17 @@ def weighted_inner(self, other, weight):
         return self.inner(other)
 
     cdtype = common_kind(self.dtype, other.dtype)
-    if cdtype.kind == "c":
-        acum_dtype = complex128
-    else:
-        acum_dtype = float64
+    acum_dtype = complex128 if cdtype.kind == "c" else float64
 
     return cp.sum(self.data.conj() * other / weight, dtype=acum_dtype)
 
 
+# abs_arg_max_complex and inner_real are not implemented for CuPy yet, so
+# complex abs_arg_max and real inner products fail on this scheme
 def abs_arg_max(self):
-    if self.dtype == cp.float32 or self.dtype == cp.float64:
+    if self.dtype in (cp.float32, cp.float64):
         return cp.argmax(abs(self.data))
-    return abs_arg_max_complex(self._data)
+    return abs_arg_max_complex(self._data)  # noqa: F821
 
 
 def inner(self, other):
@@ -101,7 +100,7 @@ def inner(self, other):
     cdtype = common_kind(self.dtype, other.dtype)
     if cdtype.kind == "c":
         return cp.sum(self.data.conj() * other, dtype=complex128)
-    return inner_real(self.data, other)
+    return inner_real(self.data, other)  # noqa: F821
 
 
 def vdot(self, other):
@@ -114,11 +113,7 @@ def squared_norm(self):
     return self.data.real**2 + self.data.imag**2
 
 
-def numpy(self):
-    return cp.asnumpy(self.data)
-
-
-def _copy(self, self_ref, other_ref):
+def _copy(self, self_ref, other_ref):  # noqa: ARG001
     self_ref[:] = other_ref[:]
 
 
@@ -137,9 +132,7 @@ def clear(self):
 
 
 def _scheme_matches_base_array(array):
-    if isinstance(array, cp.ndarray):
-        return True
-    return False
+    return isinstance(array, cp.ndarray)
 
 
 def _to_device(array):

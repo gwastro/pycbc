@@ -48,7 +48,7 @@ from .coordinates import (
 pykerr = pycbc.libutils.import_optional("pykerr")
 lalsim = pycbc.libutils.import_optional("lalsimulation")
 
-logger = logging.getLogger("pycbc.conversions")
+logger = logging.getLogger(__name__)
 
 
 #
@@ -147,10 +147,13 @@ def hypertriangle(*params, bounds=(0, 1)):
     ), "All inputs must have the same number of elements"
 
     # map to numpy array
-    params, input_is_array = ensurearray(params)
+    params, _ = ensurearray(params)
 
     # check all values lie within bounds
-    assert numpy.all(params >= bounds[0]) and numpy.all(params <= bounds[1]), (
+    assert numpy.all(params >= bounds[0]), (
+        "Input parameters lie outside of given bounds"
+    )
+    assert numpy.all(params <= bounds[1]), (
         "Input parameters lie outside of given bounds"
     )
 
@@ -159,20 +162,20 @@ def hypertriangle(*params, bounds=(0, 1)):
 
     # hypertriangulate
     try:
-        K, num_pts = scaled_params.shape
+        ndim, num_pts = scaled_params.shape
     except ValueError:
-        K = numpy.size(scaled_params)
+        ndim = numpy.size(scaled_params)
         num_pts = 1
-    idx = numpy.repeat(numpy.arange(K), repeats=num_pts)
-    scaled_params.resize(K, num_pts)
-    idx.resize(K, num_pts)
-    fac = numpy.power(1 - scaled_params, 1 / (K - idx))
+    idx = numpy.repeat(numpy.arange(ndim), repeats=num_pts)
+    scaled_params.resize(ndim, num_pts)
+    idx.resize(ndim, num_pts)
+    fac = numpy.power(1 - scaled_params, 1 / (ndim - idx))
     out_scaled_params = 1 - numpy.cumprod(fac, axis=0)
 
     # rescale to prior bounds
     out_params = (out_scaled_params * (bounds[1] - bounds[0])) + bounds[0]
     if num_pts == 1:
-        out_params = [out_params[i][0] for i in range(K)]
+        out_params = [out_params[i][0] for i in range(ndim)]
     return out_params
 
 
@@ -243,9 +246,9 @@ def eccmchirp_from_mass1_mass2_eccentricity(
     mass2 : float or array
         Mass of the secondary object
     eccentricity : float or array
-        Eccentricity of the orbit (For "fit" method, eccentricity must be defined at 10 Hz.
-        For "spa_phase" method, eccentricity can be defined at any frequency, usually the start
-        frequency of the waveform.)
+        Eccentricity of the orbit (For "fit" method, eccentricity must be defined at 10
+        Hz. For "spa_phase" method, eccentricity can be defined at any frequency,
+        usually the start frequency of the waveform.)
     method : str, optiona
         Method to use for the calculation ("spa_phase", "fit").
         See `eccmchirp_from_mchirp_eccentricity` for details.
@@ -255,10 +258,7 @@ def eccmchirp_from_mass1_mass2_eccentricity(
     if method not in allowed_methods:
         raise ValueError(f"method must be one of {allowed_methods}")
     mchirp = mchirp_from_mass1_mass2(mass1, mass2)
-    mchirp_eccentric = eccmchirp_from_mchirp_eccentricity(
-        mchirp, eccentricity, method=method
-    )
-    return mchirp_eccentric
+    return eccmchirp_from_mchirp_eccentricity(mchirp, eccentricity, method=method)
 
 
 def mass1_from_mtotal_q(mtotal, q):
@@ -427,14 +427,12 @@ def eta_from_q(q):
 
 def mass1_from_mchirp_q(mchirp, q):
     """Returns the primary mass from the given chirp mass and mass ratio."""
-    mass1 = q ** (2.0 / 5.0) * (1.0 + q) ** (1.0 / 5.0) * mchirp
-    return mass1
+    return q ** (2.0 / 5.0) * (1.0 + q) ** (1.0 / 5.0) * mchirp
 
 
 def mass2_from_mchirp_q(mchirp, q):
     """Returns the secondary mass from the given chirp mass and mass ratio."""
-    mass2 = q ** (-3.0 / 5.0) * (1.0 + q) ** (1.0 / 5.0) * mchirp
-    return mass2
+    return q ** (-3.0 / 5.0) * (1.0 + q) ** (1.0 / 5.0) * mchirp
 
 
 def _a0(f_lower):
@@ -513,8 +511,7 @@ def mtotal_from_tau0_tau3(tau0, tau3, f_lower, in_seconds=False):
 def eta_from_tau0_tau3(tau0, tau3, f_lower):
     r"""Returns symmetric mass ratio from :math:`\tau_0, \tau_3`."""
     mtotal = mtotal_from_tau0_tau3(tau0, tau3, f_lower, in_seconds=True)
-    eta = mtotal ** (-2.0 / 3.0) * (_a3(f_lower) / tau3)
-    return eta
+    return mtotal ** (-2.0 / 3.0) * (_a3(f_lower) / tau3)
 
 
 def mass1_from_tau0_tau3(tau0, tau3, f_lower):
@@ -572,20 +569,20 @@ def eccmchirp_from_mchirp_eccentricity(mchirp, eccentricity, method="spa_phase")
     e2 = eccentricity * eccentricity
 
     if method == "spa_phase":
-        Emchirp = mchirp / (1.0 - 157.0 / 24.0 * e2) ** (3.0 / 5.0)
+        eccmchirp = mchirp / (1.0 - 157.0 / 24.0 * e2) ** (3.0 / 5.0)
 
     elif method == "fit":
         # Constants from Table 1 of https://arxiv.org/abs/2107.14736
         xi = 0.06110974175360381
         delta = -0.4193723077257345
 
-        Xi_beta = 0.00801015132110059
-        Delta_beta = -2.14807199936756e-5
+        Xi_beta = 0.00801015132110059  # noqa: N806
+        Delta_beta = -2.14807199936756e-5  # noqa: N806
         kappa_beta = 1.12702400406416e-8
         zeta_beta = -1.9753003183066e-12
 
-        Xi_gamma = 0.024204222771565382
-        Delta_gamma = -6.261945897154536e-6
+        Xi_gamma = 0.024204222771565382  # noqa: N806
+        Delta_gamma = -6.261945897154536e-6  # noqa: N806
         kappa_gamma = 1.1175104924576945e-8
         zeta_gamma = -3.681726165703978e-12
 
@@ -602,8 +599,8 @@ def eccmchirp_from_mchirp_eccentricity(mchirp, eccentricity, method="spa_phase")
             Xi_gamma
             + mchirp2 * (Delta_gamma + mchirp2 * (kappa_gamma + mchirp2 * zeta_gamma))
         )
-        Emchirp = mchirp * (1 + e2 * (alpha + e2 * (beta + e2 * gamma)))
-    return formatreturn(Emchirp, input_is_array)
+        eccmchirp = mchirp * (1 + e2 * (alpha + e2 * (beta + e2 * gamma)))
+    return formatreturn(eccmchirp, input_is_array)
 
 
 def mchirp_from_eccmchirp_eccentricity(eccmchirp, eccentricity, method="spa_phase"):
@@ -651,21 +648,21 @@ def mchirp_from_eccmchirp_eccentricity(eccmchirp, eccentricity, method="spa_phas
         # Constants from Table 1 of https://arxiv.org/abs/2107.14736
         xi = 0.06110974175360381
         delta = -0.4193723077257345
-        Xi_beta = 0.00801015132110059
-        Delta_beta = -2.14807199936756e-5
+        Xi_beta = 0.00801015132110059  # noqa: N806
+        Delta_beta = -2.14807199936756e-5  # noqa: N806
         kappa_beta = 1.12702400406416e-8
         zeta_beta = -1.9753003183066e-12
-        Xi_gamma = 0.024204222771565382
-        Delta_gamma = -6.261945897154536e-6
+        Xi_gamma = 0.024204222771565382  # noqa: N806
+        Delta_gamma = -6.261945897154536e-6  # noqa: N806
         kappa_gamma = 1.1175104924576945e-8
         zeta_gamma = -3.681726165703978e-12
 
         # Use Newton's method to solve the equation for mchirp
         # Initial guess using the quadratic approximation
-        A = xi * e2
-        B = 1 + delta * e2
-        C = -eccmchirp
-        m = numpy.where(A > 0, (-B + numpy.sqrt(B**2 - 4 * A * C)) / (2 * A), eccmchirp)
+        a = xi * e2
+        b = 1 + delta * e2
+        c = -eccmchirp
+        m = numpy.where(a > 0, (-b + numpy.sqrt(b**2 - 4 * a * c)) / (2 * a), eccmchirp)
 
         for _ in range(5):
             m2 = m * m
@@ -676,7 +673,7 @@ def mchirp_from_eccmchirp_eccentricity(eccmchirp, eccentricity, method="spa_phas
             gamma = m2 * (
                 Xi_gamma + m2 * (Delta_gamma + m2 * (kappa_gamma + m2 * zeta_gamma))
             )
-            f = m * (1 + e2 * (alpha + e2 * (beta + e2 * gamma))) - Emchirp
+            f = m * (1 + e2 * (alpha + e2 * (beta + e2 * gamma))) - eccmchirp
             d_alpha = xi
             d_beta = m * (
                 2 * Xi_beta
@@ -760,10 +757,7 @@ def lambda1_from_delta_lambda_tilde_lambda_tilde(
     amp = 1 / ((p1 * p4) - (p2 * p3))
     l_tilde_lambda1 = 13 / 16 * (p3 - p4) * lambda_tilde
     l_delta_tilde_lambda1 = (p1 - p2) * delta_lambda_tilde
-    lambda1 = formatreturn(
-        amp * (l_delta_tilde_lambda1 - l_tilde_lambda1), input_is_array
-    )
-    return lambda1
+    return formatreturn(amp * (l_delta_tilde_lambda1 - l_tilde_lambda1), input_is_array)
 
 
 def lambda2_from_delta_lambda_tilde_lambda_tilde(
@@ -784,10 +778,7 @@ def lambda2_from_delta_lambda_tilde_lambda_tilde(
     amp = 1 / ((p1 * p4) - (p2 * p3))
     l_tilde_lambda2 = 13 / 16 * (p3 + p4) * lambda_tilde
     l_delta_tilde_lambda2 = (p1 + p2) * delta_lambda_tilde
-    lambda2 = formatreturn(
-        amp * (l_tilde_lambda2 - l_delta_tilde_lambda2), input_is_array
-    )
-    return lambda2
+    return formatreturn(amp * (l_tilde_lambda2 - l_delta_tilde_lambda2), input_is_array)
 
 
 def lambda_from_mass_tov_file(mass, tov_file, distance=0.0):
@@ -800,8 +791,7 @@ def lambda_from_mass_tov_file(mass, tov_file, distance=0.0):
     mass_from_file = data[:, 0]
     lambda_from_file = data[:, 1]
     mass_src = mass / (1.0 + pycbc.cosmology.redshift(distance))
-    lambdav = numpy.interp(mass_src, mass_from_file, lambda_from_file)
-    return lambdav
+    return numpy.interp(mass_src, mass_from_file, lambda_from_file)
 
 
 def ensure_obj1_is_primary(mass1, mass2, *params):
@@ -831,7 +821,7 @@ def ensure_obj1_is_primary(mass1, mass2, *params):
     # Check params are 2N
     if len(params) % 2 != 0:
         raise ValueError("params must be 2N floats or arrays")
-    input_properties, input_is_array = ensurearray((mass1, mass2) + params)
+    input_properties, input_is_array = ensurearray((mass1, mass2, *params))
     # Check inputs are all the same length
     shapes = [par.shape for par in input_properties]
     if len(set(shapes)) != 1:
@@ -841,9 +831,9 @@ def ensure_obj1_is_primary(mass1, mass2, *params):
     # Output containter
     output_properties = []
     for i in numpy.arange(0, len(shapes), 2):
-        # primary (p)
+        # p is the primary
         p = copy.copy(input_properties[i])
-        # secondary (s)
+        # s is the secondary
         s = copy.copy(input_properties[i + 1])
         # Swap
         p[mask] = input_properties[i + 1][mask]
@@ -917,9 +907,8 @@ def remnant_mass_from_mass1_mass2_spherical_spin_eos(
     mass1, mass2, spin1_a, spin1_polar, spin2_a, spin2_polar, input_is_array = (
         ensurearray(mass1, mass2, spin1_a, spin1_polar, spin2_a, spin2_polar)
     )
-    assert numpy.all(spin1_a >= 0) and numpy.all(spin2_a >= 0), (
-        "Spin magnitude MUST be null or positive"
-    )
+    assert numpy.all(spin1_a >= 0), "Spin magnitude MUST be null or positive"
+    assert numpy.all(spin2_a >= 0), "Spin magnitude MUST be null or positive"
     # mass1 must be greater than mass2: swap the properties of 1 and 2 or fail
     if swap_companions:
         mass1, mass2, spin1_a, spin2_a, spin1_polar, spin2_polar = (
@@ -931,9 +920,9 @@ def remnant_mass_from_mass1_mass2_spherical_spin_eos(
         try:
             if any(mass2 > mass1) and input_is_array:
                 raise ValueError("Require mass1 >= mass2")
-        except TypeError:
+        except TypeError as err:
             if mass2 > mass1 and not input_is_array:
-                raise ValueError(f"Require mass1 >= mass2. {mass1} < {mass2}")
+                raise ValueError(f"Require mass1 >= mass2. {mass1} < {mass2}") from err
     eta = eta_from_mass1_mass2(mass1, mass2)
     # If a maximum NS mass is not provided, accept all values and
     # let the EOS handle this (in ns.initialize_eos)
@@ -1453,7 +1442,7 @@ def snr_from_loglr(loglr):
 #
 
 
-def get_lm_f0tau(mass, spin, l, m, n=0, which="both"):
+def get_lm_f0tau(mass, spin, l, m, n=0, which="both"):  # noqa: E741
     """
     Return the f0 and the tau for one or more overtones of an l, m mode.
 
@@ -1485,11 +1474,11 @@ def get_lm_f0tau(mass, spin, l, m, n=0, which="both"):
 
     """
     # convert to arrays
-    mass, spin, l, m, n, input_is_array = ensurearray(mass, spin, l, m, n)
+    mass, spin, l, m, n, input_is_array = ensurearray(mass, spin, l, m, n)  # noqa: E741
     # we'll ravel the arrays so we can evaluate each parameter combination
     # one at a a time
-    getf0 = which == "both" or which == "f0"
-    gettau = which == "both" or which == "tau"
+    getf0 = which in {"both", "f0"}
+    gettau = which in {"both", "tau"}
     out = []
     if getf0:
         f0s = pykerr.qnmfreq(mass, spin, l, m, n)
@@ -1534,7 +1523,7 @@ def get_lm_f0tau_allmodes(mass, spin, modes):
     f0, tau = {}, {}
     for lmn in modes:
         key = "{}{}{}"
-        l, m, nmodes = int(lmn[0]), int(lmn[1]), int(lmn[2])
+        l, m, nmodes = int(lmn[0]), int(lmn[1]), int(lmn[2])  # noqa: E741
         for n in range(nmodes):
             tmp_f0, tmp_tau = get_lm_f0tau(mass, spin, l, m, n)
             f0[key.format(l, abs(m), n)] = tmp_f0
@@ -1542,7 +1531,7 @@ def get_lm_f0tau_allmodes(mass, spin, modes):
     return f0, tau
 
 
-def freq_from_final_mass_spin(final_mass, final_spin, l=2, m=2, n=0):
+def freq_from_final_mass_spin(final_mass, final_spin, l=2, m=2, n=0):  # noqa: E741
     """
     Returns QNM frequency for the given mass and spin and mode.
 
@@ -1569,7 +1558,7 @@ def freq_from_final_mass_spin(final_mass, final_spin, l=2, m=2, n=0):
     return get_lm_f0tau(final_mass, final_spin, l, m, n=n, which="f0")
 
 
-def tau_from_final_mass_spin(final_mass, final_spin, l=2, m=2, n=0):
+def tau_from_final_mass_spin(final_mass, final_spin, l=2, m=2, n=0):  # noqa: E741
     """
     Returns QNM damping time for the given mass and spin and mode.
 
@@ -1615,7 +1604,7 @@ _berti_mass_constants = {
 }
 
 
-def final_spin_from_f0_tau(f0, tau, l=2, m=2):
+def final_spin_from_f0_tau(f0, tau, l=2, m=2):  # noqa: E741
     """
     Returns the final spin based on the given frequency and damping time.
 
@@ -1651,7 +1640,7 @@ def final_spin_from_f0_tau(f0, tau, l=2, m=2):
     tau = tau.ravel()
     spins = numpy.zeros(f0.size)
     for ii in range(spins.size):
-        Q = f0[ii] * tau[ii] * numpy.pi
+        Q = f0[ii] * tau[ii] * numpy.pi  # noqa: N806
         try:
             s = 1.0 - ((Q - a) / b) ** (1.0 / c)
         except ValueError:
@@ -1661,7 +1650,7 @@ def final_spin_from_f0_tau(f0, tau, l=2, m=2):
     return formatreturn(spins, input_is_array)
 
 
-def final_mass_from_f0_tau(f0, tau, l=2, m=2):
+def final_mass_from_f0_tau(f0, tau, l=2, m=2):  # noqa: E741
     """
     Returns the final mass (in solar masses) based on the given frequency
     and damping time.
@@ -2027,6 +2016,74 @@ def final_spin_from_initial(
     )[1]
 
 
+def spher_harms(
+    harmonics="spherical",
+    l=None,
+    m=None,
+    n=0,
+    inclination=0.0,
+    azimuthal=0.0,
+    spin=None,
+    pol=None,
+    polnm=None,
+):
+    r"""Array version of :py:func:`pycbc.waveform.ringdown.spher_harms`.
+
+    Returns the +m and -m harmonics (spherical, spheroidal, or arbitrary) for
+    each element of the given ``inclination``, ``azimuthal``, ``spin``,
+    ``pol`` and ``polnm``, which may be floats or arrays (they are broadcast
+    against each other). The remaining arguments are as for
+    :py:func:`pycbc.waveform.ringdown.spher_harms`, which is called for each
+    element.
+
+    The harmonics are complex. To use them as parameters in, e.g.,
+    ``pycbc_inference_plot_posterior``, take a real part of one of them; for
+    example ``--parameters "absolute(spher_harms('spherical', 2, 2, 0,
+    inclination)[0])"`` gives :math:`|{}_{-2}Y_{22}|`, and
+    ``"spher_harms('spheroidal', 2, 2, 0, inclination, 0, final_spin)[1].real"``
+    the real part of the :math:`m = -2` spheroidal harmonic.
+
+    Returns
+    -------
+    xlm : complex or array of complex
+        The harmonic of the +m mode.
+    xlnm : complex or array of complex
+        The harmonic of the -m mode.
+    """
+    from pycbc.waveform.ringdown import spher_harms as _spher_harms
+
+    # the arguments that may vary sample to sample
+    varargs = {
+        "inclination": inclination,
+        "azimuthal": azimuthal,
+        "spin": spin,
+        "pol": pol,
+        "polnm": polnm,
+    }
+    varargs = {k: v for k, v in varargs.items() if v is not None}
+    names = list(varargs)
+    arrays = numpy.broadcast_arrays(
+        *[numpy.asarray(v, dtype=float) for v in varargs.values()]
+    )
+    shape = arrays[0].shape
+    fixed = {
+        "harmonics": str(harmonics),
+        "l": None if l is None else int(l),
+        "m": None if m is None else int(m),
+        "n": int(n),
+    }
+    xlm = numpy.empty(shape, dtype=complex)
+    xlnm = numpy.empty(shape, dtype=complex)
+    for idx in numpy.ndindex(shape):
+        kwargs = {
+            name: float(arr[idx]) for name, arr in zip(names, arrays, strict=True)
+        }
+        xlm[idx], xlnm[idx] = _spher_harms(**fixed, **kwargs)
+    if shape == ():
+        return xlm.item(), xlnm.item()
+    return xlm, xlnm
+
+
 #
 # =============================================================================
 #
@@ -2036,7 +2093,7 @@ def final_spin_from_initial(
 #
 
 
-def velocity_to_frequency(v, M):
+def velocity_to_frequency(v, mtotal):
     """
     Calculate the gravitational-wave frequency from the
     total mass and invariant velocity.
@@ -2045,7 +2102,7 @@ def velocity_to_frequency(v, M):
     ----------
     v : float
         Invariant velocity
-    M : float
+    mtotal : float
         Binary total mass
 
     Returns
@@ -2054,10 +2111,10 @@ def velocity_to_frequency(v, M):
         Gravitational-wave frequency
 
     """
-    return v ** (3.0) / (M * MTSUN_SI * PI)
+    return v ** (3.0) / (mtotal * MTSUN_SI * PI)
 
 
-def frequency_to_velocity(f, M):
+def frequency_to_velocity(f, mtotal):
     """
     Calculate the invariant velocity from the total
     mass and gravitational-wave frequency.
@@ -2066,7 +2123,7 @@ def frequency_to_velocity(f, M):
     ----------
     f: float
         Gravitational-wave frequency
-    M: float
+    mtotal : float
         Binary total mass
 
     Returns
@@ -2075,17 +2132,17 @@ def frequency_to_velocity(f, M):
         Invariant velocity
 
     """
-    return (PI * M * MTSUN_SI * f) ** (1.0 / 3.0)
+    return (PI * mtotal * MTSUN_SI * f) ** (1.0 / 3.0)
 
 
-def f_schwarzchild_isco(M):
+def f_schwarzchild_isco(mtotal):
     """
     Innermost stable circular orbit (ISCO) for a test particle
     orbiting a Schwarzschild black hole
 
     Parameters
     ----------
-    M : float or numpy.array
+    mtotal : float or numpy.array
         Total mass in solar mass units
 
     Returns
@@ -2094,7 +2151,7 @@ def f_schwarzchild_isco(M):
         Frequency in Hz
 
     """
-    return velocity_to_frequency((1.0 / 6.0) ** (0.5), M)
+    return velocity_to_frequency((1.0 / 6.0) ** (0.5), mtotal)
 
 
 #
@@ -2302,6 +2359,7 @@ __all__ = [
     "secondary_spin",
     "secondary_xi",
     "snr_from_loglr",
+    "spher_harms",
     "spin1x_from_xi1_phi_a_phi_s",
     "spin1y_from_xi1_phi_a_phi_s",
     "spin1z_from_mass1_mass2_chi_eff_chi_a",

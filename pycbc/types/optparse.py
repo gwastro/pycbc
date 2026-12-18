@@ -35,13 +35,10 @@ class DictWithDefaultReturn(defaultdict):
         if self.items() and not all(entry is None for entry in self.values()):
             # True if any values are explictly set.
             return True
-        if self["RANDOM_STRING_314324"] is not None:
-            # Or true if the default value was set
-            # NOTE: This stores the string RANDOM_STRING_314324 in the dict
-            # so subsequent calls will be caught in the first test here.
-            return True
-        # Else false
-        return False
+        # Or true if the default value was set
+        # NOTE: This stores the string RANDOM_STRING_314324 in the dict
+        # so subsequent calls will be caught in the first test here.
+        return self["RANDOM_STRING_314324"] is not None
 
     # Python 2 and 3 have different conventions for boolean method
     __nonzero__ = __bool__
@@ -67,7 +64,6 @@ class MultiDetOptionAction(argparse.Action):
         else:
             self.internal_type = str
         new_default = DictWithDefaultReturn(lambda: default)
-        # new_default.default_value=default
         if nargs == 0:
             raise ValueError(
                 "nargs for append actions must be > 0; if arg "
@@ -75,7 +71,7 @@ class MultiDetOptionAction(argparse.Action):
                 "the append const action may be more appropriate"
             )
         if const is not None and nargs != argparse.OPTIONAL:
-            raise ValueError("nargs must be %r to supply const" % argparse.OPTIONAL)
+            raise ValueError(f"nargs must be {argparse.OPTIONAL!r} to supply const")
         super().__init__(
             option_strings=option_strings,
             dest=dest,
@@ -89,10 +85,10 @@ class MultiDetOptionAction(argparse.Action):
             metavar=metavar,
         )
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         # Again this is modified from the standard argparse 'append' action
-        err_msg = "Issue with option: %s \n" % (self.dest,)
-        err_msg += "Received value: %s \n" % (" ".join(values),)
+        err_msg = f"Issue with option: {self.dest} \n"
+        err_msg += f"Received value: {' '.join(values)} \n"
         if getattr(namespace, self.dest, None) is None:
             setattr(namespace, self.dest, DictWithDefaultReturn())
         items = getattr(namespace, self.dest)
@@ -118,9 +114,8 @@ class MultiDetOptionAction(argparse.Action):
                     err_msg += "If you are supplying a value for all ifos, you "
                     err_msg += "cannot also supply values for specific ifos."
                     raise ValueError(err_msg)
-                # items.default_value = self.internal_type(value[0])
                 new_default = self.internal_type(value[0])
-                items.default_factory = lambda: new_default
+                items.default_factory = lambda v=new_default: v
                 items.default_set = True
             else:
                 err_msg += "The character ':' is used to deliminate the "
@@ -139,10 +134,10 @@ class MultiDetOptionActionSpecial(MultiDetOptionAction):
     value to H1:CHANNEL_NAME for this example.
     """
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         # Again this is modified from the standard argparse 'append' action
-        err_msg = "Issue with option: %s \n" % (self.dest,)
-        err_msg += "Received value: %s \n" % (" ".join(values),)
+        err_msg = f"Issue with option: {self.dest} \n"
+        err_msg += f"Received value: {' '.join(values)} \n"
         if getattr(namespace, self.dest, None) is None:
             setattr(namespace, self.dest, {})
         items = getattr(namespace, self.dest)
@@ -152,10 +147,8 @@ class MultiDetOptionActionSpecial(MultiDetOptionAction):
             if len(value_split) == 2:
                 # "Normal" case, all ifos supplied independently as "H1:VALUE"
                 if value_split[0] in items:
-                    err_msg += "Multiple values supplied for ifo %s.\n" % (
-                        value_split[0],
-                    )
-                    err_msg += "Already have %s." % (items[value_split[0]])
+                    err_msg += f"Multiple values supplied for ifo {value_split[0]}.\n"
+                    err_msg += f"Already have {items[value_split[0]]}."
                     raise ValueError(err_msg)
                 items[value_split[0]] = value
             elif len(value_split) == 3:
@@ -164,10 +157,8 @@ class MultiDetOptionActionSpecial(MultiDetOptionAction):
                 # supply --channel-name H1:L1:LDAS-STRAIN I can use L1 data and
                 # pretend it is H1 internally.
                 if value_split[0] in items:
-                    err_msg += "Multiple values supplied for ifo %s.\n" % (
-                        value_split[0],
-                    )
-                    err_msg += "Already have %s." % (items[value_split[0]])
+                    err_msg += f"Multiple values supplied for ifo {value_split[0]}.\n"
+                    err_msg += f"Already have {items[value_split[0]]}."
                     raise ValueError(err_msg)
                 items[value_split[0]] = ":".join(value_split[1:3])
             else:
@@ -188,7 +179,7 @@ class MultiDetMultiColonOptionAction(MultiDetOptionAction):
     corresponding detector.
     """
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         err_msg = ("Issue with option: {}\nReceived value: {}\n").format(
             self.dest, " ".join(values)
         )
@@ -209,7 +200,7 @@ class MultiDetMultiColonOptionAction(MultiDetOptionAction):
 
 
 class MultiDetOptionAppendAction(MultiDetOptionAction):
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         # Again this is modified from the standard argparse 'append' action
         if getattr(namespace, self.dest, None) is None:
             setattr(namespace, self.dest, {})
@@ -224,8 +215,8 @@ class MultiDetOptionAppendAction(MultiDetOptionAction):
                 else:
                     items[value[0]] = [self.internal_type(value[1])]
             else:
-                err_msg = "Issue with option: %s \n" % (self.dest,)
-                err_msg += "Received value: %s \n" % (" ".join(values),)
+                err_msg = f"Issue with option: {self.dest} \n"
+                err_msg += f"Received value: {' '.join(values)} \n"
                 err_msg += "The character ':' is used to distinguish the "
                 err_msg += "ifo and the value. It must be given exactly once "
                 err_msg += "for all entries"
@@ -260,7 +251,7 @@ class DictOptionAction(argparse.Action):
                 "the append const action may be more appropriate"
             )
         if const is not None and nargs != argparse.OPTIONAL:
-            raise ValueError("nargs must be %r to supply const" % argparse.OPTIONAL)
+            raise ValueError(f"nargs must be {argparse.OPTIONAL!r} to supply const")
         super().__init__(
             option_strings=option_strings,
             dest=dest,
@@ -274,10 +265,10 @@ class DictOptionAction(argparse.Action):
             metavar=metavar,
         )
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         # Again this is modified from the standard argparse 'append' action
-        err_msg = "Issue with option: %s \n" % (self.dest,)
-        err_msg += "Received value: %s \n" % (" ".join(values),)
+        err_msg = f"Issue with option: {self.dest} \n"
+        err_msg += f"Received value: {' '.join(values)} \n"
         if getattr(namespace, self.dest, None) is None:
             setattr(namespace, self.dest, {})
         items = getattr(namespace, self.dest)
@@ -309,7 +300,7 @@ class MultiDetDictOptionAction(DictOptionAction):
     values of those parameters.
     """
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         # Again this is modified from the standard argparse 'append' action
         err_msg = ("Issue with option: {}\nReceived value: {}\n").format(
             self.dest, " ".join(values)
@@ -381,9 +372,9 @@ def required_opts(opt, parser, opt_list, required_by=None):
     for name in opt_list:
         attr = name[2:].replace("-", "_")
         if not hasattr(opt, attr) or (getattr(opt, attr) is None):
-            err_str = "%s is missing " % name
+            err_str = f"{name} is missing "
             if required_by is not None:
-                err_str += ", required by %s" % required_by
+                err_str += f", required by {required_by}"
             parser.error(err_str)
 
 
@@ -407,11 +398,11 @@ def required_opts_multi_ifo(opt, parser, ifo, opt_list, required_by=None):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
-            err_str = "%s is missing " % name
+            err_str = f"{name} is missing "
             if required_by is not None:
-                err_str += ", required by %s" % required_by
+                err_str += f", required by {required_by}"
             parser.error(err_str)
 
 
@@ -435,10 +426,10 @@ def ensure_one_opt(opt, parser, opt_list):
             if the_one is None:
                 the_one = name
             else:
-                parser.error("%s and %s are mutually exculsive" % (the_one, name))
+                parser.error(f"{the_one} and {name} are mutually exculsive")
 
     if the_one is None:
-        parser.error("you must supply one of the following %s" % (", ".join(opt_list)))
+        parser.error(f"you must supply one of the following {', '.join(opt_list)}")
 
 
 def ensure_one_opt_multi_ifo(opt, parser, ifo, opt_list):
@@ -459,17 +450,17 @@ def ensure_one_opt_multi_ifo(opt, parser, ifo, opt_list):
         attr = name[2:].replace("-", "_")
         try:
             if getattr(opt, attr)[ifo] is None:
-                raise KeyError
+                raise KeyError  # noqa: TRY301
         except KeyError:
             pass
         else:
             if the_one is None:
                 the_one = name
             else:
-                parser.error("%s and %s are mutually exculsive" % (the_one, name))
+                parser.error(f"{the_one} and {name} are mutually exculsive")
 
     if the_one is None:
-        parser.error("you must supply one of the following %s" % (", ".join(opt_list)))
+        parser.error(f"you must supply one of the following {', '.join(opt_list)}")
 
 
 def copy_opts_for_single_ifo(opt, ifo):
@@ -497,11 +488,13 @@ def convert_to_process_params_dict(opt):
     for arg, val in vars(opt).items():
         if isinstance(val, DictWithDefaultReturn):
             new_val = []
-            for key in val.keys():
+            for key in val:
                 if isinstance(val[key], list):
-                    for item in val[key]:
-                        if item is not None:
-                            new_val.append(":".join([key, str(item)]))
+                    new_val.extend(
+                        ":".join([key, str(item)])
+                        for item in val[key]
+                        if item is not None
+                    )
                 elif val[key] is not None:
                     new_val.append(":".join([key, str(val[key])]))
             setattr(opt, arg, new_val)
@@ -518,8 +511,8 @@ def _positive_type(s, dtype=None):
     err_msg = f"Input must be a positive {dtype}, not {s}"
     try:
         value = dtype(s)
-    except ValueError:
-        raise argparse.ArgumentTypeError(err_msg)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(err_msg) from err
     if value <= 0:
         raise argparse.ArgumentTypeError(err_msg)
     return value
@@ -535,8 +528,8 @@ def _nonnegative_type(s, dtype=None):
     err_msg = f"Input must be either a positive or zero {dtype}, not {s}"
     try:
         value = dtype(s)
-    except ValueError:
-        raise argparse.ArgumentTypeError(err_msg)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(err_msg) from err
     if value < 0:
         raise argparse.ArgumentTypeError(err_msg)
     return value
@@ -599,10 +592,13 @@ def angle_as_radians(s):
     # if `s` converts to a float then there is no unit, so assume radians
     try:
         value = float(s)
-        warnings.warn(f"Angle units not specified for {value}, assuming radians")
-        return value
-    except:
+        warnings.warn(
+            f"Angle units not specified for {value}, assuming radians", stacklevel=1
+        )
+    except ValueError:
         pass
+    else:
+        return value
     # looks like we have units, so do some parsing
     rematch = re.match("([0-9.e+-]+) *(deg|rad)", s)
     value = float(rematch.group(1))

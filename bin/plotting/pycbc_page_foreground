@@ -16,6 +16,8 @@ import pycbc.results
 from pycbc.io import hdf
 from pycbc.pnutils import mass1_mass2_to_mchirp_eta
 
+logger = logging.getLogger(__name__)
+
 parser = argparse.ArgumentParser(description=__doc__)
 pycbc.add_common_pycbc_options(parser)
 parser.add_argument("--trigger-file", required=True)
@@ -67,7 +69,7 @@ if h_num_rm is not None and (h_iterations is None or h_num_rm > h_iterations):
     pycbc.results.save_fig_with_metadata(str(html_table), args.output_file, **kwds)
     sys.exit(0)
 
-if args.output_file.endswith(".xml") or args.output_file.endswith(".xml.gz"):
+if args.output_file.endswith(".xml") or args.output_file.endswith(".xml.gz"):  # noqa: SIM102
     if args.single_detector_triggers is None:
         err_msg = "If creating xml files must provide the single detector "
         err_msg += "trigger lists with --single-detector-triggers."
@@ -88,7 +90,7 @@ if (
         args.bank_file,
         sngl_files=args.single_detector_triggers,
         n_loudest=args.num_to_write,
-        group="foreground_h%s" % h_num_rm,
+        group=f"foreground_h{h_num_rm}",
     )
     # read in the regular triggers to get the exclusive ifar which is
     # independent of any removal
@@ -142,7 +144,7 @@ if args.output_file.endswith(".html"):
         for i in range(len(trig_id1)):
             for j in range(len(trig_id1_hrm)):
                 if trig_id1[i] == trig_id1_hrm[j]:
-                    idx1_list.append(i)
+                    idx1_list.append(i)  # noqa: PERF401
 
         ifar_exc = numpy.zeros(len(ifar), dtype=numpy.float64)
         fap_exc = numpy.zeros(len(ifar), dtype=numpy.float64)
@@ -209,22 +211,22 @@ if args.output_file.endswith(".html"):
             chisqs = []
             for idx in range(len(single_snr[ifo][0])):
                 if single_snr[ifo][1][idx]:
-                    snrs.append("%.2f" % single_snr[ifo][0][idx])
+                    snrs.append(f"{single_snr[ifo][0][idx]:.2f}")
                     rchisq = single_chisq[ifo][0][idx] / (
                         single_chisq_dof[ifo][0][idx] * 2 - 2
                     )
-                    chisqs.append("%.2f" % rchisq)
+                    chisqs.append(f"{rchisq:.2f}")
                 else:
                     snrs.append(" ")
                     chisqs.append(" ")
             columns.append(numpy.array(snrs))
-            names.append("%s SNR" % (ifo))
+            names.append(f"{ifo} SNR")
             format_strings.append("##.##")
             columns.append(numpy.array(chisqs))
-            names.append("%s Red. Chisq" % (ifo))
+            names.append(f"{ifo} Red. Chisq")
             format_strings.append("##.##")
 
-    logging.info("Making table of foreground triggers")
+    logger.info("Making table of foreground triggers")
     html_table = pycbc.results.html_table(
         columns, names, format_strings=format_strings, page_size=10
     )

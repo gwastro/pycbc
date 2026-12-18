@@ -50,6 +50,9 @@ from pycbc.types import (
 from pycbc.waveform import parameters
 from pycbc.waveform import utils as wfutils
 
+from .multiband import multiband_fd_waveform
+from .nltides import nonlinear_tidal_spa
+from .premerger import premerger_taylorf2
 from .spa_tmplt import (
     spa_amplitude_factor,
     spa_length_in_time,
@@ -192,9 +195,18 @@ def _check_lal_pars(p):
                 "approximant takes no harmonic index n"
             )
         ma = lalsimulation.SimInspiralCreateModeArray()
-        for l, m in p["mode_array"]:
+        for l, m in p["mode_array"]:  # noqa: E741
             lalsimulation.SimInspiralModeArrayActivateMode(ma, l, m)
         lalsimulation.SimInspiralWaveformParamsInsertModeArray(lal_pars, ma)
+    if p.get("phenomx_prec_version") is not None:
+        # use specified version of XPHM approximants; else use vanilla
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPrecVersion(
+            lal_pars, int(p["phenomx_prec_version"])
+        )
+    if p.get("phenomx_final_spin_mod") is not None:
+        lalsimulation.SimInspiralWaveformParamsInsertPhenomXPFinalSpinMod(
+            lal_pars, int(p["phenomx_final_spin_mod"])
+        )
     # TestingGR parameters:
     if p["dchi0"] is not None:
         lalsimulation.SimInspiralWaveformParamsInsertNonGRDChi0(lal_pars, p["dchi0"])
@@ -291,8 +303,6 @@ def _lalsim_td_waveform(**p):
             return hp, hc
         raise
 
-    # lal.DestroyDict(lal_pars)
-
     hp = TimeSeries(hp1.data.data[:], delta_t=hp1.deltaT, epoch=hp1.epoch)
     hc = TimeSeries(hc1.data.data[:], delta_t=hc1.deltaT, epoch=hc1.epoch)
 
@@ -349,7 +359,6 @@ def _lalsim_fd_waveform(**p):
     hp = FrequencySeries(hp1.data.data[:], delta_f=hp1.deltaF, epoch=hp1.epoch)
 
     hc = FrequencySeries(hc1.data.data[:], delta_f=hc1.deltaF, epoch=hc1.epoch)
-    # lal.DestroyDict(lal_pars)
     return hp, hc
 
 
@@ -407,8 +416,8 @@ _cuda_td_approximants = {}
 _cuda_fd_approximants = {}
 
 if pycbc.HAVE_CUDA:
-    from pycbc.waveform.pycbc_phenomC_tmplt import imrphenomc_tmplt
-    from pycbc.waveform.SpinTaylorF2 import spintaylorf2 as cuda_spintaylorf2
+    from pycbc.waveform.pycbc_phenomc_tmplt import imrphenomc_tmplt
+    from pycbc.waveform.spintaylorf2 import spintaylorf2 as cuda_spintaylorf2
 
     _cuda_fd_approximants["IMRPhenomC"] = imrphenomc_tmplt
     _cuda_fd_approximants["SpinTaylorF2"] = cuda_spintaylorf2
@@ -424,27 +433,27 @@ cuda_fd = dict(
 
 
 def print_td_approximants():
-    print("LalSimulation Approximants")
+    print("LalSimulation Approximants")  # noqa: T201
     for approx in _lalsim_td_approximants:
-        print("  " + approx)
-    print("CUDA Approximants")
+        print("  " + approx)  # noqa: T201
+    print("CUDA Approximants")  # noqa: T201
     for approx in _cuda_td_approximants:
-        print("  " + approx)
+        print("  " + approx)  # noqa: T201
 
 
 def print_fd_approximants():
-    print("LalSimulation Approximants")
+    print("LalSimulation Approximants")  # noqa: T201
     for approx in _lalsim_fd_approximants:
-        print("  " + approx)
-    print("CUDA Approximants")
+        print("  " + approx)  # noqa: T201
+    print("CUDA Approximants")  # noqa: T201
     for approx in _cuda_fd_approximants:
-        print("  " + approx)
+        print("  " + approx)  # noqa: T201
 
 
 def print_sgburst_approximants():
-    print("LalSimulation Approximants")
+    print("LalSimulation Approximants")  # noqa: T201
     for approx in _lalsim_sgburst_approximants:
-        print("  " + approx)
+        print("  " + approx)  # noqa: T201
 
 
 def td_approximants(scheme=_scheme.mgr.state):
@@ -503,7 +512,7 @@ def get_obj_attrs(obj):
                     value = getattr(obj, name)
                     if not name.startswith("__") and not inspect.ismethod(value):
                         pr[name] = value
-                except:
+                except Exception:  # noqa: BLE001, S112
                     continue
 
     return pr
@@ -539,9 +548,9 @@ def parse_mode_array(input_params):
             # if ma is a str convert to (int, int) (e.g., '22' -> (2, 2))
             if isinstance(ma, str):
                 if len(ma) == 2:  # format is "22", presumed m is positive
-                    l, m = ma
+                    l, m = ma  # noqa: E741
                 elif len(ma) == 3:  # format is "2+2", "2-2", signed m
-                    l = ma[0]
+                    l = ma[0]  # noqa: E741
                     m = ma[1:]
                 else:
                     raise ValueError(f"Unknown lm mode string format: {ma}")
@@ -564,16 +573,12 @@ def props(obj, **kwargs):
     input_params = default_args.copy()
     input_params.update(pr)
     # if mode array present and is a string, convert to a list of tuples
-    input_params = parse_mode_array(input_params)
-    return input_params
+    return parse_mode_array(input_params)
 
 
 def check_args(args, required_args):
     """Check that required args are given"""
-    missing = []
-    for arg in required_args:
-        if (arg not in args) or (args[arg] is None):
-            missing.append(arg)
+    missing = [arg for arg in required_args if (arg not in args) or (args[arg] is None)]
 
     if len(missing) != 0:
         raise ValueError("Please provide {}".format(", ".join(missing)))
@@ -590,7 +595,7 @@ def props_sgburst(obj, **kwargs):
                 value = getattr(obj, name)
                 if not name.startswith("__") and not inspect.ismethod(value):
                     pr[name] = value
-            except:
+            except Exception:  # noqa: BLE001, S112
                 continue
 
     # Get the parameters to generate the waveform
@@ -664,7 +669,7 @@ def get_fd_waveform_sequence(template=None, **kwds):
     input_params["delta_f"] = -1
     input_params["f_lower"] = -1
     if input_params["approximant"] not in fd_sequence:
-        raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+        raise ValueError(f"Approximant {input_params['approximant']} not available")
     wav_gen = fd_sequence[input_params["approximant"]]
     if hasattr(wav_gen, "required"):
         required = wav_gen.required
@@ -699,7 +704,7 @@ def get_fd_det_waveform_sequence(template=None, **kwds):
     """
     input_params = props(template, **kwds)
     if input_params["approximant"] not in fd_det_sequence:
-        raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+        raise ValueError(f"Approximant {input_params['approximant']} not available")
     wav_gen = fd_det_sequence[input_params["approximant"]]
     if hasattr(wav_gen, "required"):
         required = wav_gen.required
@@ -744,7 +749,7 @@ def get_td_waveform(template=None, **kwargs):
     input_params = props(template, **kwargs)
     wav_gen = td_wav[type(_scheme.mgr.state)]
     if input_params["approximant"] not in wav_gen:
-        raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+        raise ValueError(f"Approximant {input_params['approximant']} not available")
     wav_gen = wav_gen[input_params["approximant"]]
     if hasattr(wav_gen, "required"):
         required = wav_gen.required
@@ -782,7 +787,7 @@ def get_fd_waveform(template=None, **kwargs):
     input_params = props(template, **kwargs)
     wav_gen = fd_wav[type(_scheme.mgr.state)]
     if input_params["approximant"] not in wav_gen:
-        raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+        raise ValueError(f"Approximant {input_params['approximant']} not available")
     try:
         ffunc = input_params.pop("f_final_func")
         if ffunc != "":
@@ -854,7 +859,7 @@ def get_fd_waveform_from_td(**params):
     try:
         f_end = get_waveform_end_frequency(**params)
         delta_t = 0.5 / pnutils.nearest_larger_binary_number(f_end)
-    except:
+    except Exception:  # noqa: BLE001
         delta_t = 1.0 / 2048
 
     nparams["delta_t"] = delta_t
@@ -916,7 +921,7 @@ def get_fd_det_waveform(template=None, **kwargs):
     """
     input_params = props(template, **kwargs)
     if input_params["approximant"] not in fd_det:
-        raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+        raise ValueError(f"Approximant {input_params['approximant']} not available")
     wav_gen = fd_det[input_params["approximant"]]
     if hasattr(wav_gen, "required"):
         required = wav_gen.required
@@ -944,7 +949,7 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
         # In the `pycbc.waveform.parameters` module, spin1z and
         # spin2z have the default value 0. Users must have input
         # masses, so no else is needed.
-        mass_spin_params = set(["mass1", "mass2", "spin1z", "spin2z"])
+        mass_spin_params = {"mass1", "mass2", "spin1z", "spin2z"}
         if mass_spin_params.issubset(set(nparams.keys())):
             m_final, spin_final = get_final_from_initial(
                 mass1=nparams["mass1"],
@@ -953,17 +958,15 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
                 spin2z=nparams["spin2z"],
             )
             rwrap = tau_from_final_mass_spin(m_final, spin_final) * 10
-            if rwrap < 5:
-                # Long enough for very massive BBHs in XG detectors,
-                # up to (3000, 3000) solar mass, while still not a
-                # computational burden for 2G cases.
-                rwrap = 5
+            # At least 5: long enough for very massive BBHs in XG detectors,
+            # up to (3000, 3000) solar mass, while still not a
+            # computational burden for 2G cases.
+            rwrap = max(rwrap, 5)
 
     if nparams["approximant"] not in _filter_time_lengths:
         raise ValueError(
-            "Approximant %s _filter_time_lengths function \
+            f"Approximant {nparams['approximant']} _filter_time_lengths function \
                          not available"
-            % (nparams["approximant"])
         )
     # determine the duration to use
     full_duration = duration = get_waveform_filter_length_in_time(**nparams)
@@ -982,8 +985,8 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
     # increase in computational cost
     fudge_duration = (max(0, full_duration) + 0.1 + rwrap) * 1.5
     fsamples = int(fudge_duration / nparams["delta_t"])
-    N = pnutils.nearest_larger_binary_number(fsamples)
-    fudge_duration = N * nparams["delta_t"]
+    tlen = pnutils.nearest_larger_binary_number(fsamples)
+    fudge_duration = tlen * nparams["delta_t"]
 
     nparams["delta_f"] = 1.0 / fudge_duration
     tsize = int(1.0 / nparams["delta_t"] / nparams["delta_f"])
@@ -1011,7 +1014,7 @@ def _base_get_td_waveform_from_fd(template=None, rwrap=None, **params):
         )
         return hp, hc
     wfs = get_fd_det_waveform(**nparams)
-    for ifo in wfs.keys():
+    for ifo in wfs:
         wfs[ifo].resize(fsize)
         # avoid wraparound
         wfs[ifo] = wfs[ifo].cyclic_time_shift(-rwrap)
@@ -1115,10 +1118,7 @@ def get_interpolated_fd_waveform(dtype=numpy.complex64, return_hc=True, **params
     params["delta_f"] = df_min
     hp, hc = get_fd_waveform(**params)
     hp = hp.astype(dtype)
-    if return_hc:
-        hc = hc.astype(dtype)
-    else:
-        hc = None
+    hc = hc.astype(dtype) if return_hc else None
 
     f_end = get_waveform_end_frequency(**params)
     if f_end is None:
@@ -1272,8 +1272,8 @@ def get_hm_length_in_time(lor_approx, maxm_default, **kwargs):
         maxm = maxm_default
     try:
         flow = kwargs["f_lower"]
-    except KeyError:
-        raise ValueError("must provide a f_lower")
+    except KeyError as err:
+        raise ValueError("must provide a f_lower") from err
     kwargs["f_lower"] = flow * 2.0 / maxm
     return get_imr_length(lor_approx, **kwargs)
 
@@ -1283,14 +1283,6 @@ _filter_preconditions["SPAtmplt"] = spa_tmplt_precondition
 
 _filter_ends["SPAtmplt"] = spa_tmplt_end
 _filter_ends["TaylorF2"] = spa_tmplt_end
-# _filter_ends["SEOBNRv1_ROM_EffectiveSpin"] = seobnrv2_final_frequency
-# _filter_ends["SEOBNRv1_ROM_DoubleSpin"] =  seobnrv2_final_frequency
-# _filter_ends["SEOBNRv2_ROM_EffectiveSpin"] = seobnrv2_final_frequency
-# _filter_ends["SEOBNRv2_ROM_DoubleSpin"] =  seobnrv2_final_frequency
-# _filter_ends["SEOBNRv2_ROM_DoubleSpin_HI"] = seobnrv2_final_frequency
-# PhenomD returns higher frequencies than this, so commenting this out for now
-# _filter_ends["IMRPhenomC"] = seobnrv2_final_frequency
-# _filter_ends["IMRPhenomD"] = seobnrv2_final_frequency
 
 _template_amplitude_norms["SPAtmplt"] = spa_amplitude_factor
 _filter_time_lengths["SPAtmplt"] = spa_length_in_time
@@ -1327,17 +1319,55 @@ apx_name = "SpinTaylorF2_SWAPPER"
 cpu_fd[apx_name] = _spintaylor_aligned_prec_swapper
 _filter_time_lengths[apx_name] = _filter_time_lengths["SpinTaylorF2"]
 
-from .nltides import nonlinear_tidal_spa
-
 cpu_fd["TaylorF2NL"] = nonlinear_tidal_spa
-
-from .premerger import premerger_taylorf2
 
 cpu_fd["PreTaylorF2"] = premerger_taylorf2
 
-from .multiband import multiband_fd_waveform
-
 cpu_fd["multiband"] = multiband_fd_waveform
+
+# IMRPhenomXPHM with SpinTaylor precession ####################################
+# lalsimulation does not provide a separate approximant for this model; it is
+# IMRPhenomXPHM with the PhenomXPrecVersion option set to one of the SpinTaylor
+# versions (310, 311, 320, 321, 330). The defaults used here match the
+# IMRPhenomXPHM-SpinTaylor analyses in the GWTC-4.0 and GWTC-5.0 parameter
+# estimation data releases: PhenomXPrecVersion = 320 and
+# PhenomXPFinalSpinMod = 2 (PhenomXHMReleaseVersion = 122022 is already the
+# lalsimulation default). Setting ``phenomx_prec_version`` or
+# ``phenomx_final_spin_mod`` explicitly overrides these defaults.
+_PHENOMXPHM_SPINTAYLOR = "IMRPhenomXPHM-SpinTaylor"
+_PHENOMXPHM_SPINTAYLOR_DEFAULTS = {
+    "phenomx_prec_version": 320,
+    "phenomx_final_spin_mod": 2,
+}
+
+
+def _phenomxphm_spintaylor_args(p):
+    """Map the IMRPhenomXPHM-SpinTaylor approximant onto IMRPhenomXPHM."""
+    p = p.copy()
+    p["approximant"] = "IMRPhenomXPHM"
+    for name, value in _PHENOMXPHM_SPINTAYLOR_DEFAULTS.items():
+        if p.get(name) is None:
+            p[name] = value
+    return p
+
+
+def _phenomxphm_spintaylor_fd(**p):
+    return _lalsim_fd_waveform(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd.required = parameters.cbc_fd_required
+
+
+def _phenomxphm_spintaylor_fd_sequence(**p):
+    return _lalsim_fd_sequence(**_phenomxphm_spintaylor_args(p))
+
+
+_phenomxphm_spintaylor_fd_sequence.required = parameters.cbc_fd_required
+
+if "IMRPhenomXPHM" in cpu_fd:
+    cpu_fd[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd
+    fd_sequence[_PHENOMXPHM_SPINTAYLOR] = _phenomxphm_spintaylor_fd_sequence
+    _filter_time_lengths[_PHENOMXPHM_SPINTAYLOR] = _filter_time_lengths["IMRPhenomXPHM"]
 
 # Load external waveforms #####################################################
 if "PYCBC_WAVEFORM" in os.environ:
@@ -1376,8 +1406,8 @@ def td_fd_waveform_transform(approximant):
         _filter_time_lengths[apx_int] = _filter_time_lengths[approximant]
 
         # We can also make a td version of this
-        # This will override any existing approximants with the same name
-        # (ex. IMRPhenomXX)
+        # This will override any existing approximants with the same name,
+        # such as IMRPhenomXX
         cpu_td[approximant] = get_td_waveform_from_fd
 
 
@@ -1424,7 +1454,7 @@ def get_waveform_filter(out, template=None, **kwargs):
         wav_gen = td_wav[type(_scheme.mgr.state)]
         hp, _ = wav_gen[input_params["approximant"]](**input_params)
         # taper the time series hp if required
-        if "taper" in input_params.keys() and input_params["taper"] is not None:
+        if "taper" in input_params and input_params["taper"] is not None:
             tapermethod, taper_window = wfutils.get_taper_settings(input_params)
             hp = hp.taper_timeseries(
                 location=input_params["taper"],
@@ -1434,7 +1464,7 @@ def get_waveform_filter(out, template=None, **kwargs):
             )
         return td_waveform_to_fd_waveform(hp, out=out)
 
-    raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+    raise ValueError(f"Approximant {input_params['approximant']} not available")
 
 
 def td_waveform_to_fd_waveform(waveform, out=None, length=None, buffer_length=100):
@@ -1458,39 +1488,39 @@ def td_waveform_to_fd_waveform(waveform, out=None, length=None, buffer_length=10
     # Figure out lengths and set out if needed
     if out is None:
         if length is None:
-            N = pnutils.nearest_larger_binary_number(len(waveform) + buffer_length)
-            n = int(N // 2) + 1
+            tlen = pnutils.nearest_larger_binary_number(len(waveform) + buffer_length)
+            flen = int(tlen // 2) + 1
         else:
-            n = length
-            N = (n - 1) * 2
-        out = zeros(n, dtype=complex_same_precision_as(waveform))
+            flen = length
+            tlen = (flen - 1) * 2
+        out = zeros(flen, dtype=complex_same_precision_as(waveform))
     else:
-        n = len(out)
-        N = (n - 1) * 2
-    delta_f = 1.0 / (N * waveform.delta_t)
+        flen = len(out)
+        tlen = (flen - 1) * 2
+    delta_f = 1.0 / (tlen * waveform.delta_t)
 
     # total duration of the waveform
     tmplt_length = len(waveform) * waveform.delta_t
-    if len(waveform) > N:
+    if len(waveform) > tlen:
         err_msg = "The time domain template is longer than the intended "
         err_msg += "duration in the frequency domain. This situation is "
         err_msg += "not supported in this function. Please shorten the "
         err_msg += "waveform appropriately before calling this function or "
         err_msg += "increase the allowed waveform length. "
         err_msg += f"Waveform length (in samples): {len(waveform)}"
-        err_msg += f". Intended length: {N}."
+        err_msg += f". Intended length: {tlen}."
         raise ValueError(err_msg)
     # for IMR templates the zero of time is at max amplitude (merger)
     # thus the start time is minus the duration of the template from
     # lower frequency cutoff to merger, i.e. minus the 'chirp time'
-    tChirp = -float(waveform.start_time)  # conversion from LIGOTimeGPS
-    waveform.resize(N)
+    t_chirp = -float(waveform.start_time)  # conversion from LIGOTimeGPS
+    waveform.resize(tlen)
     k_zero = int(waveform.start_time / waveform.delta_t)
     waveform.roll(k_zero)
     htilde = FrequencySeries(out, delta_f=delta_f, copy=False)
     fft(waveform.astype(real_same_precision_as(htilde)), htilde)
     htilde.length_in_time = tmplt_length
-    htilde.chirp_length = tChirp
+    htilde.chirp_length = t_chirp
     return htilde
 
 
@@ -1501,10 +1531,10 @@ def get_two_pol_waveform_filter(outplus, outcross, template, **kwargs):
     components of the waveform, which are needed for searches where h_plus
     and h_cross are not related by a simple phase shift.
     """
-    n = len(outplus)
+    flen = len(outplus)
 
     # If we don't have an inclination column alpha3 might be used
-    if not hasattr(template, "inclination") and "inclination" not in kwargs:
+    if not hasattr(template, "inclination") and "inclination" not in kwargs:  # noqa: SIM102
         if hasattr(template, "alpha3"):
             kwargs["inclination"] = template.alpha3
 
@@ -1513,8 +1543,8 @@ def get_two_pol_waveform_filter(outplus, outcross, template, **kwargs):
     if input_params["approximant"] in fd_approximants(_scheme.mgr.state):
         wav_gen = fd_wav[type(_scheme.mgr.state)]
         hp, hc = wav_gen[input_params["approximant"]](**input_params)
-        hp.resize(n)
-        hc.resize(n)
+        hp.resize(flen)
+        hc.resize(flen)
         outplus[0 : len(hp)] = hp[:]
         hp = FrequencySeries(outplus, delta_f=hp.delta_f, copy=False)
         outcross[0 : len(hc)] = hc[:]
@@ -1525,13 +1555,13 @@ def get_two_pol_waveform_filter(outplus, outcross, template, **kwargs):
         hc.length_in_time = hp.length_in_time
         return hp, hc
     if input_params["approximant"] in td_approximants(_scheme.mgr.state):
-        # N: number of time samples required
-        N = (n - 1) * 2
-        delta_f = 1.0 / (N * input_params["delta_t"])
+        # tlen: number of time samples required
+        tlen = (flen - 1) * 2
+        delta_f = 1.0 / (tlen * input_params["delta_t"])
         wav_gen = td_wav[type(_scheme.mgr.state)]
         hp, hc = wav_gen[input_params["approximant"]](**input_params)
         # taper the time series hp if required
-        if "taper" in input_params.keys() and input_params["taper"] is not None:
+        if "taper" in input_params and input_params["taper"] is not None:
             tapermethod, taper_window = wfutils.get_taper_settings(input_params)
             hp = hp.taper_timeseries(
                 location=input_params["taper"],
@@ -1550,9 +1580,9 @@ def get_two_pol_waveform_filter(outplus, outcross, template, **kwargs):
         # for IMR templates the zero of time is at max amplitude (merger)
         # thus the start time is minus the duration of the template from
         # lower frequency cutoff to merger, i.e. minus the 'chirp time'
-        tChirp = -float(hp.start_time)  # conversion from LIGOTimeGPS
-        hp.resize(N)
-        hc.resize(N)
+        t_chirp = -float(hp.start_time)  # conversion from LIGOTimeGPS
+        hp.resize(tlen)
+        hc.resize(tlen)
         k_zero = int(hp.start_time / hp.delta_t)
         hp.roll(k_zero)
         hc.roll(k_zero)
@@ -1561,17 +1591,15 @@ def get_two_pol_waveform_filter(outplus, outcross, template, **kwargs):
         fft(hp.astype(real_same_precision_as(hp_tilde)), hp_tilde)
         fft(hc.astype(real_same_precision_as(hc_tilde)), hc_tilde)
         hp_tilde.length_in_time = tmplt_length
-        hp_tilde.chirp_length = tChirp
+        hp_tilde.chirp_length = t_chirp
         hc_tilde.length_in_time = tmplt_length
-        hc_tilde.chirp_length = tChirp
+        hc_tilde.chirp_length = t_chirp
         return hp_tilde, hc_tilde
-    raise ValueError("Approximant %s not available" % (input_params["approximant"]))
+    raise ValueError(f"Approximant {input_params['approximant']} not available")
 
 
 def waveform_norm_exists(approximant):
-    if approximant in _filter_norms:
-        return True
-    return False
+    return approximant in _filter_norms
 
 
 def get_template_amplitude_norm(template=None, **kwargs):

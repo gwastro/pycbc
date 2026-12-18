@@ -6,12 +6,13 @@ Create a workflow for adding compressed waveforms to a template bank
 import argparse
 import logging
 import os
-import socket
 import sys
 
 import pycbc
 import pycbc.workflow as wf
-from pycbc.results import layout, save_fig_with_metadata
+from pycbc.results import layout, save_fig_with_metadata, save_workflow_log
+
+logger = logging.getLogger(__name__)
 
 
 def finalize(container, workflow, finalize_workflow):
@@ -40,7 +41,10 @@ def finalize(container, workflow, finalize_workflow):
         extension=".html",
         directory=rdir["workflow"],
     )
-    dashboard_str = """<center><p style="font-size:20px"><b><a href="PEGASUS_DASHBOARD_URL" target="_blank">Pegasus Dashboard Page</a></b></p></center>"""
+    dashboard_str = (
+        '<center><p style="font-size:20px"><b><a href="PEGASUS_DASHBOARD_URL" '
+        'target="_blank">Pegasus Dashboard Page</a></b></p></center>'
+    )
     kwds = {
         "title": "Pegasus Dashboard",
         "caption": "Link to Pegasus Dashboard",
@@ -57,24 +61,13 @@ def finalize(container, workflow, finalize_workflow):
 
     container.save()
 
-    logging.info("Written dax.")
+    logger.info("Written dax.")
 
     # Close the log and flush to the html file
     logging.shutdown()
-    with open(wf_log_file.storage_path) as logfile:
-        logdata = logfile.read()
-    log_str = """
-    <p>Workflow generation script created workflow in output directory: %s</p>
-    <p>Workflow name is: %s</p>
-    <p>Workflow generation script run on host: %s</p>
-    <pre>%s</pre>
-    """ % (os.getcwd(), args.workflow_name, socket.gethostname(), logdata)
-    kwds = {
-        "title": "Workflow Generation Log",
-        "caption": "Log of the workflow script %s" % sys.argv[0],
-        "cmd": " ".join(sys.argv),
-    }
-    save_fig_with_metadata(log_str, log_file_html.storage_path, **kwds)
+    save_workflow_log(
+        wf_log_file.storage_path, log_file_html.storage_path, args.workflow_name
+    )
 
     # Add the command line used to a specific file
     args_to_output = [sys.argv[0]]
@@ -135,7 +128,7 @@ wf_log_file = wf.File(
 )
 
 pycbc.init_logging(args.verbose, default_level=1, to_file=wf_log_file.storage_path)
-logging.info("Created log file %s" % wf_log_file.storage_path)
+logger.info("Created log file %s", wf_log_file.storage_path)
 
 # Setup the workflow with the bank input file,
 # this will do the job to convert from e.g. xml to hdf as well

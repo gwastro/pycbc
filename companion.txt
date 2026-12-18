@@ -11,7 +11,6 @@ nautilus-sampler
 cpnest
 pymultinest
 ultranest
-ptemcee @ https://github.com/willvousden/ptemcee/archive/master.tar.gz
 eryn>=1.2.6
 # Force the cpu-only version of PyTorch
 --extra-index-url https://download.pytorch.org/whl/cpu
@@ -25,6 +24,5 @@ setproctitle
 # Needed for `population_models` module
 sympy>=1.9
 
-# Needed for KDE trigger statistics
-awkde @ git+https://github.com/mennthor/awkde.git@5b601fe4d92229d5deb8737fd121dce193bac552
+# Needed for KDE trigger statistics (see also awkde in companion-unpackaged.txt)
 scikit-learn

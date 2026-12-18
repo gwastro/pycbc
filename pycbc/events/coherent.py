@@ -32,7 +32,7 @@ import numpy as np
 
 from .eventmgr_cython import get_coinc_indexes_cython_twodet_twocoinc
 
-logger = logging.getLogger("pycbc.events.coherent")
+logger = logging.getLogger(__name__)
 
 
 def get_coinc_indexes(idx_dict, time_delay_idx, min_nifos, wraparound_dict):
@@ -84,7 +84,7 @@ def get_coinc_indexes(idx_dict, time_delay_idx, min_nifos, wraparound_dict):
         )
         return outarr[:num_idxs]
     coinc_list = np.array([], dtype=int)
-    for ifo in idx_dict.keys():
+    for ifo in idx_dict:
         # Create list of indexes above single detector threshold, in geocent
         # time (-time_delay_idx[ifo] applies the time delay for the specific
         # detector). The periodic boundary condition of time slides is
@@ -104,8 +104,7 @@ def get_coinc_indexes(idx_dict, time_delay_idx, min_nifos, wraparound_dict):
     counts = np.unique(coinc_list, return_counts=True)
     if len(idx_dict) == 1:
         return counts[0]
-    coinc_idx = counts[0][counts[1] > min_nifos - 1]
-    return coinc_idx
+    return counts[0][counts[1] > min_nifos - 1]
 
 
 def get_coinc_triggers(snrs, idx, t_delay_idx):
@@ -132,8 +131,7 @@ def get_coinc_triggers(snrs, idx, t_delay_idx):
     """
     # loops through snrs
     # %len(snrs[ifo]) was included as part of a wrap-around solution
-    coincs = {ifo: snrs[ifo][(idx + t_delay_idx[ifo]) % len(snrs[ifo])] for ifo in snrs}
-    return coincs
+    return {ifo: snrs[ifo][(idx + t_delay_idx[ifo]) % len(snrs[ifo])] for ifo in snrs}
 
 
 def coincident_snr(snr_dict, index, threshold, time_delay_idx):
@@ -169,7 +167,7 @@ def coincident_snr(snr_dict, index, threshold, time_delay_idx):
     # Restrict the snr timeseries to just the interesting points
     coinc_triggers = get_coinc_triggers(snr_dict, index, time_delay_idx)
     # Calculate the coincident snr
-    snr_array = np.array([coinc_triggers[ifo] for ifo in coinc_triggers.keys()])
+    snr_array = np.array([coinc_triggers[ifo] for ifo in coinc_triggers])
     rho_coinc = abs(np.sqrt(np.sum(snr_array * snr_array.conj(), axis=0)))
     # Apply threshold
     thresh_indexes = rho_coinc > threshold
@@ -287,7 +285,7 @@ def coherent_snr(snr_triggers, index, threshold, projection_matrix, coinc_snr=No
     coinc_snr = [] if coinc_snr is None else coinc_snr
     if len(coinc_snr) != 0:
         coinc_snr = coinc_snr[above]
-    snrv = {ifo: snr_triggers[ifo][above] for ifo in snr_triggers.keys()}
+    snrv = {ifo: snr_triggers[ifo][above] for ifo in snr_triggers}
     rho_coh = rho_coh[above]
     return rho_coh, index, snrv, coinc_snr
 
@@ -324,8 +322,7 @@ def network_chisq(chisq, chisq_dof, snr_dict):
     }
     coinc_snr2 = sum(snr2.values())
     snr2_ratio = {ifo: snr2[ifo] / coinc_snr2 for ifo in ifos}
-    net_chisq = sum([chisq_per_dof[ifo] * snr2_ratio[ifo] for ifo in ifos])
-    return net_chisq
+    return sum([chisq_per_dof[ifo] * snr2_ratio[ifo] for ifo in ifos])
 
 
 def null_snr(
@@ -438,8 +435,7 @@ def reweight_snr_by_null(
         1 + null - (null_min - 1) - (coherent - null_step) * null_grad,
         1 + null - (null_min - 1),
     )
-    rw_snr = np.where(downweight, network_snr / rw_fac, network_snr)
-    return rw_snr
+    return np.where(downweight, network_snr / rw_fac, network_snr)
 
 
 def reweightedsnr_cut(rw_snr, rw_snr_threshold):

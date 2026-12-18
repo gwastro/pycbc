@@ -9,6 +9,7 @@ __prog__ = "pycbc_get_ffinal"
 __author__ = "Collin Capano <collin.capano@ligo.org>"
 
 import argparse
+import logging
 import sys
 
 import numpy
@@ -17,6 +18,8 @@ from igwn_ligolw import utils as ligolw_utils
 
 import pycbc
 from pycbc import waveform
+
+logger = logging.getLogger(__name__)
 
 appx_options = waveform.td_approximants() + waveform.fd_approximants()
 
@@ -38,9 +41,9 @@ parser.add_argument(
     required=True,
     help=(
         "What approximant to use to generate the "
-        "waveform(s). Options are: TD approximants: %s."
-        % ", ".join(waveform.td_approximants())
-        + ". FD approximants: %s." % ", ".join(waveform.fd_approximants())
+        "waveform(s). Options are: TD approximants: "
+        f"{', '.join(waveform.td_approximants())}."
+        f". FD approximants: {', '.join(waveform.fd_approximants())}."
     ),
     choices=appx_options,
 )
@@ -163,8 +166,8 @@ else:
 if fd_approx and opts.segment_length is None:
     raise ValueError("FD approximants require a segment-length")
 seg_length = opts.segment_length
-wFmin = opts.f_min
-if not fd_approx and wFmin >= min_sample_rate / 2.0:
+f_min = opts.f_min
+if not fd_approx and f_min >= min_sample_rate / 2.0:
     raise ValueError("f-min must be < half the sample-rate")
 phi0 = 0.0
 
@@ -194,24 +197,19 @@ else:
     tmplt = dict([[arg, getattr(opts, arg)] for arg in tmplt_args])
     sngl_insp_table = [tmplt]
 
-if opts.verbose and infile is not None:
-    print("Cycling over templates...", file=sys.stdout)
+if infile is not None:
+    logger.info("Cycling over templates...")
 
 for cache_id, tmplt in enumerate(sngl_insp_table):
-    if opts.verbose and infile is not None:
-        print(
-            "Template %i/%i\r" % (cache_id + 1, len(sngl_insp_table)),
-            end=" ",
-            file=sys.stdout,
-        )
-        sys.stdout.flush()
+    if infile is not None:
+        logger.debug("Template %d/%d", cache_id + 1, len(sngl_insp_table))
 
     if fd_approx:
         if infile is None:
             hplus, hcross = waveform.get_fd_waveform(
                 approximant=opts.approximant,
                 delta_f=1.0 / seg_length,
-                f_lower=wFmin,
+                f_lower=f_min,
                 **tmplt,
             )
         else:
@@ -219,7 +217,7 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
                 template=tmplt,
                 approximant=opts.approximant,
                 delta_f=1.0 / seg_length,
-                f_lower=wFmin,
+                f_lower=f_min,
             )
 
         freq = hplus.delta_f * numpy.nonzero(abs(hplus.data))[0][-1]
@@ -234,7 +232,7 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
                     hplus, hcross = waveform.get_td_waveform(
                         approximant=opts.approximant,
                         delta_t=1.0 / sample_rate,
-                        f_lower=wFmin,
+                        f_lower=f_min,
                         **tmplt,
                     )
                 else:
@@ -242,16 +240,16 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
                         template=tmplt,
                         approximant=opts.approximant,
                         delta_t=1.0 / sample_rate,
-                        f_lower=wFmin,
+                        f_lower=f_min,
                     )
                 # success break
                 success = True
-            except:
+            except Exception as err:
                 sample_rate *= 2
                 if sample_rate > max_sample_rate:
-                    err_msg = "Unable to generate template %i;" % (cache_id)
+                    err_msg = f"Unable to generate template {cache_id};"
                     err_msg += " try increasing max sample rate"
-                    raise ValueError(err_msg)
+                    raise ValueError(err_msg) from err
 
         # Remove possible zero padding at the end of the waveforms
         amp = hplus**2 + hcross**2
@@ -263,9 +261,9 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
         freq = waveform.frequency_from_polarizations(hplus, hcross).max()
 
     if infile is None:
-        print("f Final: %f Hz" % (freq), file=sys.stdout)
+        print(f"f Final: {freq:f} Hz", file=sys.stdout)  # noqa: T201
         if not fd_approx:
-            print("Duration: %f s" % (hplus.duration), file=sys.stdout)
+            print(f"Duration: {hplus.duration:f} s", file=sys.stdout)  # noqa: T201
     else:
         sngl_insp_table[cache_id].f_final = freq
 
@@ -273,13 +271,10 @@ for cache_id, tmplt in enumerate(sngl_insp_table):
             sngl_insp_table[cache_id].template_duration = hplus.duration
 
 if infile is not None:
-    if opts.verbose:
-        print("\nWriting output file...", file=sys.stdout)
-        sys.stdout.flush()
+    logger.info("Writing output file...")
 
     # write the xml file
     ligolw_utils.write_filename(xmldoc, outfile, gz=outfile.endswith(".gz"))
 
-    if opts.verbose:
-        print("Finished!", file=sys.stdout)
+    logger.info("Finished!")
 sys.exit(0)

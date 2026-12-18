@@ -26,14 +26,14 @@
 
 import numpy
 
+from pycbc.constants import C_SI, G_SI, MSUN_SI, PC_SI
+from pycbc.conversions import get_lm_f0tau_allmodes
 from pycbc.libutils import import_optional
+from pycbc.types import FrequencySeries, TimeSeries, complex128, float64, zeros
+from pycbc.waveform.waveform import get_obj_attrs
 
 pykerr = import_optional("pykerr")
 lal = import_optional("lal")
-from pycbc.constants import C_SI, G_SI, MSUN_SI, PC_SI
-from pycbc.conversions import get_lm_f0tau_allmodes
-from pycbc.types import FrequencySeries, TimeSeries, complex128, float64, zeros
-from pycbc.waveform.waveform import get_obj_attrs
 
 qnm_required_args = ["f_0", "tau", "amp", "phi"]
 mass_spin_required_args = ["final_mass", "final_spin", "lmns", "inclination"]
@@ -99,7 +99,7 @@ def format_lmns(lmns):
     elif isinstance(lmns, list):
         pass
     else:
-        raise ValueError(
+        raise TypeError(
             "Format of parameter lmns not recognized. See "
             "approximant documentation for more info."
         )
@@ -108,10 +108,6 @@ def format_lmns(lmns):
     # Cycle over the lmns to ensure that we get back a list of strings that
     # are three digits long, and that nmodes!=0
     for lmn in lmns:
-        # The following line is to be used with Python3 if the lmns are stored
-        # as a list of strings in the HDF files and the workflow converts that
-        # to a string
-        # lmn = lmn.strip(" b'")
         # Try to convert to int and then str, to ensure the right format
         lmn = str(int(lmn))
         if len(lmn) != 3:
@@ -165,10 +161,10 @@ def lm_amps_phases(**kwargs):
         try:
             ref_amp = kwargs.pop(ref_amp)
             amps[ref_mode] = ref_amp
-        except KeyError:
+        except KeyError as err:
             raise ValueError(
                 f"Must provide an amplitude for the reference mode {ref_amp}"
-            )
+            ) from err
     else:
         ref_mode = None
     # Get amplitudes and phases of the modes
@@ -179,12 +175,12 @@ def lm_amps_phases(**kwargs):
             if mode != ref_mode:
                 try:
                     amps[mode] = kwargs["amp" + mode] * ref_amp
-                except KeyError:
-                    raise ValueError(f"amp{mode} is required")
+                except KeyError as err:
+                    raise ValueError(f"amp{mode} is required") from err
             try:
                 phis[mode] = kwargs["phi" + mode]
-            except KeyError:
-                raise ValueError(f"phi{mode} is required")
+            except KeyError as err:
+                raise ValueError(f"phi{mode} is required") from err
             dphis[mode] = kwargs.pop("dphi" + mode, ref_dphi)
             dbetas[mode] = kwargs.pop("dbeta" + mode, ref_dbeta)
     return amps, phis, dbetas, dphis
@@ -203,12 +199,12 @@ def lm_freqs_taus(**kwargs):
         for mode in overtones:
             try:
                 freqs[mode] = kwargs["f_" + mode]
-            except KeyError:
-                raise ValueError(f"f_{mode} is required")
+            except KeyError as err:
+                raise ValueError(f"f_{mode} is required") from err
             try:
                 taus[mode] = kwargs["tau_" + mode]
-            except KeyError:
-                raise ValueError(f"tau_{mode} is required")
+            except KeyError as err:
+                raise ValueError(f"tau_{mode} is required") from err
     return freqs, taus
 
 
@@ -292,7 +288,7 @@ def lm_tfinal(damping_times):
     """
     if isinstance(damping_times, dict):
         t_max = {}
-        for lmn in damping_times.keys():
+        for lmn in damping_times:
             t_max[lmn] = qnm_time_decay(damping_times[lmn], 1.0 / 1000)
         t_final = max(t_max.values())
     else:
@@ -308,19 +304,19 @@ def lm_deltat(freqs, damping_times):
     """
     if isinstance(freqs, dict) and isinstance(damping_times, dict):
         dt = {}
-        for lmn in freqs.keys():
+        for lmn in freqs:
             dt[lmn] = 1.0 / qnm_freq_decay(freqs[lmn], damping_times[lmn], 1.0 / 1000)
         delta_t = min(dt.values())
-    elif isinstance(freqs, dict) and not isinstance(damping_times, dict):
-        raise ValueError("Missing damping times.")
-    elif isinstance(damping_times, dict) and not isinstance(freqs, dict):
-        raise ValueError("Missing frequencies.")
+    elif isinstance(freqs, dict) or isinstance(damping_times, dict):
+        # only one of them is a dict
+        raise TypeError(
+            "freqs and damping_times must both be dicts (one entry per mode) "
+            "or both be single values"
+        )
     else:
         delta_t = 1.0 / qnm_freq_decay(freqs, damping_times, 1.0 / 1000)
 
-    delta_t = max(delta_t, min_dt)
-
-    return delta_t
+    return max(delta_t, min_dt)
 
 
 def lm_ffinal(freqs, damping_times):
@@ -330,17 +326,18 @@ def lm_ffinal(freqs, damping_times):
     """
     if isinstance(freqs, dict) and isinstance(damping_times, dict):
         f_max = {}
-        for lmn in freqs.keys():
+        for lmn in freqs:
             f_max[lmn] = qnm_freq_decay(freqs[lmn], damping_times[lmn], 1.0 / 1000)
         f_final = max(f_max.values())
-    elif isinstance(freqs, dict) and not isinstance(damping_times, dict):
-        raise ValueError("Missing damping times.")
-    elif isinstance(damping_times, dict) and not isinstance(freqs, dict):
-        raise ValueError("Missing frequencies.")
+    elif isinstance(freqs, dict) or isinstance(damping_times, dict):
+        # only one of them is a dict
+        raise TypeError(
+            "freqs and damping_times must both be dicts (one entry per mode) "
+            "or both be single values"
+        )
     else:
         f_final = qnm_freq_decay(freqs, damping_times, 1.0 / 1000)
-    f_final = min(f_final, max_freq)
-    return f_final
+    return min(f_final, max_freq)
 
 
 def lm_deltaf(damping_times):
@@ -351,7 +348,7 @@ def lm_deltaf(damping_times):
     """
     if isinstance(damping_times, dict):
         df = {}
-        for lmn in damping_times.keys():
+        for lmn in damping_times:
             df[lmn] = 1.0 / qnm_time_decay(damping_times[lmn], 1.0 / 1000)
         delta_f = min(df.values())
     else:
@@ -409,7 +406,7 @@ def fd_output_vector(freqs, damping_times, delta_f=None, f_final=None):
 
 def spher_harms(
     harmonics="spherical",
-    l=None,
+    l=None,  # noqa: E741
     m=None,
     n=0,
     inclination=0.0,
@@ -486,7 +483,7 @@ def spher_harms(
     return xlm, xlnm
 
 
-def Kerr_factor(final_mass, distance):
+def kerr_factor(final_mass, distance):
     """
     Return the factor final_mass/distance (in dimensionless units) for Kerr
     ringdowns
@@ -509,7 +506,7 @@ def td_damped_sinusoid(
     amp,
     phi,
     times,
-    l=2,
+    l=2,  # noqa: E741
     m=2,
     n=0,
     inclination=0.0,
@@ -526,41 +523,38 @@ def td_damped_sinusoid(
     with central frequency f_0, damping time tau, amplitude amp and phase phi.
 
     This returns the plus and cross polarization of the QNM, defined as
-    :math:`h^{+,\times}_{l|m|n} = (\Re, \Im) \{ h_{l|m|n}(t)\right}`, where
+    :math:`h^{+}_{l|m|n} + i h^{\times}_{l|m|n} = h_{l|m|n}(t)`, i.e.,
+    :math:`h^{+}_{l|m|n} = \Re\left\{h_{l|m|n}(t)\right\}` and
+    :math:`h^{\times}_{l|m|n} = \Im\left\{h_{l|m|n}(t)\right\}`, where
 
     .. math::
 
-        h_{l|m|n}(t) &:= A_{lmn} X_{lmn}(\theta, \varphi)
-            e^{-t/\tau_{lmn} + i(2\pi f_{lmn}t + \phi_{lmn})} \\
-            & + A_{l-mn} X_{l-mn}(\theta, \varphi)
-            e^{-t/\tau_{lmn} - i(2\pi f_{lmn}t + \phi_{l-mn})}
+        h_{l|m|n}(t) &:= A^0_{lmn} e^{-t/\tau_{lmn}} \left[
+            X_{lmn}(\theta, \varphi) A^{(+)}_{lmn}
+            e^{i(2\pi f_{lmn} t + \phi_{lmn})} \right. \\
+            &\left. \qquad + X_{l-mn}(\theta, \varphi) A^{(-)}_{lmn}
+            e^{-i(2\pi f_{lmn} t + \phi_{lmn})} \right].
 
     Here, the :math:`X_{lmn}(\theta, \varphi)` are either the spherical or
     spheroidal harmonics, or an arbitrary complex number, depending on the
     input arguments. This uses the convention that the +/-m modes are
-    related to each other via  :math:`f_{l-mn} = -f_{lmn}` and
-    :math:`\tau_{l-mn} = \tau_{lmn}`. The amplitudes :math:`A_{l(-)mn}` and
-    phases :math:`\phi_{l(-)mn}` of the +/-m modes are related to each other
-    by:
+    related to each other via :math:`f_{l-mn} = -f_{lmn}` and
+    :math:`\tau_{l-mn} = \tau_{lmn}`. The relative amplitudes and phases of
+    the +/-m modes are given by:
 
     .. math::
 
-        \phi_{l-mn} = l\pi + \Delta \phi_{lmn} - \phi_{lmn}
-
-    and
-
-    .. math::
-
-        A_{lmn} &= A^0_{lmn} \sqrt{2} \cos(\pi/4 + \Delta \beta_{lmn})\\
-        A_{lmn} &= A^0_{lmn} \sqrt{2} \sin(\pi/4 +  \Delta \beta_{lmn}).
+        A^{(+)}_{lmn} &= \sqrt{2} \cos(\pi/4 + \Delta \beta_{lmn}), \\
+        A^{(-)}_{lmn} &= \sqrt{2} \sin(\pi/4 + \Delta \beta_{lmn})
+            e^{i(l\pi + \Delta \phi_{lmn})}.
 
     Here, :math:`A^0_{lmn}` is an overall fiducial amplitude (set by the
-    ``amp``) parameter, and
+    ``amp`` parameter), and
 
     .. math::
 
-        \Delta \beta_{lmn} &\in [-pi/4, pi/4], \\
-        \Delta \phi_{lmn}  &\in (-pi, pi)
+        \Delta \beta_{lmn} &\in [-\pi/4, \pi/4), \\
+        \Delta \phi_{lmn} &\in [-\pi, \pi)
 
     are parameters that define the deviation from circular polarization.
     Circular polarization occurs when both :math:`\Delta \beta_{lmn}` and
@@ -669,7 +663,7 @@ def fd_damped_sinusoid(
     phi,
     freqs,
     t_0=0.0,
-    l=2,
+    l=2,  # noqa: E741
     m=2,
     n=0,
     inclination=0.0,
@@ -771,11 +765,11 @@ def fd_damped_sinusoid(
     if t_0 != 0:
         time_shift = numpy.exp(-1j * two_pi * freqs * t_0)
         norm *= time_shift
-    A1 = 1 + 2j * pi * freqs * tau
-    A2 = two_pi * f_0 * tau
+    a1 = 1 + 2j * pi * freqs * tau
+    a2 = two_pi * f_0 * tau
     # Analytical expression for the Fourier transform of the ringdown
-    hptilde = norm * xp * (A1 * numpy.cos(phi) - A2 * numpy.sin(phi))
-    hctilde = norm * xc * (A1 * numpy.sin(phi) + A2 * numpy.cos(phi))
+    hptilde = norm * xp * (a1 * numpy.cos(phi) - a2 * numpy.sin(phi))
+    hctilde = norm * xc * (a1 * numpy.sin(phi) + a2 * numpy.cos(phi))
     return hptilde, hctilde
 
 
@@ -827,10 +821,7 @@ def multimode_base(input_params, domain, freq_tau_approximant=False, sum_modes=T
     except KeyError:
         harmonics = "spherical"
     # we'll need the final spin for spheroidal harmonics
-    if harmonics == "spheroidal":
-        final_spin = input_params["final_spin"]
-    else:
-        final_spin = None
+    final_spin = input_params["final_spin"] if harmonics == "spheroidal" else None
     # add inclination and azimuthal if they aren't provided
     if "inclination" not in input_params:
         input_params["inclination"] = 0.0
@@ -845,8 +836,8 @@ def multimode_base(input_params, domain, freq_tau_approximant=False, sum_modes=T
             input_params["final_mass"], input_params["final_spin"], input_params["lmns"]
         )
         norm = (
-            Kerr_factor(input_params["final_mass"], input_params["distance"])
-            if "distance" in input_params.keys()
+            kerr_factor(input_params["final_mass"], input_params["distance"])
+            if "distance" in input_params
             else 1.0
         )
         for mode, freq in freqs.items():

@@ -2,9 +2,16 @@
 
 
 __prog__ = "pycbc_randr_by_snr"
-__author__ = "Collin Capano <collin.capano@ligo.org>, Miriam Cabero Mueller <miriam.cabero@ligo.org>"
-__description__ = "Resets the distance distribution in a sim_inspiral table based on desired SNR. The SNRs are chosen randomly from a given range."
+__author__ = (
+    "Collin Capano <collin.capano@ligo.org>, "
+    "Miriam Cabero Mueller <miriam.cabero@ligo.org>"
+)
+__description__ = (
+    "Resets the distance distribution in a sim_inspiral table based "
+    "on desired SNR. The SNRs are chosen randomly from a given range."
+)
 
+import logging
 import sys
 import time
 from argparse import ArgumentParser
@@ -17,22 +24,24 @@ from scipy import special, stats
 import pycbc
 from pycbc.io.ligolw import LIGOLWContentHandler
 
+logger = logging.getLogger(__name__)
 
-def r_uniform_in_volume(r1, r2, N):
-    xi = numpy.random.uniform(0.0, 1.0, size=N)
+
+def r_uniform_in_volume(r1, r2, n):
+    xi = numpy.random.uniform(0.0, 1.0, size=n)
     return (xi * r2**3.0 + (1.0 - xi) * r1**3.0) ** (1.0 / 3)
 
 
-def r_uniform_in_distance(r1, r2, N):
-    return numpy.random.uniform(r1, r2, size=N)
+def r_uniform_in_distance(r1, r2, n):
+    return numpy.random.uniform(r1, r2, size=n)
 
 
-def r_uniform_in_logdist(r1, r2, N):
-    return r1 * (r2 / r1) ** numpy.random.uniform(0.0, 1.0, size=N)
+def r_uniform_in_logdist(r1, r2, n):
+    return r1 * (r2 / r1) ** numpy.random.uniform(0.0, 1.0, size=n)
 
 
-def r_beta_distribution(rmax, alpha, beta, N=1):
-    return rmax * stats.beta.rvs(alpha, beta, size=N)
+def r_beta_distribution(rmax, alpha, beta, n=1):
+    return rmax * stats.beta.rvs(alpha, beta, size=n)
 
 
 def beta_weight(r, rmax, alpha, beta):
@@ -58,7 +67,7 @@ def get_weights(distribution, r, r1, r2):
         min_vol = (4.0 / 3) * numpy.pi * r1**3.0
         weight = 4.0 * numpy.pi * r**3.0 * numpy.log(r2 / r1)
     else:
-        raise ValueError("unrecognized distribution %s" % (distribution))
+        raise ValueError(f"unrecognized distribution {distribution}")
     return min_vol, weight
 
 
@@ -140,15 +149,15 @@ if opts.distribution in ["volume", "distance", "logdist"]:
 elif opts.distribution.startswith("beta"):
     try:
         distribution, params = opts.distribution.split(":")
-    except ValueError:
+    except ValueError as err:
         raise ValueError(
             "beta distribution requires an a and b to be "
             "provided; e.g., 'beta:3,2'; see help"
-        )
+        ) from err
     try:
         alpha, beta = map(float, params.split(","))
-    except ValueError:
-        raise ValueError("beta distribution not formatted correctly; see help")
+    except ValueError as err:
+        raise ValueError("beta distribution not formatted correctly; see help") from err
 else:
     raise ValueError("unrecognized distribution; see help")
 
@@ -187,8 +196,7 @@ numpy.random.seed(opts.seed)
 
 
 # cycle over the injections, calculating results for each
-if opts.verbose:
-    print("Cycling over injections...", file=sys.stdout)
+logger.info("Cycling over injections...")
 
 # Read in input file
 xmldoc = ligolw_utils.load_filename(
@@ -199,9 +207,7 @@ injections = tabletype.get_table(xmldoc)
 
 
 for ii, inj in enumerate(injections):
-    if opts.verbose:
-        print("Injection %i\r" % (ii + 1), end=" ", file=sys.stdout)
-        sys.stdout.flush()
+    logger.debug("Injection %d", ii + 1)
 
     # calculate the sigmas in each ifo
     sigmas = numpy.array([getattr(inj, col) for col in opts.snr_columns]) * inj.distance
@@ -230,7 +236,7 @@ for ii, inj in enumerate(injections):
         distance = r_beta_distribution(max_dist, alpha, beta, 1)[0]
     else:
         raise ValueError(
-            "unrecognized distribution %s; " % (distribution), "see --help for options"
+            f"unrecognized distribution {distribution}; ", "see --help for options"
         )
 
     # scale by chirp distance if desired
@@ -247,11 +253,6 @@ for ii, inj in enumerate(injections):
     for kk in range(nzidx.size):
         setattr(inj, opts.snr_columns[nzidx[kk]], sigmas[kk] / inj.distance)
 
-if opts.verbose:
-    print(file=sys.stdout)
-    sys.stdout.flush()
-
 ligolw_utils.write_filename(xmldoc, opts.output_file, compress="auto")
-if opts.verbose:
-    print("Finished!", file=sys.stdout)
+logger.info("Finished!")
 sys.exit(0)

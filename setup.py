@@ -28,11 +28,12 @@ from setuptools import Command, Extension, find_packages, setup
 from setuptools.command.build_ext import build_ext as _build_ext
 
 requires = []
-setup_requires = ["numpy>=1.16.0"]
-install_requires = setup_requires + [
+setup_requires = ["numpy>=2.0.0"]
+install_requires = [
+    *setup_requires,
     "cython>=0.29",
-    "numpy>=1.16.0,!=1.19.0,!=2.2.2",
-    "scipy>=0.16.0,<1.17.0",
+    "numpy>=2.0.0,!=2.2.2",
+    "scipy>=0.16.0",
     "astropy>=2.0.3,!=4.2.1,!=4.0.5",
     "matplotlib>=1.5.1",
     "mpld3>=0.3",
@@ -47,7 +48,7 @@ install_requires = setup_requires + [
     "pegasus-wms.api >= 5.1.1",
     "igwn-ligolw >= 2.1.0",
     "igwn-segments",
-    "lalsuite!=7.2",
+    "lalsuite!=7.2,!=8.0.0",
     "lscsoft-glue>=1.59.3",
     "pykerr",
 ]
@@ -70,7 +71,7 @@ def find_files(dirname, relpath=None):
     return [os.path.relpath(path, relpath) for path in items]
 
 
-class cbuild_ext(_build_ext):
+class CBuildExt(_build_ext):
     def run(self):
         # At this point we can be sure pip has already installed numpy
         import numpy
@@ -88,16 +89,16 @@ def get_version_info():
     """Get VCS info and write version info to version.py."""
     from pycbc import _version_helper
 
-    class vdummy:
+    class VersionDummy:
         def __getattr__(self, attr):
             return ""
 
     # If this is a pycbc git repo always populate version information using GIT
     try:
         vinfo = _version_helper.generate_git_version_info()
-    except:
-        vinfo = vdummy()
-        vinfo.version = "2.12.dev1"
+    except Exception:  # noqa: BLE001
+        vinfo = VersionDummy()
+        vinfo.version = "2.13.dev1"
         vinfo.release = False
 
     version_script = f"""# coding: utf-8
@@ -136,7 +137,7 @@ from pycbc._version import *
     return version.version
 
 
-class build_docs(Command):
+class BuildDocs(Command):
     user_options = []
     description = "Build the documentation pages"
 
@@ -153,10 +154,10 @@ class build_docs(Command):
             "sphinx-apidoc -o ./ -f -A 'PyCBC dev team' -V '0.1' ../pycbc "
             "&& make html"
         )
-        subprocess.check_call(cmd, stderr=subprocess.STDOUT, shell=True)
+        subprocess.check_call(cmd, stderr=subprocess.STDOUT, shell=True)  # noqa: S602
 
 
-class build_gh_pages(Command):
+class BuildGhPages(Command):
     user_options = []
     description = "Build the documentation pages for GitHub"
 
@@ -175,13 +176,13 @@ class build_gh_pages(Command):
             "sphinx-apidoc -o ./ -f -A 'PyCBC dev team' -V '0.1' ../pycbc "
             "&& make html"
         )
-        subprocess.check_call(cmd, stderr=subprocess.STDOUT, shell=True)
+        subprocess.check_call(cmd, stderr=subprocess.STDOUT, shell=True)  # noqa: S602
 
 
 cmdclass = {
-    "build_docs": build_docs,
-    "build_gh_pages": build_gh_pages,
-    "build_ext": cbuild_ext,
+    "build_docs": BuildDocs,
+    "build_gh_pages": BuildGhPages,
+    "build_ext": CBuildExt,
 }
 
 extras_require = {
@@ -190,7 +191,6 @@ extras_require = {
         "scikit-cuda",
     ],
     "igwn": [
-        "ciecplib>=0.7.0",
     ],
 }
 
@@ -206,8 +206,10 @@ def get_reqs_from_file(filename):
     return reqs
 
 
-extras_require["test"] = get_reqs_from_file("requirements.txt") + get_reqs_from_file(
-    "companion.txt"
+extras_require["test"] = (
+    get_reqs_from_file("requirements.txt")
+    + get_reqs_from_file("companion.txt")
+    + ["coverage"]
 )
 
 # do the actual work of building the package
@@ -239,7 +241,7 @@ cython_link_args = []
 # disable openmp builds on MacOSX. Optimization should never really be a
 # concern on that OS, and this line can be commented out if needed anyway.
 # Mac's also alias gcc and can run into troubles getting libc correctly
-if not sys.platform == "darwin":
+if sys.platform != "darwin":
     cython_compile_args += ["-fopenmp"]
     cython_link_args += ["-fopenmp"]
 else:
@@ -260,11 +262,15 @@ for name in cythonext:
     )
     ext.append(e)
 
+with open("README.md") as fp:
+    long_description = fp.read()
+
 setup(
     name="PyCBC",
     version=VERSION,
-    description="Core library to analyze gravitational-wave data, find signals, and study their parameters.",
-    long_description=open("README.md").read(),
+    description="Core library to analyze gravitational-wave "
+    "data, find signals, and study their parameters.",
+    long_description=long_description,
     long_description_content_type="text/markdown",
     author="The PyCBC team",
     author_email="alex.nitz@gmail.org",

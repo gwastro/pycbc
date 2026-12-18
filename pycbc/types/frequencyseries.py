@@ -56,10 +56,11 @@ class FrequencySeries(Array):
         if delta_f is None:
             try:
                 delta_f = initial_array.delta_f
-            except AttributeError:
+            except AttributeError as err:
                 raise TypeError(
-                    "must provide either an initial_array with a delta_f attribute, or a value for delta_f"
-                )
+                    "must provide either an initial_array with "
+                    "a delta_f attribute, or a value for delta_f"
+                ) from err
         if not delta_f > 0:
             raise ValueError("delta_f must be a positive number")
 
@@ -74,8 +75,8 @@ class FrequencySeries(Array):
         if isinstance(other, FrequencySeries):
             try:
                 _numpy.testing.assert_almost_equal(other._delta_f, self._delta_f)
-            except:
-                raise ValueError("different delta_f")
+            except AssertionError as err:
+                raise ValueError("different delta_f") from err
             # consistency of _epoch is not required because we may want
             # to combine frequency series estimated at different times
             # (e.g. PSD estimation)
@@ -192,6 +193,9 @@ class FrequencySeries(Array):
         if super().__eq__(other):
             return self._epoch == other._epoch and self._delta_f == other._delta_f
         return False
+
+    # Defining __eq__ makes instances unhashable; make that explicit
+    __hash__ = None
 
     def almost_equal_elem(self, other, tol, relative=True, dtol=0.0):
         """
@@ -419,7 +423,7 @@ class FrequencySeries(Array):
             # non-zero value < flow.
             data_lal = output.data.data
             first_idx = _numpy.argmax(data_lal > 0)
-            if not first_idx == 0:
+            if first_idx != 0:
                 data_lal[:first_idx] = data_lal[first_idx]
             psddict = {ifo: output}
             utils.write_filename(make_psd_xmldoc(psddict), path, compress="auto")
@@ -476,9 +480,9 @@ class FrequencySeries(Array):
 
         if flen < len(self):
             raise ValueError(
-                "The value of delta_t (%s) would be "
+                f"The value of delta_t ({delta_t}) would be "
                 "undersampled. Maximum delta_t "
-                "is %s." % (delta_t, nat_delta_t)
+                f"is {nat_delta_t}."
             )
         if not delta_t:
             tmp = self
@@ -589,12 +593,12 @@ class FrequencySeries(Array):
         from matplotlib import pyplot
 
         if self.kind == "real":
-            plot = pyplot.plot(self.sample_frequencies, self, **kwds)
-            return plot
+            return pyplot.plot(self.sample_frequencies, self, **kwds)
         if self.kind == "complex":
             plot1 = pyplot.plot(self.sample_frequencies, self.real(), **kwds)
             plot2 = pyplot.plot(self.sample_frequencies, self.imag(), **kwds)
             return plot1, plot2
+        return None
 
 
 def load_frequencyseries(path, group=None):
@@ -642,9 +646,8 @@ def load_frequencyseries(path, group=None):
         with h5py.File(path, "r") as f:
             data = f[key][:]
             delta_f = f[key].attrs["delta_f"]
-            epoch = f[key].attrs["epoch"] if "epoch" in f[key].attrs else None
-            series = FrequencySeries(data, delta_f=delta_f, epoch=epoch)
-        return series
+            epoch = f[key].attrs.get("epoch")
+            return FrequencySeries(data, delta_f=delta_f, epoch=epoch)
     else:
         raise ValueError("Path must end with .npy, .hdf, or .txt")
 
@@ -657,7 +660,6 @@ def load_frequencyseries(path, group=None):
         )
 
     raise ValueError(
-        "File has %s dimensions, cannot convert to FrequencySeries, \
+        f"File has {data.ndim} dimensions, cannot convert to FrequencySeries, \
                       must be 2 (real) or 3 (complex)"
-        % data.ndim
     )

@@ -29,6 +29,8 @@ from .refine import RefineSampler
 from .snowline import SnowlineSampler
 from .ultranest import UltranestSampler
 
+logger = logging.getLogger(__name__)
+
 # list of available samplers
 samplers = {
     cls.name: cls
@@ -117,16 +119,31 @@ def load_from_config(cp, model, **kwargs):
 
     """
     if len(model.variable_params) == 0:
-        logging.info("No variable params, so assuming Dummy Sampler")
+        logger.info("No variable params, so assuming Dummy Sampler")
         return DummySampler.from_config(cp, model, **kwargs)
 
     name = cp.get("sampler", "name")
     try:
         return samplers[name].from_config(cp, model, **kwargs)
-    except KeyError:
+    except KeyError as err:
         raise ImportError(
             f"No available sampler named {name}. Please check "
             "if the name is correct or the required package "
             "for this sampler is installed correctly. "
             f"Available samplers: {', '.join(list(samplers.keys()))}"
-        )
+        ) from err
+
+
+__all__ = [
+    "DummySampler",
+    "GameSampler",
+    "MultinestSampler",
+    "NautilusSampler",
+    "RefineSampler",
+    "SnowlineSampler",
+    "UltranestSampler",
+    "create_new_output_file",
+    "initial_dist_from_config",
+    "load_from_config",
+    "samplers",
+]

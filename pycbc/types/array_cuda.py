@@ -55,8 +55,8 @@ def icumsum(vec):
 
 @context_dependent_memoize
 def call_prepare(self, sz, allocator):
-    MAX_BLOCK_COUNT = 1024
-    SMALL_SEQ_COUNT = 4
+    MAX_BLOCK_COUNT = 1024  # noqa: N806
+    SMALL_SEQ_COUNT = 4  # noqa: N806
 
     if sz <= self.block_size * SMALL_SEQ_COUNT * MAX_BLOCK_COUNT:
         total_block_size = SMALL_SEQ_COUNT * self.block_size
@@ -108,9 +108,7 @@ class LowerLatencyReductionKernel(ReductionKernel):
 
     def __call__(self, *args, **kwargs):
         f = self.stage1_func
-        s1_invocation_args = []
-        for arg in args:
-            s1_invocation_args.append(arg.gpudata)
+        s1_invocation_args = [arg.gpudata for arg in args]
         sz = args[0].size
 
         result, block_count, seq_count, grid_size, block_size = call_prepare(
@@ -121,7 +119,7 @@ class LowerLatencyReductionKernel(ReductionKernel):
             grid_size,
             block_size,
             None,
-            *([result.gpudata] + s1_invocation_args + [seq_count, sz]),
+            *([result.gpudata, *s1_invocation_args, seq_count, sz]),
             shared_size=self.shared_size,
         )
 
@@ -138,9 +136,13 @@ class LowerLatencyReductionKernel(ReductionKernel):
                 block_size,
                 None,
                 *(
-                    [result.gpudata, result2.gpudata]
-                    + s1_invocation_args
-                    + [seq_count, sz]
+                    [
+                        result.gpudata,
+                        result2.gpudata,
+                        *s1_invocation_args,
+                        seq_count,
+                        sz,
+                    ]
                 ),
                 shared_size=self.shared_size,
             )
@@ -152,11 +154,7 @@ class LowerLatencyReductionKernel(ReductionKernel):
 @context_dependent_memoize
 def get_norm_kernel(dtype_x, dtype_out):
     return ElementwiseKernel(
-        "%(tp_x)s *x, %(tp_z)s *z"
-        % {
-            "tp_x": dtype_to_ctype(dtype_x),
-            "tp_z": dtype_to_ctype(dtype_out),
-        },
+        f"{dtype_to_ctype(dtype_x)} *x, {dtype_to_ctype(dtype_out)} *z",
         "z[i] = norm(x[i])",
         "normalize",
     )
@@ -182,19 +180,15 @@ def squared_norm(self):
 
 @context_dependent_memoize
 def get_weighted_inner_kernel(dtype_x, dtype_y, dtype_w, dtype_out):
-    if (dtype_x == np.complex64) or (dtype_x == np.complex128):
+    if dtype_x in (np.complex64, np.complex128):
         inner_map = "conj(x[i])*y[i]/w[i]"
     else:
         inner_map = "x[i]*y[i]/w[i]"
     return LowerLatencyReductionKernel(
         dtype_out,
         neutral="0",
-        arguments="%(tp_x)s *x, %(tp_y)s *y,  %(tp_w)s *w"
-        % {
-            "tp_x": dtype_to_ctype(dtype_x),
-            "tp_y": dtype_to_ctype(dtype_y),
-            "tp_w": dtype_to_ctype(dtype_w),
-        },
+        arguments=f"{dtype_to_ctype(dtype_x)} *x, {dtype_to_ctype(dtype_y)} *y,  "
+        f"{dtype_to_ctype(dtype_w)} *w",
         reduce_expr="a+b",
         map_expr=inner_map,
         name="weighted_inner",
@@ -203,18 +197,14 @@ def get_weighted_inner_kernel(dtype_x, dtype_y, dtype_w, dtype_out):
 
 @context_dependent_memoize
 def get_inner_kernel(dtype_x, dtype_y, dtype_out):
-    if (dtype_x == np.complex64) or (dtype_x == np.complex128):
+    if dtype_x in (np.complex64, np.complex128):
         inner_map = "conj(x[i])*y[i]"
     else:
         inner_map = "x[i]*y[i]"
     return LowerLatencyReductionKernel(
         dtype_out,
         neutral="0",
-        arguments="%(tp_x)s *x, %(tp_y)s *y"
-        % {
-            "tp_x": dtype_to_ctype(dtype_x),
-            "tp_y": dtype_to_ctype(dtype_y),
-        },
+        arguments=f"{dtype_to_ctype(dtype_x)} *x, {dtype_to_ctype(dtype_y)} *y",
         reduce_expr="a+b",
         map_expr=inner_map,
         name="inner",
@@ -247,15 +237,15 @@ maxloc_preamble = """
     struct MAXLOCN{
         TTYPE max;
         LTYPE   loc;
-        
+
         __device__
         MAXLOCN(){}
-        
+
         __device__
         MAXLOCN(MAXLOCN const &src): max(src.max), loc(src.loc){}
         __device__
         MAXLOCN(MAXLOCN const volatile &src): max(src.max), loc(src.loc){}
-        
+
         __device__
         MAXLOCN volatile &operator=( MAXLOCN const &src) volatile{
             max = src.max;
@@ -263,15 +253,15 @@ maxloc_preamble = """
             return *this;
         }
     };
-    
+
     __device__
     MAXLOCN maxloc_red(MAXLOCN a, MAXLOCN b){
         if (a.max > b.max)
             return a;
-        else 
-            return b;  
+        else
+            return b;
     }
-    
+
     __device__
     MAXLOCN maxloc_start(){
         MAXLOCN t;
@@ -279,7 +269,7 @@ maxloc_preamble = """
         t.loc=0;
         return t;
     }
-    
+
     __device__
     MAXLOCN maxloc_map(TTYPE val, LTYPE loc){
         MAXLOCN t;
@@ -461,9 +451,7 @@ def clear(self):
 
 
 def _scheme_matches_base_array(array):
-    if isinstance(array, pycuda.gpuarray.GPUArray):
-        return True
-    return False
+    return isinstance(array, pycuda.gpuarray.GPUArray)
 
 
 def _copy_base_array(array):

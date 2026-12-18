@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import configparser as ConfigParser
+import configparser
 import glob
 import logging
 import os
@@ -11,6 +11,8 @@ from argparse import ArgumentParser
 from glue.pipeline import CondorDAG, CondorDAGJob, CondorDAGNode, CondorJob
 
 from pycbc import add_common_pycbc_options, init_logging
+
+logger = logging.getLogger(__name__)
 
 
 class BaseJob(CondorDAGJob, CondorJob):
@@ -60,7 +62,6 @@ class BanksimNode(CondorDAGNode):
 
         if gpu and gpu_postscript:
             self.set_retry(5)
-            mf = match_file + ".$(Process)"
             mf1 = match_file + ".0"
             mf2 = match_file + ".1"
             self.add_file_opt(
@@ -121,10 +122,10 @@ def mc_min_max_from_sorted_file(fname):
     doc = load_filename(fname, False, contenthandler=LIGOLWContentHandler)
     try:
         t = Table.get_table(doc, "sngl_inspiral")
-    except:
+    except ValueError:
         t = Table.get_table(doc, "sim_inspiral")
-    mc_max, et = mass1_mass2_to_mchirp_eta(t[0].mass1, t[0].mass2)
-    mc_min, et = mass1_mass2_to_mchirp_eta(t[-1].mass1, t[-1].mass2)
+    mc_max, _ = mass1_mass2_to_mchirp_eta(t[0].mass1, t[0].mass2)
+    mc_min, _ = mass1_mass2_to_mchirp_eta(t[-1].mass1, t[-1].mass2)
     return mc_min, mc_max
 
 
@@ -141,9 +142,7 @@ def check_outside_mchirp(bf, sf, w):
     mc_min, mc_max = bf_mchirps[bf]
     mc2_min, mc2_max = sf_mchirps[sf]
 
-    if (mc_min <= mc2_max * (1 + w)) and (mc_max * (1 + w) >= mc2_min):
-        return False
-    return True
+    return not ((mc_min <= mc2_max * (1 + w)) and (mc_max * (1 + w) >= mc2_min))
 
 
 parser = ArgumentParser()
@@ -154,7 +153,7 @@ options = parser.parse_args()
 # Default logging level is info: --verbose adds to this
 init_logging(options.verbose, default_level=1)
 
-confs = ConfigParser.ConfigParser()
+confs = configparser.ConfigParser()
 confs.read(options.config)
 
 banksim_prog = confs.get("executables", "banksim")
@@ -166,7 +165,8 @@ log_path = confs.get("workflow", "log-path")
 
 tempfile.tempdir = log_path
 tempfile.template = "banksim.dag.log."
-logfile = tempfile.mktemp()
+log_fd, logfile = tempfile.mkstemp()
+os.close(log_fd)
 
 mchirp_window = None
 if confs.has_option("banksim", "mchirp-window"):
@@ -182,19 +182,19 @@ try:
     gpu = confs.get("workflow", "use-gpus")
     if gpu is not None:
         gpu = True
-except:
+except configparser.Error:
     pass
 
 try:
     accounting_group = confs.get("workflow", "accounting-group")
-except:
+except configparser.Error:
     accounting_group = None
-    logging.warning(
+    logger.warning(
         "Warning: accounting-group not specified, LDG clusters may "
         "reject this workflow!"
     )
 
-logging.info("Making workspace directories")
+logger.info("Making workspace directories")
 mkdir("scripts")
 mkdir("bank")
 mkdir("match")
@@ -203,30 +203,32 @@ mkdir("match-part")
 mkdir("log")
 mkdir("plots")
 
-logging.info("Copying scripts")
+logger.info("Copying scripts")
 shutil.copy(banksim_prog, "scripts/pycbc_banksim")
-os.chmod("scripts/pycbc_banksim", 0o0777)
+os.chmod("scripts/pycbc_banksim", 0o0755)
 
-logging.info("Creating injection file")
+logger.info("Creating injection file")
 if confs.has_section("inspinj"):
-    logging.info("Using lalapps_inspinj to create injections")
+    logger.info("Using lalapps_inspinj to create injections")
     inj_str = "lalapps_inspinj " + get_ini_opts(confs, "inspinj") + "--output inj.xml"
-    os.system(inj_str)
+    os.system(inj_str)  # noqa: S605
 elif confs.has_section("external_injection"):
-    logging.info(
-        "Using external injection file. Please ensure the file is in sim_inspiral table (.xml) format."
+    logger.info(
+        "Using external injection file. Please ensure "
+        "the file is in sim_inspiral table (.xml) format."
     )
     inj_file_path = confs.get("external_injection", "inj-file")
     if inj_file_path == "inj.xml":
         pass
     else:
-        os.system(f"cp {inj_file_path} inj.xml")
+        shutil.copy(inj_file_path, "inj.xml")
 else:
     raise ValueError(
-        "Need to specify the injection method. Either provide [inspinj] section or [external_injection]"
+        "Need to specify the injection method. Either "
+        "provide [inspinj] section or [external_injection]"
     )
 
-logging.info("Splitting template bank")
+logger.info("Splitting template bank")
 subprocess.call(
     [
         "pycbc_splitbank",
@@ -240,7 +242,7 @@ subprocess.call(
     ]
 )
 
-logging.info("Splitting injection file")
+logger.info("Splitting injection file")
 subprocess.call(
     [
         "pycbc_splitbank",
@@ -257,84 +259,86 @@ subprocess.call(
 num_banks = len(glob.glob("bank/bank*"))
 num_injs = len(glob.glob("injection/injection*"))
 
-logging.info("Creating DAG")
-f = open("banksim.dag", "w")
+logger.info("Creating DAG")
+with open("banksim.dag", "w") as f:
+    do_count = 0
+    skip_count = 0
 
-do_count = 0
-skip_count = 0
+    dag = CondorDAG(logfile)
+    dag.set_dag_file("banksim")
 
-dag = CondorDAG(logfile)
-dag.set_dag_file("banksim")
+    bsjob = BaseJob(
+        "log",
+        "scripts/pycbc_banksim",
+        confs,
+        "banksim",
+        gpu=gpu,
+        accounting_group=accounting_group,
+    )
+    cjob = BaseJob(
+        "log",
+        "scripts/pycbc_banksim_match_combine",
+        None,
+        None,
+        accounting_group=accounting_group,
+    )
+    rjob = BaseJob(
+        "log",
+        "scripts/pycbc_banksim_collect_results",
+        None,
+        None,
+        accounting_group=accounting_group,
+    )
+    pjob = BaseJob(
+        "log",
+        "scripts/pycbc_banksim_plots",
+        None,
+        None,
+        accounting_group=accounting_group,
+    )
+    rnode = CondorDAGNode(rjob)
+    pnode = CondorDAGNode(pjob)
 
-bsjob = BaseJob(
-    "log",
-    "scripts/pycbc_banksim",
-    confs,
-    "banksim",
-    gpu=gpu,
-    accounting_group=accounting_group,
-)
-cjob = BaseJob(
-    "log",
-    "scripts/pycbc_banksim_match_combine",
-    None,
-    None,
-    accounting_group=accounting_group,
-)
-rjob = BaseJob(
-    "log",
-    "scripts/pycbc_banksim_collect_results",
-    None,
-    None,
-    accounting_group=accounting_group,
-)
-pjob = BaseJob(
-    "log", "scripts/pycbc_banksim_plots", None, None, accounting_group=accounting_group
-)
-rnode = CondorDAGNode(rjob)
-pnode = CondorDAGNode(pjob)
+    for inj_num in range(num_injs):
+        num = str(inj_num)
+        combine_has_jobs = False
+        cnode = CombineNode(cjob, inj_num)
+        for bank_num in range(num_banks):
+            if mchirp_window is not None:
+                bank_part = "bank/bank" + str(bank_num) + ".xml.gz"
+                sim_part = "injection/injection" + str(inj_num) + ".xml.gz"
+                if check_outside_mchirp(bank_part, sim_part, mchirp_window):
+                    skip_count += 1
+                    continue
+                else:
+                    do_count += 1
+            part_num = str(bank_num)
+            mfn = "match-part/match" + num + "part" + part_num + ".dat"
+            sn = "injection/injection" + num + ".xml.gz"
+            bn = "bank/bank" + part_num + ".xml.gz"
+            bsnode = BanksimNode(
+                bsjob,
+                sn,
+                bn,
+                mfn,
+                gpu=gpu,
+                gpu_postscript="scripts/diff_match.sh",
+                inj_per_job=injections_per_job,
+            )
+            cnode.add_parent(bsnode)
+            dag.add_node(bsnode)
+            combine_has_jobs = True
+        if combine_has_jobs:
+            rnode.add_parent(cnode)
+            dag.add_node(cnode)
+    dag.add_node(rnode)
+    pnode.add_parent(rnode)
+    dag.add_node(pnode)
 
-for inj_num in range(num_injs):
-    num = str(inj_num)
-    combine_has_jobs = False
-    cnode = CombineNode(cjob, inj_num)
-    for bank_num in range(num_banks):
-        if mchirp_window is not None:
-            bank_part = "bank/bank" + str(bank_num) + ".xml.gz"
-            sim_part = "injection/injection" + str(inj_num) + ".xml.gz"
-            if check_outside_mchirp(bank_part, sim_part, mchirp_window):
-                skip_count += 1
-                continue
-            else:
-                do_count += 1
-        part_num = str(bank_num)
-        mfn = "match-part/match" + num + "part" + part_num + ".dat"
-        sn = "injection/injection" + num + ".xml.gz"
-        bn = "bank/bank" + part_num + ".xml.gz"
-        bsnode = BanksimNode(
-            bsjob,
-            sn,
-            bn,
-            mfn,
-            gpu=gpu,
-            gpu_postscript="scripts/diff_match.sh",
-            inj_per_job=injections_per_job,
-        )
-        cnode.add_parent(bsnode)
-        dag.add_node(bsnode)
-        combine_has_jobs = True
-    if combine_has_jobs:
-        rnode.add_parent(cnode)
-        dag.add_node(cnode)
-dag.add_node(rnode)
-pnode.add_parent(rnode)
-dag.add_node(pnode)
+    logger.info("DO : %d SKIP %d", do_count, skip_count)
 
-logging.info("DO : %d SKIP %d" % (do_count, skip_count))
-f.close()
-
-f = open("scripts/pycbc_banksim_match_combine", "w")
-f.write("""#!/usr/bin/env python
+with open("scripts/pycbc_banksim_match_combine", "w") as f:
+    f.write("""#!/usr/bin/env python
 from os.path import isfile
 from optparse import OptionParser
 from numpy import array
@@ -360,11 +364,11 @@ for i, j in enumerate(indices):
 
 maxmatch=array(maxmatch, dtype =dtypef)
 savetxt(options.output_file, maxmatch,fmt=('%5.5f', '%s', '%i', '%s', '%i', '%5.5f'), delimiter=' ')
-""")
-os.chmod("scripts/pycbc_banksim_match_combine", 0o0777)
+""")  # noqa: E501
+os.chmod("scripts/pycbc_banksim_match_combine", 0o0755)
 
-f = open("scripts/pycbc_banksim_collect_results", "w")
-f.write("""#!/usr/bin/env python
+with open("scripts/pycbc_banksim_collect_results", "w") as f:
+    f.write("""#!/usr/bin/env python
 from os.path import isfile
 import numpy as np
 from igwn_ligolw import utils
@@ -400,8 +404,8 @@ for row in res:
         indoc = utils.load_filename(eval(row['sim']).decode('utf-8'), False,
                                     contenthandler=LIGOLWContentHandler)
         itables[row['sim']] = Table.get_table(indoc, "sim_inspiral")
-    
-    bt = btables[row['bank']][row['bank_i']]     
+
+    bt = btables[row['bank']][row['bank_i']]
     it = itables[row['sim']][row['sim_i']]
 
     outstr += str(row['match']) + " "
@@ -434,17 +438,17 @@ for row in res:
     outstr += "\\n"
 
     f.write(outstr)
-""")
-os.chmod("scripts/pycbc_banksim_collect_results", 0o0777)
+""")  # noqa: E501
+os.chmod("scripts/pycbc_banksim_collect_results", 0o0755)
 
 if gpu:
-    f = open("cconfig", "w")
-    f.write("""
+    with open("cconfig", "w") as f:
+        f.write("""
     DAGMAN_PROHIBIT_MULTI_JOBS = False
     """)
 
-    f = open("scripts/diff_match.sh", "w")
-    f.write("""#!/bin/bash
+    with open("scripts/diff_match.sh", "w") as f:
+        f.write("""#!/bin/bash
 
     len=`cat $1 | wc -l`
     len2=`cat $2 | wc -l`
@@ -493,32 +497,32 @@ if gpu:
 
     exit 0
     """)
-    os.chmod("scripts/diff_match.sh", 0o0777)
+    os.chmod("scripts/diff_match.sh", 0o0755)
 
-logging.info("Creating submit script")
-f = open("submit.sh", "w")
-if gpu:
-    f.write("""#!/bin/bash
+logger.info("Creating submit script")
+with open("submit.sh", "w") as f:
+    if gpu:
+        f.write("""#!/bin/bash
     condor_submit_dag -config cconfig banksim.dag
     """)
-else:
-    f.write("""#!/bin/bash
+    else:
+        f.write("""#!/bin/bash
     condor_submit_dag banksim.dag
     """)
-os.chmod("submit.sh", 0o0777)
+os.chmod("submit.sh", 0o0755)
 
-f = open("partial_results.sh", "w")
-f.write("""#!/bin/bash
+with open("partial_results.sh", "w") as f:
+    f.write("""#!/bin/bash
 scripts/pycbc_banksim_collect_results
 """)
-os.chmod("partial_results.sh", 0o0777)
+os.chmod("partial_results.sh", 0o0755)
 
 dag.write_sub_files()
 dag.write_script()
 dag.write_dag()
 
-f = open("scripts/pycbc_banksim_plots", "w")
-f.write("""#!/usr/bin/env python
+with open("scripts/pycbc_banksim_plots", "w") as f:
+    f.write("""#!/usr/bin/env python
 import matplotlib
 matplotlib.use('agg')
 from matplotlib import pyplot as plt
@@ -632,7 +636,7 @@ mplot(imass1, imass2, (imchirp-tmchirp)/imchirp, "plots/m1-m2-mchirpreldiff.png"
 mplot(q, ispin1z, (imchirp-tmchirp)/imchirp, "plots/q-s1z-mchirpreldiff.png")
 mplot(q, ispin2z, (imchirp-tmchirp)/imchirp, "plots/q-s2z-mchirpreldiff.png")
 
-""")
-os.chmod("scripts/pycbc_banksim_plots", 0o0777)
+""")  # noqa: E501
+os.chmod("scripts/pycbc_banksim_plots", 0o0755)
 
-logging.info("Done")
+logger.info("Done")

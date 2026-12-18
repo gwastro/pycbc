@@ -48,13 +48,13 @@ class ParseLabelArg(argparse.Action):
 
     def __init__(self, type=str, nargs=None, **kwargs):  # pylint: disable=redefined-builtin
         # check that type is string
-        if type != str:
+        if type is not str:
             raise ValueError("the type for this action must be a string")
         if nargs == 0:
             raise ValueError("nargs must not be 0 for this action")
         super().__init__(type=type, nargs=nargs, **kwargs)
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         singlearg = isinstance(values, str)
         if singlearg:
             values = [values]

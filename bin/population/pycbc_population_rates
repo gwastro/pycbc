@@ -189,7 +189,6 @@ all_bkg, coincs = rf.save_bkg_falloff(
 bg_l, bg_h, bg_counts = all_bkg
 bg_bins = np.append(bg_l, bg_h[-1])
 
-# fg_stats = np.concatenate([inj_falloff[dist] for dist in distrs])
 fg_stats = inj_falloff[inj_falloff > opts.thr_val]
 fg_bins = np.logspace(np.log10(opts.thr_val), np.log10(np.max(fg_stats)), 101)
 
@@ -204,7 +203,7 @@ alpha, mu, sigma = rf.fit(R)
 
 # Estimate rates
 rate_samples = {}
-log_R = np.log(R)
+log_R = np.log(R)  # noqa: N816
 mu_log_vt = np.log(vol_time / 1e9)
 sigma_log_vt = sigma_w_cal_uncrt
 Rf_samp = rf.skew_lognormal_samples(alpha, mu, sigma, min(log_R), max(log_R))

@@ -26,7 +26,7 @@ import pycbc.transforms
 from pycbc.distributions import bounded
 from pycbc.io.hdf import HFile
 
-logger = logging.getLogger("pycbc.distributions.arbitrary")
+logger = logging.getLogger(__name__)
 
 
 class Arbitrary(bounded.BoundedDist):
@@ -160,15 +160,15 @@ class Arbitrary(bounded.BoundedDist):
         arr = numpy.zeros(size, dtype=dtype)
         draws = self._kde.resample(size)
         draws = {param: draws[ii, :] for ii, param in enumerate(self.params)}
-        for param, _ in dtype:
+        for pname, _ in dtype:
             try:
                 # transform back to param space
-                tparam = self._tparams[param]
-                tdraws = {tparam: draws[param]}
-                draws[param] = self._transforms[tparam].inverse_transform(tdraws)[param]
+                tparam = self._tparams[pname]
+                tdraws = {tparam: draws[pname]}
+                draws[pname] = self._transforms[tparam].inverse_transform(tdraws)[pname]
             except KeyError:
                 pass
-            arr[param] = draws[param]
+            arr[pname] = draws[pname]
         return arr
 
     @staticmethod
@@ -240,10 +240,7 @@ class FromFile(Arbitrary):
         self._filename = filename
         self.datagroup = datagroup
         # Get the parameter names to pass to get_kde_from_file
-        if len(params) == 0:
-            ps = None
-        else:
-            ps = list(params.keys())
+        ps = None if len(params) == 0 else list(params.keys())
         param_vals, bw = self.get_arrays_from_file(filename, params=ps)
         super().__init__(bounds=params, bandwidth=bw, **param_vals)
 
@@ -272,20 +269,17 @@ class FromFile(Arbitrary):
         """
         try:
             f = HFile(params_file, "r")
-        except:
-            raise ValueError("File not found.")
-        if self.datagroup is not None:
-            get = f[self.datagroup]
-        else:
-            get = f
+        except OSError as err:
+            raise ValueError("File not found.") from err
+        get = f[self.datagroup] if self.datagroup is not None else f
         if params is not None:
             if not isinstance(params, list):
                 params = [params]
             for p in params:
-                if p not in get.keys():
+                if p not in get:
                     raise ValueError(f"Parameter {p} is not in {params_file}")
         else:
-            params = [str(k) for k in get.keys()]
+            params = [str(k) for k in get]
         params_values = {p: get[p][()] for p in params}
         try:
             bandwidth = f.attrs["bandwidth"]

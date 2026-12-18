@@ -33,11 +33,11 @@ import os
 import shutil
 
 import igwn_segments as segments
-from igwn_segments import utils as segmentsUtils
+from igwn_segments import utils as segments_utils
 
 from pycbc.workflow.core import SegFile, make_analysis_dir, resolve_url
 
-logger = logging.getLogger("pycbc.workflow.segment")
+logger = logging.getLogger(__name__)
 
 
 def save_veto_definer(cp, out_dir, tags=None):
@@ -115,7 +115,7 @@ def get_segments_file(workflow, name, option_name, out_dir, tags=None):
         logger.info("Caching queries enabled")
 
     # Check for provided server
-    server = "https://segments.ligo.org"
+    server = "https://segments.igwn.org"
     if cp.has_option_tags("workflow-segments", "segments-database-url", tags):
         server = cp.get_opt_tags("workflow-segments", "segments-database-url", tags)
 
@@ -199,13 +199,11 @@ def get_triggered_coherent_segment(workflow, sciencesegs):
     onbefore = int(os.path.basename(cp.get("workflow-exttrig_segments", "on-before")))
     onafter = int(os.path.basename(cp.get("workflow-exttrig_segments", "on-after")))
     padding = int(os.path.basename(cp.get("workflow-exttrig_segments", "pad-data")))
-    if cp.has_option("workflow-condition_strain", "do-gating"):
-        padding += int(os.path.basename(cp.get("condition_strain", "pad-data")))
     quanta = int(os.path.basename(cp.get("workflow-exttrig_segments", "quanta")))
 
     # Check available data segments meet criteria specified in arguments
     commonsegs = sciencesegs.extract_common(sciencesegs.keys())
-    offsrclist = commonsegs[tuple(commonsegs.keys())[0]]
+    offsrclist = commonsegs[next(iter(commonsegs.keys()))]
     if len(offsrclist) > 1:
         logger.info("Removing network segments that do not contain trigger time")
         for seg in offsrclist:
@@ -313,7 +311,7 @@ def get_triggered_coherent_segment(workflow, sciencesegs):
     # Put segments into segmentlistdicts
     onsource = segments.segmentlistdict()
     offsource = segments.segmentlistdict()
-    for iifo in sciencesegs.keys():
+    for iifo in sciencesegs:
         onsource[iifo] = onsrc
         offsource[iifo] = offsrc
 
@@ -323,10 +321,7 @@ def get_triggered_coherent_segment(workflow, sciencesegs):
 def generate_triggered_segment(workflow, out_dir, sciencesegs):
     cp = workflow.cp
 
-    if cp.has_option("workflow", "allow-single-ifo-search"):
-        min_ifos = 1
-    else:
-        min_ifos = 2
+    min_ifos = 1 if cp.has_option("workflow", "allow-single-ifo-search") else 2
 
     triggertime = int(os.path.basename(cp.get("workflow", "trigger-time")))
     minbefore = int(os.path.basename(cp.get("workflow-exttrig_segments", "min-before")))
@@ -337,8 +332,6 @@ def generate_triggered_segment(workflow, out_dir, sciencesegs):
     onbefore = int(os.path.basename(cp.get("workflow-exttrig_segments", "on-before")))
     onafter = int(os.path.basename(cp.get("workflow-exttrig_segments", "on-after")))
     padding = int(os.path.basename(cp.get("workflow-exttrig_segments", "pad-data")))
-    if cp.has_option("workflow-condition_strain", "do-gating"):
-        padding += int(os.path.basename(cp.get("condition_strain", "pad-data")))
 
     # How many IFOs meet minimum data requirements?
     min_seg = segments.segment(
@@ -391,29 +384,28 @@ def generate_triggered_segment(workflow, out_dir, sciencesegs):
                 "Calculated science segments, best combination is %s", best_comb
             )
 
-            offsourceSegfile = os.path.join(out_dir, "offSourceSeg.txt")
-            segmentsUtils.tosegwizard(
-                open(offsourceSegfile, "w"), list(offsource[best_comb].values())[0]
-            )
+            offsource_segfile = os.path.join(out_dir, "offSourceSeg.txt")
+            with open(offsource_segfile, "w") as fp:
+                segments_utils.tosegwizard(
+                    fp, next(iter(offsource[best_comb].values()))
+                )
 
-            onsourceSegfile = os.path.join(out_dir, "onSourceSeg.txt")
-            segmentsUtils.tosegwizard(
-                open(onsourceSegfile, "w"), list(onsource[best_comb].values())[0]
-            )
+            onsource_segfile = os.path.join(out_dir, "onSourceSeg.txt")
+            with open(onsource_segfile, "w") as fp:
+                segments_utils.tosegwizard(fp, next(iter(onsource[best_comb].values())))
 
             bufferleft = int(cp.get("workflow-exttrig_segments", "num-buffer-before"))
             bufferright = int(cp.get("workflow-exttrig_segments", "num-buffer-after"))
             onlen = onbefore + onafter
-            bufferSegment = segments.segment(
+            buffer_segment = segments.segment(
                 triggertime - onbefore - bufferleft * onlen,
                 triggertime + onafter + bufferright * onlen,
             )
-            bufferSegfile = os.path.join(out_dir, "bufferSeg.txt")
-            segmentsUtils.tosegwizard(
-                open(bufferSegfile, "w"), segments.segmentlist([bufferSegment])
-            )
+            buffer_segfile = os.path.join(out_dir, "bufferSeg.txt")
+            with open(buffer_segfile, "w") as fp:
+                segments_utils.tosegwizard(fp, segments.segmentlist([buffer_segment]))
 
-            return onsource[best_comb], offsource[best_comb], bufferSegment
+            return onsource[best_comb], offsource[best_comb], buffer_segment
 
         num_ifos -= 1
 
@@ -475,7 +467,7 @@ def get_flag_segments_file(workflow, name, option_name, out_dir, tags=None):
         logger.info("Caching query")
 
     # Check for provided server
-    server = "https://segments.ligo.org"
+    server = "https://segments.igwn.org"
     if cp.has_option_tags("workflow-segments", "segments-database-url", tags):
         server = cp.get_opt_tags("workflow-segments", "segments-database-url", tags)
 

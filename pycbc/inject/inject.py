@@ -51,13 +51,15 @@ from pycbc.waveform import (
 )
 from pycbc.waveform import utils as wfutils
 
-logger = logging.getLogger("pycbc.inject.inject")
+logger = logging.getLogger(__name__)
 
 sim = libutils.import_optional("lalsimulation")
 
+# The lambdas look up the functions only when called: if lalsimulation is not
+# installed, sim is a stub that raises ImportError on any attribute access.
 injection_func_map = {
-    np.dtype(float32): lambda *args: sim.SimAddInjectionREAL4TimeSeries(*args),
-    np.dtype(float64): lambda *args: sim.SimAddInjectionREAL8TimeSeries(*args),
+    np.dtype(float32): lambda *args: sim.SimAddInjectionREAL4TimeSeries(*args),  # noqa: PLW0108
+    np.dtype(float64): lambda *args: sim.SimAddInjectionREAL8TimeSeries(*args),  # noqa: PLW0108
 }
 
 # Map parameter names used in pycbc to names used in the sim_inspiral
@@ -100,7 +102,7 @@ def projector(detector_name, inj, hp, hc, distance_scale=1):
         tc = inj.tc
         ra = inj.ra
         dec = inj.dec
-    except:
+    except AttributeError:
         tc = inj.time_geocent
         ra = inj.longitude
         dec = inj.latitude
@@ -128,7 +130,7 @@ def projector(detector_name, inj, hp, hc, distance_scale=1):
     logger.info("Injecting at %s, method is %s", tc, projection_method)
 
     # compute the detector response and add it to the strain
-    signal = detector.project_wave(
+    return detector.project_wave(
         hp_tapered,
         hc_tapered,
         ra,
@@ -137,7 +139,6 @@ def projector(detector_name, inj, hp, hc, distance_scale=1):
         method=projection_method,
         reference_time=tc,
     )
-    return signal
 
 
 def legacy_approximant_name(apx):
@@ -149,8 +150,8 @@ def legacy_approximant_name(apx):
     apx = str(apx)
     try:
         order = sim.GetOrderFromString(apx)
-    except:
-        print("Warning: Could not read phase order from string, using default")
+    except RuntimeError:
+        logger.warning("Could not read phase order from string, using default")
         order = -1
     name = sim.GetStringFromApproximant(sim.GetApproximantFromString(apx))
     return name, order
@@ -428,14 +429,11 @@ class _HDFInjectionSet(metaclass=ABCMeta):
         injvals = {param: group[param][()] for param in parameters}
         # make sure Numpy S strings are loaded as strings and not bytestrings
         # (which could mess with approximant names, for example)
-        for k in injvals:
-            if injvals[k].dtype.kind == "S":
-                injvals[k] = injvals[k].astype("U")
+        for k, vals in injvals.items():
+            if vals.dtype.kind == "S":
+                injvals[k] = vals.astype("U")
         # if there were no variable args, then we only have a single injection
-        if len(parameters) == 0:
-            numinj = 1
-        else:
-            numinj = tuple(injvals.values())[0].size
+        numinj = 1 if len(parameters) == 0 else next(iter(injvals.values())).size
         # add any static args in the file
         try:
             # ensure parameter names are string types
@@ -542,13 +540,13 @@ class _HDFInjectionSet(metaclass=ABCMeta):
             for field in write_params:
                 try:
                     fp[field] = samples[field]
-                except TypeError as e:
+                except TypeError:
                     # can get this in python 3 if the val was a numpy.str_ type
                     # we'll try again as a string type
                     if samples[field].dtype.char == "U":
                         fp[field] = samples[field].astype("S")
                     else:
-                        raise e
+                        raise
 
 
 class CBCHDFInjectionSet(_HDFInjectionSet):
@@ -612,7 +610,7 @@ class CBCHDFInjectionSet(_HDFInjectionSet):
         # There is a case where injections are not added to the data, but
         # still need to be generated for the match threshold option in the
         # InjFilterRejector. User needs to be careful with this though!
-        if inj_filter_rejector is not None:
+        if inj_filter_rejector is not None:  # noqa: SIM102
             if inj_filter_rejector.match_threshold and not generate_injections:
                 warn_msg = (
                     "You have asked to use the match threshold option in "
@@ -621,7 +619,7 @@ class CBCHDFInjectionSet(_HDFInjectionSet):
                     "Be very sure that the injection file exactly matches "
                     "how the injections were pregenerated!"
                 )
-                logging.warning(warn_msg)
+                logger.warning(warn_msg)
         must_make_injections = generate_injections or (
             inj_filter_rejector and inj_filter_rejector.match_threshold
         )
@@ -730,10 +728,7 @@ class CBCHDFInjectionSet(_HDFInjectionSet):
             h(t) corresponding to the injection.
 
         """
-        if f_lower is None:
-            f_l = inj.f_lower
-        else:
-            f_l = f_lower
+        f_l = inj.f_lower if f_lower is None else f_lower
 
         if inj["approximant"] in fd_det:
             strain = get_td_det_waveform_from_fd_det(
@@ -1004,9 +999,8 @@ class IncoherentFromFileHDFInjectionSet(_HDFInjectionSet):
         if inj.filename.endswith(".gwf"):
             try:
                 channel = inj.channel
-            except AttributeError as _err:
-                # Py3.XX: uncomment the "from _err" when we drop 2.7
-                raise ValueError("Must provide a channel for frame files")  # from _err
+            except AttributeError as err:
+                raise ValueError("Must provide a channel for frame files") from err
             ts = frame.read_frame(inj.filename, channel)
         else:
             ts = load_timeseries(inj.filename)
@@ -1021,17 +1015,16 @@ class IncoherentFromFileHDFInjectionSet(_HDFInjectionSet):
         """
         try:
             ref_point = inj.ref_point
-        except AttributeError as _err:
-            # Py3.XX: uncomment the "from _err" when we drop 2.7
+        except AttributeError as err:
             raise ValueError(
                 f"Must provide a ref_point for {self.injtype} injections"
-            )  # from _err
+            ) from err
         # try to get from buffer
         if self._rtbuffer is None:
             self._rtbuffer = LimitedSizeDict(size_limit=self._buffersize)
         try:
             reftime = self._rtbuffer[inj.filename, ref_point]
-        except KeyError:
+        except KeyError as err:
             if ref_point == "start":
                 reftime = 0.0
             elif ref_point == "end":
@@ -1043,7 +1036,9 @@ class IncoherentFromFileHDFInjectionSet(_HDFInjectionSet):
             elif isinstance(ref_point, (float, int)):
                 reftime = -float(ref_point)
             else:
-                raise ValueError(f"Unrecognized ref_point {ref_point} provided")
+                raise ValueError(
+                    f"Unrecognized ref_point {ref_point} provided"
+                ) from err
             self._rtbuffer[inj.filename, ref_point] = reftime
         ts._epoch = reftime
 
@@ -1366,7 +1361,7 @@ class SGBurstInjectionSet:
         self.table = lsctables.SimBurstTable.get_table(self.indoc)
         self.extra_args = kwds
 
-    def apply(self, strain, detector_name, f_lower=None, distance_scale=1):
+    def apply(self, strain, detector_name, f_lower=None, distance_scale=1):  # noqa: ARG002
         """
         Add injections (as seen by a particular detector) to a time series.
 
@@ -1399,7 +1394,6 @@ class SGBurstInjectionSet:
             )
 
         lalstrain = strain.lal()
-        # detector = Detector(detector_name)
         earth_travel_time = lal.REARTH_SI / lal.C_SI
         t0 = float(strain.start_time) - earth_travel_time
         t1 = float(strain.end_time) + earth_travel_time

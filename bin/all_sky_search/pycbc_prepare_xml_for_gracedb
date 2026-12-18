@@ -39,11 +39,14 @@ import pycbc
 from pycbc.io import HFile
 from pycbc.io.ligolw import (
     LIGOLWContentHandler,
+    return_empty_sngl,
     snr_series_to_xml,
 )
 from pycbc.psd import interpolate
 from pycbc.results import generate_asd_plot, generate_snr_plot
 from pycbc.types import FrequencySeries, MultiDetOptionAction, load_timeseries
+
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description=__doc__)
 pycbc.add_common_pycbc_options(parser)
@@ -104,8 +107,8 @@ xmldoc = ligolw_utils.load_filename(
 )
 
 
-class psd_segment(segment):
-    def __new__(cls, psd, *args):
+class PSDSegment(segment):
+    def __new__(cls, psd, *args):  # noqa: ARG004
         return segment.__new__(cls, *args)
 
     def __init__(self, psd, *args):
@@ -113,15 +116,15 @@ class psd_segment(segment):
 
 
 def read_psds(psd_files):
-    logging.info("Reading PSDs")
+    logger.info("Reading PSDs")
     psds = {}
 
     for psd_file in psd_files:
         ((ifo, group),) = HFile(psd_file, "r").items()
         psd = [group["psds"][str(i)] for i in range(len(group["psds"].keys()))]
         psds[ifo] = segmentlist(
-            psd_segment(*segargs)
-            for segargs in zip(psd, group["start_time"], group["end_time"])
+            PSDSegment(*segargs)
+            for segargs in zip(psd, group["start_time"], group["end_time"], strict=True)
         )
     return psds
 
@@ -133,7 +136,7 @@ def read_snr_timeseries(snr_timeseries_files):
     """
     Get information from the single_template snr timeseries files
     """
-    logging.info("Reading SNR timeseries")
+    logger.info("Reading SNR timeseries")
     snr_timeseries = {}
     for snr_filename in snr_timeseries_files:
         with HFile(snr_filename, "r") as snr_f:
@@ -191,12 +194,12 @@ for coinc_map in coinc_event_map_table:
 # Check that the SNR timeseries correspond to the event
 # - allow 0.5s either side of the time
 snr_ts = {}
-for ifo, t in snr_timeseries.keys():
+for ifo, t in snr_timeseries:
     if not abs(t - time) < 0.5:
         raise ValueError(
-            "SNR timeseries for IFO %s does not look like it "
-            "corresponds to this event, event time %.3f, SNR timeseries is "
-            "around time %.3f" % (ifo, time, t)
+            f"SNR timeseries for IFO {ifo} does not look like it "
+            f"corresponds to this event, event time {time:.3f}, SNR timeseries is "
+            f"around time {t:.3f}"
         )
     # Convert the SNR dict to be keyed on IFO-only:
     snr_ts[ifo] = snr_timeseries[(ifo, t)]
@@ -218,10 +221,54 @@ for ifo in snr_ts:
 lal_psddict = {}
 sample_freqs = {}
 
-for sngl in sngl_inspiral_table:
-    if sngl.event_id not in sngl_ids:
-        continue
+sngl_inspiral_table_curr.extend(
+    sngl for sngl in sngl_inspiral_table if sngl.event_id in sngl_ids
+)
+template = sngl_inspiral_table_curr[0]
+triggered_ifos = {sngl.ifo for sngl in sngl_inspiral_table_curr}
+next_event_id = max(int(sngl.event_id) for sngl in sngl_inspiral_table) + 1
+template_columns = [
+    "mass1", "mass2", "spin1x", "spin1y", "spin1z",
+    "spin2x", "spin2y", "spin2z", "mtotal", "mchirp",
+    "eta", "f_final", "template_duration",
+]
+
+for ifo in sorted(set(snr_ts) - triggered_ifos):
+    logger.debug("Adding follow-up-only detector %s to localization XML", ifo)
+    sngl = return_empty_sngl(nones=True)
+    for column in template_columns:
+        setattr(sngl, column, getattr(template, column))
+    sngl.event_id = lsctables.SnglInspiralID(next_event_id)
+    next_event_id += 1
+    sngl.process_id = template.process_id
+    sngl.ifo = ifo
+    # BAYESTAR requires the reference time at the center of the SNR series.
+    series = snr_ts[ifo]
+    sngl.end = series.start_time + (len(series) - 1) * series.delta_t / 2
     sngl_inspiral_table_curr.append(sngl)
+
+    coinc_map = lsctables.CoincMap()
+    coinc_map.coinc_event_id = event.coinc_event_id
+    coinc_map.table_name = "sngl_inspiral"
+    coinc_map.event_id = sngl.event_id
+    coinc_event_map_table_curr.append(coinc_map)
+
+    # Zero-lag follow-up detectors have no time offset.
+    slide_table = lsctables.TimeSlideTable.get_table(xmldoc)
+    if not any(row.time_slide_id == event.time_slide_id
+               and row.instrument == ifo for row in slide_table):
+        slide = lsctables.TimeSlide()
+        slide.process_id = template.process_id
+        slide.time_slide_id = event.time_slide_id
+        slide.instrument = ifo
+        slide.offset = 0
+        slide_table.append(slide)
+
+event.nevents = len(sngl_inspiral_table_curr)
+event.instruments = ",".join(sorted(snr_ts))
+coinc_inspiral_table_curr[0].instruments = sorted(snr_ts)
+
+for sngl in sngl_inspiral_table_curr:
     sngl.channel = args.channel_name[sngl.ifo]
 
     # Two versions of the PSD dictionary have useful info here
@@ -251,19 +298,20 @@ xmldoc.childNodes[-1].appendChild(sngl_inspiral_table_curr)
 lal.series.make_psd_xmldoc(lal_psddict, xmldoc.childNodes[-1])
 
 ligolw_utils.write_filename(xmldoc, args.output_file)
-logging.info("Saved XML file %s", args.output_file)
+logger.info("Saved XML file %s", args.output_file)
 
 if args.psd_plot:
-    logging.info("Saving ASD plot %s", args.psd_plot)
+    logger.info("Saving ASD plot %s", args.psd_plot)
     generate_asd_plot(psddict, args.psd_plot)
 
 if args.snr_timeseries_plot:
     triggers = {
         sngl.ifo: (sngl.end_time + sngl.end_time_ns * 1e-9, sngl.snr)
         for sngl in sngl_inspiral_table_curr
+        if sngl.snr is not None
     }
     base_time = int(np.floor(time))
-    logging.info("Saving SNR plot %s", args.snr_timeseries_plot)
+    logger.info("Saving SNR plot %s", args.snr_timeseries_plot)
     generate_snr_plot(snr_ts, args.snr_timeseries_plot, triggers, base_time)
 
-logging.info("Done!")
+logger.info("Done!")

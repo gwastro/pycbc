@@ -40,6 +40,8 @@ from .data_utils import (
     gate_overwhitened_data,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def catch_waveform_error(method):
     """
@@ -64,7 +66,7 @@ def catch_waveform_error(method):
             retval = method(self, *args, **kwargs)
         except NoWaveformError:
             retval = self._nowaveform_handler()
-        except (RuntimeError, FailedWaveformError) as e:
+        except (RuntimeError, FailedWaveformError):
             try:
                 ignore_failed = self.ignore_failed_waveforms
             except AttributeError:
@@ -72,7 +74,7 @@ def catch_waveform_error(method):
             if ignore_failed:
                 retval = self._nowaveform_handler()
             else:
-                raise e
+                raise
         return retval
 
     return method_wrapper
@@ -188,7 +190,7 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
             self.all_ifodata_same_rate_length = True
         else:
             self.all_ifodata_same_rate_length = False
-            logging.info(
+            logger.info(
                 "You are using different data segment lengths or "
                 "sampling rates for different IFOs"
             )
@@ -706,7 +708,7 @@ class BaseGaussianNoise(BaseDataModel, metaclass=ABCMeta):
         args.update(cls.extra_args_from_config(cp, "model", skip_args=ignore_args))
         # get ifo-specific instances of calibration model
         if cp.has_section("calibration"):
-            logging.info("Initializing calibration model")
+            logger.info("Initializing calibration model")
             recalib = {
                 ifo: Recalibrate.from_config(cp, ifo, section="calibration")
                 for ifo in opts.instruments
@@ -1020,9 +1022,7 @@ class GaussianNoise(BaseGaussianNoise):
     def multi_loglikelihood(self, models):
         """Calculate a multi-model (signal) likelihood"""
         # Generate the waveforms for each submodel
-        wfs = []
-        for m in models + [self]:
-            wfs.append(m.get_waveforms())
+        wfs = [m.get_waveforms() for m in [*models, self]]
 
         # combine into a single waveform
         combine = {}
@@ -1229,10 +1229,7 @@ def get_values_from_injection(cp, injection_file, update_cp=True):
                 if subval.startswith(lookfor):
                     # determine what we should retrieve from the injection
                     subval = subval.split(":", 1)
-                    if len(subval) == 1:
-                        subval = opt
-                    else:
-                        subval = subval[1]
+                    subval = opt if len(subval) == 1 else subval[1]
                     replace_this.append((ii, subval))
             if replace_this:
                 replace_params.append((sec, opt, splitvals, replace_this))
@@ -1264,7 +1261,7 @@ def get_values_from_injection(cp, injection_file, update_cp=True):
         # versions of python, the following kludge tries to account for that.
         # If/when we drop support for all earlier versions of python, then the
         # following can just be replaced by:
-        # replace_val = shlex.join(splitvals)
+        # replace_val = shlex.join(splitvals)  # noqa: ERA001
         for jj, arg in enumerate(splitvals):
             if " " in arg:
                 arg = "'" + arg + "'"
@@ -1332,8 +1329,8 @@ def create_waveform_generator(
     # figure out what generator to use based on the approximant
     try:
         approximant = static_params["approximant"]
-    except KeyError:
-        raise ValueError("no approximant provided in the static args")
+    except KeyError as err:
+        raise ValueError("no approximant provided in the static args") from err
 
     dm = static_params.get("preferred_domain")
     if isinstance(dm, str) and dm.lower() == "none":
@@ -1354,7 +1351,7 @@ def create_waveform_generator(
             raise ValueError(
                 "data must all have the same delta_t, delta_f, and start_time"
             )
-    waveform_generator = generator_class(
+    return generator_class(
         gen_function,
         epoch=start_time,
         variable_args=variable_params,
@@ -1365,4 +1362,3 @@ def create_waveform_generator(
         gates=gates,
         **static_params,
     )
-    return waveform_generator

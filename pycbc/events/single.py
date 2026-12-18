@@ -14,7 +14,7 @@ from pycbc.events import trigger_fits as fits
 from pycbc.io.hdf import HFile
 from pycbc.types import MultiDetOptionAction
 
-logger = logging.getLogger("pycbc.events.single")
+logger = logging.getLogger(__name__)
 
 
 class LiveSingle:
@@ -242,7 +242,7 @@ class LiveSingle:
                 # Default - no singles being used
                 continue
 
-            if not args.sngl_ifar_est_dist[ifo] == "fixed":
+            if args.sngl_ifar_est_dist[ifo] != "fixed":
                 if not args.single_fit_file:
                     # Fixed IFAR option doesnt need the fits file
                     parser.error(
@@ -294,7 +294,7 @@ class LiveSingle:
             statistic=args.ranking_statistic,
             sngl_ranking=args.sngl_ranking,
             stat_features=args.statistic_features,
-            stat_keywords=args.statistic_keywords,
+            stat_keywords=stat_keywords,
             stat_files=stat_files,
             statistic_refresh_rate=args.statistic_refresh_rate,
         )
@@ -379,7 +379,7 @@ class LiveSingle:
                 rates = dist_grp["counts"][:] / live_time
                 coeffs = dist_grp["fit_coeff"][:]
         except FileNotFoundError:
-            logger.error(
+            logger.exception(
                 "Single fit file %s not found; "
                 "dropping a potential single-detector candidate!",
                 self.fit_file,

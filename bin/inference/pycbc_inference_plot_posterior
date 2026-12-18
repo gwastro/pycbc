@@ -25,6 +25,7 @@
 # =============================================================================
 #
 
+import argparse
 import itertools
 import logging
 import sys
@@ -43,10 +44,12 @@ from pycbc.results.plot import add_style_opt_to_parser, set_style_from_cli
 from pycbc.results.scatter_histograms import create_multidim_plot
 from pycbc.workflow import WorkflowConfigParser
 
+logger = logging.getLogger(__name__)
+
 use("agg")
 
 # add options to command line
-parser = io.ResultsArgumentParser()
+parser = io.ResultsArgumentParser(defaultparams="sampled")
 pycbc.add_common_pycbc_options(parser)
 # program-specific
 parser.add_argument("--output-file", type=str, required=True, help="Output plot path.")
@@ -66,7 +69,9 @@ parser.add_argument(
     "--colors-multi-run",
     nargs="+",
     type=str,
-    help="For multiple runs, provide colours to be used for successively. Default setting is to use the successive colours specified in matplotlib color cycle.",
+    help="For multiple runs, provide colours to be used for successively. "
+    "Default setting is to use the successive colours specified "
+    "in matplotlib color cycle.",
 )
 parser.add_argument(
     "--fill-hist",
@@ -88,6 +93,7 @@ option_utils.add_plot_posterior_option_group(parser)
 option_utils.add_scatter_option_group(parser)
 # density configuration
 option_utils.add_density_option_group(parser)
+
 parser.add_argument(
     "--plot-maxl",
     action="store_true",
@@ -108,12 +114,13 @@ parser.add_argument(
 parser.add_argument(
     "--legend-fontsize",
     default="medium",
-    help="The font size of legend. Default is 'medium'."
-    "Choose from int or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}.",
+    help="The font size of legend. Default is 'medium'.Choose from int or "
+    "{'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}.",
 )
 parser.add_argument(
     "--dpi", type=int, default=200, help="Set the DPI of the plot. Default is 200."
 )
+
 # style option
 add_style_opt_to_parser(parser)
 
@@ -172,7 +179,7 @@ samples = samples if isinstance(samples, list) else [samples]
 
 # if a z-arg is specified, load samples for it
 if opts.z_arg is not None:
-    logging.info("Getting samples for colorbar")
+    logger.info("Getting samples for colorbar")
     z_arg = "loglikelihood" if opts.z_arg == "snr" else opts.z_arg
     zlbl = opts.z_arg_labels[opts.z_arg]
     zvals = []
@@ -208,10 +215,10 @@ if opts.plot_prior is not None:
             "either turn on --plot-marginal, or turn off "
             "--plot-prior"
         )
-    logging.info("Loading prior")
+    logger.info("Loading prior")
     cp = WorkflowConfigParser(opts.plot_prior)
     prior = prior_from_config(cp)
-    logging.info("Drawing samples from prior")
+    logger.info("Drawing samples from prior")
     prior_samples = prior.rvs(opts.prior_nsamples)
     # we'll just use the first file for metadata
     fp = fps[0]
@@ -269,7 +276,7 @@ if opts.plot_injection_parameters:
             vals = injections[p]
         except (NameError, TypeError, AttributeError):
             # injection doesn't have this parameter, skip
-            logging.warning("Could not find injection parameter %s", p)
+            logger.warning("Could not find injection parameter %s", p)
             continue
 
         if opts.pick_injection_by_time:
@@ -303,7 +310,7 @@ else:
     colors = itertools.cycle(color_cycle)
 
 # plot each input file
-logging.info("Plotting")
+logger.info("Plotting")
 hist_colors = []
 for i, s in enumerate(samples):
     # on first iteration create figure otherwise update old figure
@@ -312,10 +319,7 @@ for i, s in enumerate(samples):
         axis_dict = None
 
     # get a default line color; this is used for the 1D marginal lines
-    if opts.hist_color:
-        linecolor = opts.hist_color
-    else:
-        linecolor = next(colors)
+    linecolor = opts.hist_color or next(colors)
     # set different colors depending on if one or more files was provided
     if len(opts.input_file) == 1:
         # make the hist color black or white, depending on if dark background
@@ -327,10 +331,7 @@ for i, s in enumerate(samples):
         else:
             hist_color = "black"
         # fill histogram if fill_hist is True
-        if opts.fill_hist:
-            fill_color = opts.hist_fill_color
-        else:
-            fill_color = None
+        fill_color = opts.hist_fill_color if opts.fill_hist else None
         # make the default contour color white if plot density is on
         if not opts.contour_color and opts.plot_density:
             contour_color = "white"
@@ -412,7 +413,7 @@ if opts.plot_prior:
 if len(opts.input_file) > 1:
     handles = []
     labels = []
-    for color, fn in zip(hist_colors, opts.input_file):
+    for color, fn in zip(hist_colors, opts.input_file, strict=True):
         label = opts.input_file_labels[fn]
         handles.append(patches.Patch(color=color, label=label))
         labels.append(label)
@@ -444,4 +445,4 @@ metadata.save_fig_with_metadata(
 )
 
 # finish
-logging.info("Done")
+logger.info("Done")

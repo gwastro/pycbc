@@ -26,12 +26,7 @@ from scipy.interpolate import interp1d
 from pycbc.libutils import import_optional
 
 from . import NS_DATA_DIRECTORY, NS_SEQUENCES
-from .pg_isso_solver import PG_ISSO_solver
-
-#  Imports needed if we implement the lalsimulation EOS interface
-# from pycbc.constants import (
-#     MSUN_SI, G_SI, C_SI
-# )
+from .pg_isso_solver import solve_pg_isso
 
 lalsim = import_optional("lalsimulation")
 
@@ -167,11 +162,11 @@ def initialize_eos(ns_mass, eos, extrapolate=False):
                     f"Maximum NS mass for {eos} is {ns_max}, received masses "
                     f"up to {max(ns_mass[ns_mass > ns_max])}"
                 )
-        except TypeError:
+        except TypeError as err:
             if ns_mass > ns_max and not input_is_array:
                 raise ValueError(
                     f"Maximum NS mass for {eos} is {ns_max}, received {ns_mass}"
-                )
+                ) from err
         # Interpolate NS compactness and rest mass
         ns_compactness = interp_grav_mass_to_compactness(
             ns_mass, ns_seq, extrapolate=extrapolate
@@ -180,11 +175,6 @@ def initialize_eos(ns_mass, eos, extrapolate=False):
             ns_mass, ns_seq, extrapolate=extrapolate
         )
     elif eos in lalsim.SimNeutronStarEOSNames:
-        # from pycbc.constants import MSUN_SI, G_SI, C_SI
-        # eos_obj = lalsim.SimNeutronStarEOSByName(eos)
-        # eos_fam = lalsim.CreateSimNeutronStarFamily(eos_obj)
-        # r_ns = lalsim.SimNeutronStarRadius(ns_mass * MSUN_SI, eos_obj)
-        # ns_compactness = G_SI * ns_mass * MSUN_SI / (r_ns * C_SI**2)
         raise NotImplementedError("LALSimulation EOS interface not yet implemented!")
     else:
         raise NotImplementedError(
@@ -218,7 +208,7 @@ def foucart18(eta, ns_compactness, ns_b_mass, bh_spin_mag, bh_spin_pol):
         The tilt angle of the BH spin.
 
     """
-    isso = PG_ISSO_solver(bh_spin_mag, bh_spin_pol)
+    isso = solve_pg_isso(bh_spin_mag, bh_spin_pol)
     # Fit parameters and tidal correction
     alpha = 0.406
     beta = 0.139

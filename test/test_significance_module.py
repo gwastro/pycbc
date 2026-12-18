@@ -23,8 +23,8 @@ def parse_args(args):
 ifos = ["H1", "L1", "V1"]
 # What combinations of the ifos can we make?
 combos = []
-for l in np.arange(len(ifos)) + 1:
-    combos += ["".join(c) for c in itertools.combinations(ifos, l)]
+for nifos in np.arange(len(ifos)) + 1:
+    combos += ["".join(c) for c in itertools.combinations(ifos, nifos)]
 
 
 class SignificanceParserTest(unittest.TestCase):
@@ -139,14 +139,16 @@ thresholds = ["H1L1:6", "H1:5.5", "L1:5"]
 ifar_limits = ["H1:1"]
 tests_which_pass.append(
     (
-        ["--far-calculation-method"]
-        + calc_methods
-        + ["--fit-function"]
-        + functions
-        + ["--fit-threshold"]
-        + thresholds
-        + ["--limit-ifar"]
-        + ifar_limits,
+        [
+            "--far-calculation-method",
+            *calc_methods,
+            "--fit-function",
+            *functions,
+            "--fit-threshold",
+            *thresholds,
+            "--limit-ifar",
+            *ifar_limits,
+        ],
         test_dict,
         "different_combos",
     )
@@ -186,7 +188,7 @@ for method in significance._significance_meth_dict:
 
         def meth_test(self, md=method_dict):
             bg_n_louder, fg_n_louder, sig_info = significance.get_n_louder(
-                self.test_bg_stat, self.test_fg_stat, self.dec_facs, **method_dict
+                self.test_bg_stat, self.test_fg_stat, self.dec_facs, **md
             )
 
             back_stat_sort = np.argsort(self.test_bg_stat)
@@ -225,7 +227,7 @@ for method in significance._significance_meth_dict:
             # Tests on the significance info output dictionary
             self.assertTrue(isinstance(sig_info, dict))
 
-        setattr(SignificanceMethodTest, "test_%s_%s" % (method, function), meth_test)
+        setattr(SignificanceMethodTest, f"test_{method}_{function}", meth_test)
 
 # create and populate unittest's test suite
 suite = unittest.TestSuite()

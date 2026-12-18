@@ -52,8 +52,8 @@ def multiband_fd_waveform(bands=None, lengths=None, overlap=0, **p):
     fmax = p["f_final"]
     flow = p["f_lower"]
 
-    bands = [flow] + bands + [fmax]
-    dfs = [df] + [1.0 / l for l in lengths]
+    bands = [flow, *bands, fmax]
+    dfs = [df] + [1.0 / length for length in lengths]
 
     dt = 1.0 / (2.0 * fmax)
     tlen = int(1.0 / dt / df)
@@ -97,15 +97,15 @@ def multiband_fd_waveform(bands=None, lengths=None, overlap=0, **p):
         kmax = int(p2["f_final"] / dfs[i])
         taper = numpy.hanning(int(overlap * 2 / dfs[i]))
 
-        for wf, h in zip([wf_plus, wf_cross], [hp, hc]):
+        for wf, h in zip([wf_plus, wf_cross], [hp, hc], strict=True):
             h = h.astype(numpy.complex64)
 
             if taper_start:
                 h[kmin : kmin + len(taper) // 2] *= taper[: len(taper) // 2]
 
             if taper_end:
-                l, r = kmax - (len(taper) - len(taper) // 2), kmax
-                h[l:r] *= taper[len(taper) // 2 :]
+                left, right = kmax - (len(taper) - len(taper) // 2), kmax
+                h[left:right] *= taper[len(taper) // 2 :]
 
             # add frequency band to total and use fft to interpolate
             h.resize(flen)

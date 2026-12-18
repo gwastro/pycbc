@@ -23,6 +23,10 @@ This module contains functions for generating common SPA template precalculated
 vectors.
 """
 
+# TaylorF2 notation as in LALSimulation (pfaN, FTaN, dETaN, piM, vISCO, ...);
+# spa_tmplt_engine's argument names match its Cython and GPU implementations.
+# ruff: noqa: N803, N806
+
 import warnings
 from math import log, sqrt
 
@@ -39,6 +43,7 @@ lal = import_optional("lal")
 lalsimulation = import_optional("lalsimulation")
 
 
+# fLower is kept: external code (e.g. the pycbc-bbhx-plugin) passes it by keyword.
 def findchirp_chirptime(m1, m2, fLower, porder=-1, s1z=0.0, s2z=0.0):
     """
     Estimate the chirp time, i.e. the time from ``fLower`` to coalescence,
@@ -161,7 +166,7 @@ def spa_tmplt_norm(psd, length, delta_f, f_lower):
 
 
 def spa_tmplt_end(**kwds):
-    return pycbc.pnutils.f_SchwarzISCO(kwds["mass1"] + kwds["mass2"])
+    return pycbc.pnutils.f_schwarz_isco(kwds["mass1"] + kwds["mass2"])
 
 
 def spa_distance(psd, mass1, mass2, lower_frequency_cutoff, snr=8):
@@ -197,9 +202,10 @@ def spa_tmplt_engine(
     amp_factor,
 ):
     """Calculate the spa tmplt phase"""
-    err_msg = "This function is a stub that should be overridden using the "
-    err_msg += "scheme. You shouldn't be seeing this error!"
-    raise ValueError(err_msg)
+    raise NotImplementedError(
+        "This function is a stub that should be overridden using the "
+        "scheme. You shouldn't be seeing this error!"
+    )
 
 
 def spa_tmplt(**kwds):
@@ -210,13 +216,9 @@ def spa_tmplt(**kwds):
     s1z = kwds["spin1z"]
     s2z = kwds["spin2z"]
     phase_order = int(kwds["phase_order"])
-    # amplitude_order = int(kwds['amplitude_order'])
     spin_order = int(kwds["spin_order"])
 
-    if "out" in kwds:
-        out = kwds["out"]
-    else:
-        out = None
+    out = kwds.get("out")
 
     amp_factor = spa_amplitude_factor(mass1=mass1, mass2=mass2) / distance
 
@@ -257,7 +259,9 @@ def spa_tmplt(**kwds):
         elif "f_upper" in kwds:
             fstop = kwds["f_upper"]
             warnings.warn(
-                "f_upper is deprecated in favour of f_final!", DeprecationWarning
+                "f_upper is deprecated in favour of f_final!",
+                DeprecationWarning,
+                stacklevel=2,
             )
         else:
             # Schwarzschild ISCO frequency

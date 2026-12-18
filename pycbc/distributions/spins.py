@@ -31,7 +31,7 @@ from pycbc.distributions.bounded import (
 from pycbc.distributions.power_law import UniformPowerLaw
 from pycbc.distributions.uniform import Uniform
 
-logger = logging.getLogger("pycbc.distributions.spins")
+logger = logging.getLogger(__name__)
 
 
 class IndependentChiPChiEff(Arbitrary):
@@ -201,10 +201,9 @@ class IndependentChiPChiEff(Arbitrary):
         s2z = conversions.spin2z_from_mass1_mass2_chi_eff_chi_a(
             mass1, mass2, chi_eff, chi_a
         )
-        test = ((s1x**2.0 + s1y**2.0 + s1z**2.0) < 1.0) & (
+        return ((s1x**2.0 + s1y**2.0 + s1z**2.0) < 1.0) & (
             (s2x**2.0 + s2y**2.0 + s2z**2.0) < 1.0
         )
-        return test
 
     def contains(self, params):
         """
@@ -326,8 +325,8 @@ class IndependentChiPChiEff(Arbitrary):
         chi_eff = get_param_bounds_from_config(cp, section, tag, "chi_eff")
         chi_a = get_param_bounds_from_config(cp, section, tag, "chi_a")
         xi_bounds = get_param_bounds_from_config(cp, section, tag, "xi_bounds")
-        if cp.has_option("-".join([section, tag]), "nsamples"):
-            nsamples = int(cp.get("-".join([section, tag]), "nsamples"))
+        if cp.has_option(f"{section}-{tag}", "nsamples"):
+            nsamples = int(cp.get(f"{section}-{tag}", "nsamples"))
         else:
             nsamples = None
         return cls(

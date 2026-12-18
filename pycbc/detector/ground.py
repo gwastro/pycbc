@@ -45,7 +45,7 @@ from pycbc.time import gmst_accurate
 from pycbc.types import TimeSeries
 from pycbc.types.config import InterpolatingConfigParser
 
-logger = logging.getLogger("pycbc.detector")
+logger = logging.getLogger(__name__)
 
 # Response functions are modelled after those in lalsuite and as also
 # presented in https://arxiv.org/pdf/gr-qc/0008066.pdf
@@ -53,8 +53,7 @@ logger = logging.getLogger("pycbc.detector")
 
 def get_available_detectors():
     """List the available detectors"""
-    dets = list(_ground_detectors.keys())
-    return dets
+    return list(_ground_detectors.keys())
 
 
 def get_available_lal_detectors():
@@ -70,10 +69,10 @@ def get_available_lal_detectors():
     properly.
     """
     ld = lal.__dict__
-    known_lal_names = [j for j in ld.keys() if "DETECTOR_PREFIX" in j]
+    known_lal_names = [j for j in ld if "DETECTOR_PREFIX" in j]
     known_prefixes = [ld[k] for k in known_lal_names]
     known_names = [ld[k.replace("PREFIX", "NAME")] for k in known_lal_names]
-    return list(zip(known_prefixes, known_names))
+    return list(zip(known_prefixes, known_names, strict=True))
 
 
 _ground_detectors = {}
@@ -132,8 +131,8 @@ def add_detector_on_earth(
     vecs = []
     for angle, azi in [(yangle, yaltitude), (xangle, xaltitude)]:
         rm0 = rotation_matrix(angle * units.rad, "z")
-        rmN = rotation_matrix(-azi * units.rad, "y")
-        rm = rm2 @ rm1 @ rm0 @ rmN
+        rm_tilt = rotation_matrix(-azi * units.rad, "y")
+        rm = rm2 @ rm1 @ rm0 @ rm_tilt
         # apply rotation
         resps.append(rm @ resp @ rm.T / 2.0)
         vecs.append(rm @ np.array([-1, 0, 0]))
@@ -193,21 +192,23 @@ def load_detector_config(config_files):
         kwds = dict(conf.items(f"detector-{det}"))
         try:
             method, arg_names = methods[kwds.pop("method")]
-        except KeyError:
-            raise ValueError(f"Missing or unkown method, options are {methods.keys()}")
-        for k in kwds:
-            kwds[k] = float(kwds[k])
+        except KeyError as err:
+            raise ValueError(
+                f"Missing or unkown method, options are {methods.keys()}"
+            ) from err
+        for k, value in kwds.items():
+            kwds[k] = float(value)
         try:
             args = [kwds.pop(arg) for arg in arg_names]
-        except KeyError:
+        except KeyError as err:
             raise ValueError(
                 f"missing required detector argument {arg_names} are required"
-            )
+            ) from err
         method(det.upper(), *args, **kwds)
 
 
 # prepopulate using detectors hardcoded into lalsuite
-for pref, name in get_available_lal_detectors():
+for pref, _ in get_available_lal_detectors():
     lalsim = pycbc.libutils.import_optional("lalsimulation")
     lal_det = lalsim.DetectorPrefixToLALDetector(pref).frDetector
     add_detector_on_earth(
@@ -276,7 +277,6 @@ class Detector:
         """
         self.name = str(detector_name)
 
-        lal_detectors = [pfx for pfx, name in get_available_lal_detectors()]
         if detector_name in _ground_detectors:
             self.info = _ground_detectors[detector_name]
             self.response = self.info["response"]
@@ -335,8 +335,7 @@ class Detector:
         if self.gmst_reference is None:
             self.set_gmst_reference()
         dphase = (gps_time - self.reference_time) / self.sday * (2.0 * np.pi)
-        gmst = (self.gmst_reference + dphase) % (2.0 * np.pi)
-        return gmst
+        return (self.gmst_reference + dphase) % (2.0 * np.pi)
 
     def light_travel_time_to_detector(self, det):
         """
@@ -432,6 +431,7 @@ class Detector:
                 fb = (x * dx + y * dy).sum()
                 fl = (z * dz).sum()
             return fb, fl
+        return None
 
     def antenna_pattern(
         self,
@@ -459,9 +459,11 @@ class Detector:
         Returns
         -------
         fplus(default) or fx or fb : float or numpy.ndarray
-            The plus or vector-x or breathing polarization factor for this sky location / orientation
+            The plus or vector-x or breathing polarization factor for this sky
+            location / orientation
         fcross(default) or fy or fl : float or numpy.ndarray
-            The cross or vector-y or longitudnal polarization factor for this sky location / orientation
+            The cross or vector-y or longitudnal polarization factor for this sky
+            location / orientation
 
         """
         if isinstance(t_gps, lal.LIGOTimeGPS):
@@ -800,8 +802,9 @@ class Detector:
         ).transform_to("icrs")
         loc.representation_type = "cartesian"
         conv = np.float32(((loc.x.unit / units.AU).decompose()).to_string())
-        loc = np.array([np.float32(loc.x), np.float32(loc.y), np.float32(loc.z)]) * conv
-        return loc
+        return (
+            np.array([np.float32(loc.x), np.float32(loc.y), np.float32(loc.z)]) * conv
+        )
 
     def effective_distance(self, distance, ra, dec, pol, time, inclination):
         """

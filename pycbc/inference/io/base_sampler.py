@@ -93,7 +93,7 @@ class BaseSamplerFile(BaseInferenceFile, metaclass=ABCMeta):
         checkpoint to the file. It will also call
         :py:func:`_update_sampler_history` to write sampler-specific history.
         """
-        path = "/".join([self.sampler_group, "checkpoint_history"])
+        path = f"{self.sampler_group}/checkpoint_history"
         try:
             history = self[path]
         except KeyError:

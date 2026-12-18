@@ -20,7 +20,7 @@ import numpy
 
 from pycbc.io.record import FieldArray
 
-logger = logging.getLogger("pycbc.distributions.joint")
+logger = logging.getLogger(__name__)
 
 
 class JointDistribution:
@@ -87,7 +87,7 @@ class JointDistribution:
 
         # store the constraints on the parameters defined inside the
         # distributions list
-        self._constraints = kwargs["constraints"] if "constraints" in kwargs else []
+        self._constraints = kwargs.get("constraints", [])
 
         # store kwargs
         self.kwargs = kwargs
@@ -102,15 +102,16 @@ class JointDistribution:
         missing_params = distparams - varset
         if missing_params:
             raise ValueError(
-                "provided variable_args do not include "
-                "parameters %s" % (",".join(missing_params)) + " which are "
+                "provided variable_args do not include parameters "
+                f"{','.join(missing_params)}"
+                " which are "
                 "required by the provided distributions"
             )
         extra_params = varset - distparams
         if extra_params:
             raise ValueError(
-                "variable_args %s " % (",".join(extra_params))
-                + "are not in any of the provided distributions"
+                f"variable_args {','.join(extra_params)} "
+                "are not in any of the provided distributions"
             )
 
         # if there are constraints then find the renormalization factor
@@ -345,22 +346,14 @@ class JointDistribution:
     @property
     def well_reflected(self):
         """Get list of which parameters are well reflected"""
-        reflect = []
-        bounds = self.bounds
-        for param in bounds:
-            if bounds[param].reflected == "well":
-                reflect.append(param)
-        return reflect
+        return [
+            param for param, bnds in self.bounds.items() if bnds.reflected == "well"
+        ]
 
     @property
     def cyclic(self):
         """Get list of which parameters are cyclic"""
-        cyclic = []
-        bounds = self.bounds
-        for param in bounds:
-            if bounds[param].cyclic:
-                cyclic.append(param)
-        return cyclic
+        return [param for param, bnds in self.bounds.items() if bnds.cyclic]
 
     @property
     def bounds(self):

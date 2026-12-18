@@ -23,6 +23,7 @@ import argparse
 import logging
 import os
 import signal
+from types import SimpleNamespace
 
 import numpy
 import numpy.random
@@ -42,6 +43,8 @@ from pycbc.distributions.utils import draw_samples_from_config, prior_from_confi
 from pycbc.io import HFile
 from pycbc.waveform.spa_tmplt import spa_length_in_time
 
+logger = logging.getLogger(__name__)
+
 parser = argparse.ArgumentParser(description=__doc__)
 pycbc.add_common_pycbc_options(parser)
 parser.add_argument(
@@ -55,7 +58,8 @@ parser.add_argument(
 )
 parser.add_argument(
     "--keep-entire-input-file",
-    help="All of the templates in the input file will be kept in the output file, even if they do not pass normal mismatch criteria.",
+    help="All of the templates in the input file will be kept in the "
+    "output file, even if they do not pass normal mismatch criteria.",
     action="store_true",
 )
 parser.add_argument(
@@ -76,12 +80,14 @@ parser.add_argument(
     "--full-resolution-buffer-length",
     default=None,
     type=float,
-    help="Size of the waveform buffer in seconds for generating time-domain signals at full resolution before conversion to the frequency domain.",
+    help="Size of the waveform buffer in seconds for generating time-domain "
+    "signals at full resolution before conversion to the frequency domain.",
 )
 parser.add_argument(
     "--max-signal-length",
     type=float,
-    help="When specified, it cuts the maximum length of the waveform model to the lengh provided",
+    help="When specified, it cuts the maximum length "
+    "of the waveform model to the lengh provided",
 )
 parser.add_argument(
     "--sample-rate", default=2048, type=float, help="sample rate in seconds"
@@ -96,7 +102,8 @@ parser.add_argument(
     "--placement-iterations",
     default=1000,
     type=int,
-    help="Specify the number of attempts the bank should make when placing points. Use this option if the bank fails to place any points.",
+    help="Specify the number of attempts the bank should make when placing "
+    "points. Use this option if the bank fails to place any points.",
 )
 parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--tolerance", type=float)
@@ -110,12 +117,14 @@ parser.add_argument(
     "--nprocesses",
     type=int,
     default=1,
-    help="Number of processes to use for waveform generation parallelization. If not given then only a single core will be used.",
+    help="Number of processes to use for waveform generation "
+    "parallelization. If not given then only a single core will be used.",
 )
 parser.add_argument(
     "--parallel-check",
     action="store_true",
-    help="Do bank checking parallel, note that this means that proposals WILL NOT be checked against each other.",
+    help="Do bank checking parallel, note that this means "
+    "that proposals WILL NOT be checked against each other.",
 )
 parser.add_argument(
     "--max-connections",
@@ -128,8 +137,9 @@ parser.add_argument(
     "--use-trimmed-buffer",
     action="store_true",
     help=(
-        "When specified, the match calculation will use only the first and last 100 samples "
-        "of the waveform instead of the full buffer. Enabling this option makes match computation faster."
+        "When specified, the match calculation will use only the first "
+        "and last 100 samples of the waveform instead of the full "
+        "buffer. Enabling this option makes match computation faster."
     ),
 )
 
@@ -192,9 +202,9 @@ class Shrinker:
     def pop(self):
         if len(self.data) == 0:
             return None
-        l = self.data[-1]
+        last = self.data[-1]
         self.data = self.data[:-1]
-        return l
+        return last
 
 
 class TriangleBank:
@@ -253,11 +263,8 @@ class TriangleBank:
     def culltau0(self, threshold):
         cull = numpy.where(self.tau0() < threshold)[0]
 
-        class dumb:
-            pass
-
         for c in cull:
-            d = dumb()
+            d = SimpleNamespace()
             d.tau0 = self.waveforms[c].tau0
             d.params = self.waveforms[c].params
             d.s = self.waveforms[c].s
@@ -290,10 +297,7 @@ class TriangleBank:
             )
             hp.tbin = int(hp.tau0 / args.tau0_threshold)
 
-            if hp.tbin in self.tbins:
-                r = numpy.array(self.tbins[hp.tbin])
-            else:
-                r = r[:0]
+            r = numpy.array(self.tbins[hp.tbin]) if hp.tbin in self.tbins else r[:0]
 
         mtau = len(r)
 
@@ -308,16 +312,18 @@ class TriangleBank:
                 rsorted = r[msort]
                 keep = numpy.ones(len(msorted), dtype=bool)
                 if args.max_connections < len(keep):
-                    # keep[args.max_connections//2: -args.max_connections//2] = False
                     keep[args.max_connections :] = False
 
                 hp.matches = msorted[keep].copy()
                 hp.indices = rsorted[keep].copy()
 
-                logging.info(
-                    "TADD MaxMatch:%0.3f Size:%i "
-                    "AfterSigma:%i AfterTau0:%i Matches:%i"
-                    % (mmax, len(self), msig, mtau, mnum)
+                logger.info(
+                    "TADD MaxMatch:%0.3f Size:%i AfterSigma:%i AfterTau0:%i Matches:%i",
+                    mmax,
+                    len(self),
+                    msig,
+                    mtau,
+                    mnum,
                 )
                 hp.max_match = mmax
                 return False
@@ -340,6 +346,7 @@ class TriangleBank:
             if m > hp.threshold:
                 return True
             mmax = max(mmax, m)
+        return None
 
     def check_params(
         self,
@@ -351,7 +358,7 @@ class TriangleBank:
         progress=False,
     ):
         num_added = 0
-        total_num = len(tuple(params.values())[0])
+        total_num = len(next(iter(params.values())))
 
         idxs = numpy.arange(0, total_num)
         chunks = numpy.array_split(idxs, max(total_num // args.nprocesses // 4, 1))
@@ -386,7 +393,7 @@ class TriangleBank:
                         num_added += 1
                         self.insert(hp)
                 else:
-                    logging.info("Waveform generation failed!")
+                    logger.info("Waveform generation failed!")
                     continue
 
             pool.close_pool()
@@ -426,30 +433,29 @@ def decimate_frequency_domain(template, target_df):
     decimated_signal = template.data[::decimation_factor]
 
     # Create a new FrequencySeries object with the decimated data and the target delta_f
-    decimated_template = pycbc.types.FrequencySeries(
-        decimated_signal, delta_f=target_df
-    )
-    return decimated_template
+    return pycbc.types.FrequencySeries(decimated_signal, delta_f=target_df)
 
 
-def handle_exit_signal(signum, frame):
-    logging.warning(f"Signal {signum} received. Triggering emergency save...")
+def handle_exit_signal(signum, frame):  # noqa: ARG001
+    logger.warning("Signal %s received. Triggering emergency save...", signum)
     save_bank()
     # Force exit so the script doesn't try to resume the loops
     os._exit(1)
 
 
 def save_bank():  # Use a local name
-    logging.info("Saving current bank to %s", args.output_file)
+    logger.info("Saving current bank to %s", args.output_file)
     with HFile(args.output_file, "w") as o:
         o.attrs["minimal_match"] = args.minimal_match
-        for k in bank.keys():
+        # TriangleBank.keys() gives the parameter names; iterating over the
+        # bank itself would give the waveforms.
+        for k in bank.keys():  # noqa: SIM118
             val = bank.key(k)
             if val.dtype.char == "U":
                 val = val.astype("bytes")
             o[k] = val
         o["max_matches"] = numpy.array(bank.max_matches)
-    logging.info("Save complete.")
+    logger.info("Save complete.")
 
 
 class GenUniformWaveform:
@@ -481,7 +487,6 @@ class GenUniformWaveform:
             )
             maxlen = args.max_signal_length
             x = numpy.searchsorted(length, maxlen) - 1
-            l = length[x]
             f = flow[x]
         else:
             f = self.f_lower
@@ -551,10 +556,7 @@ class GenUniformWaveform:
 
 
 r = 0
-if not args.tolerance:
-    tolerance = (1 - args.minimal_match) / 10
-else:
-    tolerance = args.tolerance
+tolerance = (1 - args.minimal_match) / 10 if not args.tolerance else args.tolerance
 
 size = int(1.0 / tolerance)
 
@@ -564,7 +566,7 @@ gen = GenUniformWaveform(
 bank = TriangleBank()
 
 
-def silent_child_exit(signum, frame):
+def silent_child_exit(signum, frame):  # noqa: ARG001
     # The child workers execute this branch
     # os._exit(0) ensures they die instantly and quietly
     os._exit(0)
@@ -583,19 +585,37 @@ def wf_wrapper(args):
             hp.gen = gen
             hp.checked = hp not in bank
             hp.gen = None
-        return hp
-    except Exception as e:
-        print(e)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Waveform generation failed: %s", e)
         return None
+    else:
+        return hp
 
 
 if len(args.input_file) > 0:
     total_raw_templates = 0
     for input_file in args.input_file:
-        logging.info("Loading: %s", input_file)
+        logger.info("Loading: %s", input_file)
         with HFile(input_file, "r") as f:
-            params = {k: f[k][:] for k in f.keys() if k not in ["max_matches"]}
-            total_raw_templates += len(params[list(params.keys())[0]])
+            params = {k: f[k][:] for k in f if k != "max_matches"}
+
+            # Keep only templates inside [tau0_start, tau0_end]
+            tau0_in = pycbc.conversions.tau0_from_mass1_mass2(
+                params["mass1"], params["mass2"], args.tau0_cutoff_frequency
+            )
+            sel = (tau0_in >= args.tau0_start) & (tau0_in <= args.tau0_end)
+            logger.info(
+                "Input tau0 selection [%.2f, %.2f]: keeping %i / %i templates",
+                args.tau0_start,
+                args.tau0_end,
+                sel.sum(),
+                len(sel),
+            )
+            if not sel.any():
+                continue
+            params = {k: v[sel] for k, v in params.items()}
+
+            total_raw_templates += len(params[next(iter(params.keys()))])
             bank, _ = bank.check_params(
                 gen,
                 params,
@@ -605,7 +625,7 @@ if len(args.input_file) > 0:
                 progress=True,
             )
             reduction = total_raw_templates - len(bank)
-            logging.info(
+            logger.info(
                 "Combined Size: %i (Naive Total: %i, Removed: %i)",
                 len(bank),
                 total_raw_templates,
@@ -621,7 +641,7 @@ def draw(rtype):
         params = {name: samples[name] for name in samples.fieldnames}
         # Add `static_args` back.
         if static_args is not None:
-            for k in static_args.keys():
+            for k in static_args:
                 params[k] = numpy.array([static_args[k]] * size)
 
     elif rtype == "kde":
@@ -631,11 +651,11 @@ def draw(rtype):
         bdata = numpy.array([bank.key(k)[-trail:] for k in p])
         kde = gaussian_kde(bdata)
         points = kde.resample(size=size)
-        params = {k: v for k, v in zip(p, points)}
+        params = dict(zip(p, points, strict=True))
 
         # Add `static_args` back, some transformations may need them.
         if static_args is not None:
-            for k in static_args.keys():
+            for k in static_args:
                 params[k] = numpy.array([static_args[k]] * size)
 
         # Apply `waveform_transforms` defined in the .ini file to samples.
@@ -643,8 +663,8 @@ def draw(rtype):
             params = transforms.apply_transforms(params, waveform_transforms)
 
     # Filter out stuff (kde method may also generate samples outside boundaries).
-    l = dists_joint.contains(params)
-    params = {k: params[k][l] for k in params}
+    inside = dists_joint.contains(params)
+    params = {k: params[k][inside] for k in params}
     return params
 
 
@@ -652,20 +672,20 @@ def cdraw(rtype, ts, te):
     from pycbc.conversions import tau0_from_mass1_mass2
 
     p = draw(rtype)
-    if len(p[list(p.keys())[0]]) > 0:
+    if len(p[next(iter(p.keys()))]) > 0:
         t = tau0_from_mass1_mass2(p["mass1"], p["mass2"], args.tau0_cutoff_frequency)
-        l = (t < te) & (t > ts)
-        p = {k: p[k][l] for k in p}
+        in_range = (t < te) & (t > ts)
+        p = {k: p[k][in_range] for k in p}
 
     i = 0
-    while len(p[list(p.keys())[0]]) < size:
+    while len(p[next(iter(p.keys()))]) < size:
         tp = draw(rtype)
-        if len(tp[list(tp.keys())[0]]) > 0:
+        if len(tp[next(iter(tp.keys()))]) > 0:
             t = tau0_from_mass1_mass2(
                 tp["mass1"], tp["mass2"], args.tau0_cutoff_frequency
             )
-            l = (t < te) & (t > ts)
-            tp = {k: tp[k][l] for k in tp}
+            in_range = (t < te) & (t > ts)
+            tp = {k: tp[k][in_range] for k in tp}
 
         p = {k: numpy.concatenate([p[k], tp[k]]) for k in p}
 
@@ -673,7 +693,7 @@ def cdraw(rtype, ts, te):
         if i > args.placement_iterations:
             break
 
-    if len(p[list(p.keys())[0]]) == 0:
+    if len(p[next(iter(p.keys()))]) == 0:
         return None
 
     return p
@@ -706,7 +726,7 @@ while tau0s < args.tau0_end:
         bank, uconv = bank.check_params(
             gen, params, args.minimal_match, parallel_check=args.parallel_check
         )
-        logging.info(
+        logger.info(
             "%s: Round (U): %s Size: %s conv: %s added: %s",
             region,
             r,
@@ -717,6 +737,8 @@ while tau0s < args.tau0_end:
         if r > 10:
             conv = uconv
         kloop = 0
+        # Set in the loop; the first pass (kloop == 0) does not use them
+        kconv = okconv = None
 
         while ((kloop == 0) or (kconv / okconv) > 0.5) and len(bank) > 10:
             r += 1
@@ -731,8 +753,9 @@ while tau0s < args.tau0_end:
                 bank.max_matches[int(len(bank.max_matches) * 0.9) :]
             )
             ave = numpy.mean(trail_matches)
-            logging.info(
-                "%s: Round (K) (%s): %s Size: %s conv: %0.4f added: %s Trail Ave: %0.4f Trail Min: %0.4f",
+            logger.info(
+                "%s: Round (K) (%s): %s Size: %s conv: %0.4f "
+                "added: %s Trail Ave: %0.4f Trail Min: %0.4f",
                 region,
                 kloop,
                 r,
@@ -744,8 +767,8 @@ while tau0s < args.tau0_end:
             )
 
             if uconv:
-                logging.info("Ratio of convergences: %2.3f" % (kconv / (uconv)))
-                logging.info(f"Progress: {tau0e / args.tau0_end:.0%} completed")
+                logger.info("Ratio of convergences: %2.3f", kconv / (uconv))
+                logger.info("Progress: %.0f%% completed", 100 * tau0e / args.tau0_end)
 
             if kloop == 1:
                 okconv = kconv
@@ -755,7 +778,7 @@ while tau0s < args.tau0_end:
                 break
 
     bank.culltau0(tau0s - args.tau0_threshold * 2.0)
-    logging.info("Region Done %3.1f-%3.1f, %s stored", tau0s, tau0e, bank.activelen())
+    logger.info("Region Done %3.1f-%3.1f, %s stored", tau0s, tau0e, bank.activelen())
     region += 1
     tau0s += args.tau0_crawl / 2
     tau0e += args.tau0_crawl / 2

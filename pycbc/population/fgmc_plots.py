@@ -6,10 +6,13 @@
 # option) any later version.
 
 import json
+import logging
 
 import numpy
 from matplotlib import figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
+
+logger = logging.getLogger(__name__)
 
 
 def plot_setup(*args):
@@ -82,7 +85,7 @@ def finalize_plot(fig, args, extensions, name, pltype, tag):
     for extn in extensions:
         filename = args.pldir + "_".join(name.split()) + "_" + pltype + tag + extn
         if args.verbose:
-            print("writing %s ..." % filename)
+            logger.info("writing %s ...", filename)
         fig.savefig(filename)
 
 
@@ -98,7 +101,7 @@ def odds_summary(
     plot_extensions=None,
 ):
 
-    print("\nSummary of Top %i %s" % (ntop, name.title()))
+    print(f"\nSummary of Top {int(ntop)} {name.title()}")  # noqa: T201
 
     # do sort in reverse order
     statsort = numpy.argsort(1.0 / numpy.array(rankstats))
@@ -111,14 +114,14 @@ def odds_summary(
         gps = times[i] if times is not None else ""
         ifar = ifars[i]
         stat = rankstats[i]
-        mchirpstring = "mchirp %.3F" % mchirps[i] if mchirps is not None else ""
+        mchirpstring = f"mchirp {mchirps[i]:.3F}" if mchirps is not None else ""
         topgps.append(gps)
         topstat.append(stat)
         topifar.append(ifar)
-        print("#%d event:" % (n + 1), str(gps), mchirpstring)
-        print("    rankstat = %-8.3f" % stat)
-        print("    IFAR     = %.2f" % ifar)
-        print("    odds     = %g" % ((1.0 - p_b[i]) / p_b[i]))
+        print(f"#{n + 1} event:", str(gps), mchirpstring)  # noqa: T201
+        print(f"    rankstat = {stat:<8.3f}")  # noqa: T201
+        print(f"    IFAR     = {ifar:.2f}")  # noqa: T201
+        print("    odds     = %g" % ((1.0 - p_b[i]) / p_b[i]))  # noqa: T201
         toppastro.append(1.0 - p_b[i])
 
     if args.p_astro_txt is not None:
@@ -133,20 +136,19 @@ def odds_summary(
     if hasattr(args, "json_tag") and args.json_tag is not None:
         # save to catalog-style files
         def dump_json(gps, p_a, p_b):
-            jfile = args.plot_dir + "H1L1V1-PYCBC_%s-%s-1.json" % (
-                args.json_tag,
-                str(int(gps)),
+            jfile = (
+                args.plot_dir + f"H1L1V1-PYCBC_{args.json_tag}-{int(gps)!s}-1.json"
             )  # truncate to integer GPS
             with open(jfile, "w") as jf:
                 json.dump({"Astro": p_a, "Terrestrial": p_b}, jf)
 
         if hasattr(args, "json_min_ifar") and args.json_min_ifar is not None:
-            for g, ifar, pt in zip(times, ifars, p_b):
+            for g, ifar, pt in zip(times, ifars, p_b, strict=True):
                 if ifar < args.json_min_ifar:
                     continue
                 dump_json(g, 1.0 - pt, pt)
         else:
-            for g, pa in zip(topgps, toppastro):
+            for g, pa in zip(topgps, toppastro, strict=True):
                 dump_json(g, pa, 1.0 - pa)
 
     if plot_extensions is not None:
@@ -182,7 +184,10 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
     if style == "loglog":
         ax.loglog()
         ylabel = r"$p(" + symb + r")$"
-        space = lambda a, b: numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+
+        def space(a, b):
+            return numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+
         func = numpy.vectorize(rv.pdf)
         xmin = a
         ymin = rv.pdf(b)
@@ -190,7 +195,10 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
     elif style == "semilogx":
         ax.semilogx()
         ylabel = r"$" + symb + r"\,p(" + symb + r")$"
-        space = lambda a, b: numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+
+        def space(a, b):
+            return numpy.logspace(numpy.log10(a), numpy.log10(b), 100)
+
         func = numpy.vectorize(lambda x: x * rv.pdf(x))
         xmin = a
         ymin = 0.0
@@ -198,7 +206,10 @@ def plotdist(rv, plot_lim=None, middle=None, credible_intervals=None, style="lin
     else:  # linear
         ax.yaxis.set_ticklabels([])
         ylabel = r"$p(" + symb + r")$"
-        space = lambda a, b: numpy.linspace(a, b, 100)
+
+        def space(a, b):
+            return numpy.linspace(a, b, 100)
+
         func = numpy.vectorize(rv.pdf)
         xmin = 0.0
         ymin = 0.0
@@ -252,36 +263,36 @@ def dist_summary(
     median = rv.median()
     mode = rv.mode() if hasattr(rv, "mode") else None
 
-    print("Summary of " + name.title())
-    print("mean   =", rv.mean(), unit)
-    print("median =", median, unit)
+    print("Summary of " + name.title())  # noqa: T201
+    print("mean   =", rv.mean(), unit)  # noqa: T201
+    print("median =", median, unit)  # noqa: T201
     if mode is not None:
-        print("mode   =", mode, unit)
-    print("stddev =", rv.std(), unit)
+        print("mode   =", mode, unit)  # noqa: T201
+    print("stddev =", rv.std(), unit)  # noqa: T201
 
     if credible_intervals is not None and len(credible_intervals) > 0:
-        print("equal-tailed credible intervals:")
+        print("equal-tailed credible intervals:")  # noqa: T201
         equal_tailed_credible_intervals = {}
         for cred in credible_intervals:
             lo, hi = rv.interval(cred)
             equal_tailed_credible_intervals[cred] = (lo, hi)
-            print(
+            print(  # noqa: T201
                 "%g%%" % (cred * 100),
                 "credible interval =",
-                "[%g, %g]" % (lo, hi),
+                f"[{lo:g}, {hi:g}]",
                 unit,
             )
 
         if hasattr(rv, "hpd_interval"):
-            print("highest probability density credible intervals:")
+            print("highest probability density credible intervals:")  # noqa: T201
             hpd_credible_intervals = {}
             for cred in credible_intervals:
                 hpdlo, hpdhi = rv.hpd_interval(cred)
                 hpd_credible_intervals[cred] = (hpdlo, hpdhi)
-                print(
+                print(  # noqa: T201
                     "%g%%" % (cred * 100),
                     "credible interval =",
-                    "[%g, %g]" % (hpdlo, hpdhi),
+                    f"[{hpdlo:g}, {hpdhi:g}]",
                     unit,
                 )
         else:

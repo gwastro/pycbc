@@ -47,11 +47,11 @@ class ParseTempsArg(argparse.Action):
 
     def __init__(self, type=str, **kwargs):  # pylint: disable=redefined-builtin
         # check that type is string
-        if type != str:
+        if type is not str:
             raise ValueError("the type for this action must be a string")
         super().__init__(type=type, **kwargs)
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
         singlearg = isinstance(values, str)
         if singlearg:
             values = [values]
@@ -149,7 +149,7 @@ def write_samples(
         something other than inference samples!**
 
     """
-    ntemps, nwalkers, niterations = tuple(samples.values())[0].shape
+    ntemps, nwalkers, niterations = next(iter(samples.values())).shape
     assert all(p.shape == (ntemps, nwalkers, niterations) for p in samples.values()), (
         "all samples must have the same shape"
     )
@@ -295,7 +295,7 @@ def read_raw_samples(
                 continue
             if isinstance(idx, (int, numpy.int_)):
                 # make sure the last dimension corresponds to iteration
-                thisarr = thisarr.reshape(list(thisarr.shape) + [1])
+                thisarr = thisarr.reshape([*list(thisarr.shape), 1])
             # pull out the temperatures we need
             if selecttemps:
                 thisarr = thisarr[temps, ...]
@@ -391,11 +391,8 @@ def ensemble_read_raw_samples(
         if selecttemps:
             # pull out the temperatures we need
             arr = arr[temps, ...]
-        if flatten:
-            arr = arr.flatten()
-        else:
-            # ensure that the returned array is 3D
-            arr = arr.reshape((ntemps, nwalkers, niterations))
+        # if not flattening, ensure that the returned array is 3D
+        arr = arr.flatten() if flatten else arr.reshape((ntemps, nwalkers, niterations))
         arrays[name] = arr
     return arrays
 

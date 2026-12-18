@@ -41,11 +41,11 @@ from pycbc import DYN_RANGE_FAC, waveform
 from pycbc.filter import matched_filter_core
 from pycbc.types import zeros
 
-logger = logging.getLogger("pycbc.live.snr_optimizer")
+logger = logging.getLogger(__name__)
 
 try:
     import pyswarms as ps
-except:
+except ImportError:
     ps = None
 
 # Set a minimum mass for points tried in optimization allowing for
@@ -59,13 +59,14 @@ Nfeval = 0
 start_time = time.time()
 
 
-def callback_func(Xi, convergence=0):
+def callback_func(xk, convergence=0):  # noqa: ARG001
     global Nfeval
     logger.info("Currently at %d %s", Nfeval, convergence)
     # Time out if the optimization takes longer than 6 minutes
     if (time.time() - start_time) > 360:
         return True
     Nfeval += 1
+    return None
 
 
 def compute_network_snr_core(
@@ -152,7 +153,7 @@ def compute_network_snr_core(
         return -numpy.inf, {}
 
     if not hasattr(htilde, "params"):
-        htilde.params = dict(mass1=mass1, mass2=mass2, spin1z=v[2], spin2z=v[3])
+        htilde.params = {"mass1": mass1, "mass2": mass2, "spin1z": v[2], "spin2z": v[3]}
     if not hasattr(htilde, "end_idx"):
         htilde.end_idx = int(f_end / htilde.delta_f)
     htilde.approximant = approximant
@@ -168,7 +169,7 @@ def compute_network_snr_core(
         duration = 0.095
         half_dur_samples = int(snr.sample_rate * duration / 2)
         onsource_idx = float(coinc_times[ifo] - snr.start_time) * snr.sample_rate
-        onsource_idx = int(round(onsource_idx))
+        onsource_idx = round(onsource_idx)
         onsource_slice = slice(
             onsource_idx - half_dur_samples, onsource_idx + half_dur_samples + 1
         )
@@ -223,7 +224,7 @@ def optimize_di(bounds, cli_args, extra_args, initial_point):
     return results.x
 
 
-def optimize_shgo(bounds, cli_args, extra_args, initial_point):  # pylint: disable=unused-argument
+def optimize_shgo(bounds, cli_args, extra_args, initial_point):  # pylint: disable=unused-argument  # noqa: ARG001
     bounds = [bounds["mchirp"], bounds["eta"], bounds["spin1z"], bounds["spin2z"]]
     results = shgo(
         compute_minus_network_snr,
@@ -330,7 +331,7 @@ option_dict = {
 def insert_snr_optimizer_options(parser):
     opt_opt_group = parser.add_argument_group("SNR optimizer configuration options.")
     # Option to choose which optimizer to use:
-    optimizer_choices = sorted(list(option_dict.keys()))
+    optimizer_choices = sorted(option_dict.keys())
     opt_opt_group.add_argument(
         "--snr-opt-method",
         default="differential_evolution",
@@ -394,10 +395,10 @@ def check_snr_optimizer_options(args, parser):
         parser.error("You need to install pyswarms to use the pso optimizer.")
 
     # Check all the options are suitable for the chosen optimizer
-    for k in options:
+    for k, opt_values in options.items():
         if args.snr_opt_method == k:
             continue
-        if any(options[k]):
+        if any(opt_values):
             parser.error(
                 "Argument has been supplied which is not suitable "
                 f"for the optimizer given ({args.snr_opt_method})"

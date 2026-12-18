@@ -12,6 +12,7 @@ See https://dcc.ligo.org/LIGO-T2100060/public for technical explanations
 """
 
 import bisect
+import logging
 from itertools import chain as it_chain
 from itertools import combinations as it_comb
 from os.path import basename
@@ -23,6 +24,8 @@ from pycbc import events
 from pycbc.events import triggers
 from pycbc.events.coinc import mean_if_greater_than_zero as coinc_meanigz
 from pycbc.io.hdf import HFile
+
+logger = logging.getLogger(__name__)
 
 
 def filter_bin_lo_hi(values, lo, hi):
@@ -113,7 +116,7 @@ def log_rho_bg(trigs, counts, bins):
 
     assert np.all(trigs >= np.min(bins)), "can't have triggers below bin lower limit"
 
-    N = sum(counts)
+    n = sum(counts)
     log_rhos = []
     fracerr = []
 
@@ -121,14 +124,14 @@ def log_rho_bg(trigs, counts, bins):
     # fictitious count in a bin that extends from the limits of the slide triggers
     # out to the loudest trigger.
     if np.any(trigs >= np.max(bins)):
-        N = N + 1
+        n = n + 1
 
     for t in trigs:
         if t >= np.max(bins):
             # For a trigger louder than the max bin, put one fictitious count in
             # a bin that extends from the limits of the slide triggers out to the
             # loudest trigger.  Fractional error is 100%
-            log_rhos.append(-np.log(N) - np.log(np.max(trigs) - bins[-1]))
+            log_rhos.append(-np.log(n) - np.log(np.max(trigs) - bins[-1]))
             fracerr.append(1.0)
         else:
             i = bisect.bisect(bins, t) - 1
@@ -137,7 +140,7 @@ def log_rho_bg(trigs, counts, bins):
             if counts[i] == 0:
                 counts[i] = 1
             log_rhos.append(
-                np.log(counts[i]) - np.log(bins[i + 1] - bins[i]) - np.log(N)
+                np.log(counts[i]) - np.log(bins[i + 1] - bins[i]) - np.log(n)
             )
             fracerr.append(counts[i] ** -0.5)
     return np.array(log_rhos), np.array(fracerr)
@@ -168,14 +171,13 @@ def log_rho_fg(trigs, injstats, bins):
     # allow 'very loud' triggers
     bmax = np.max(bins)
     if np.max(trigs) >= bmax:
-        print("Replacing stat values lying above highest bin")
-        print(str(bmax))
+        logger.info("Replacing stat values lying above highest bin %s", bmax)
         trigs = np.where(trigs >= bmax, bmax - 1e-6, trigs)
     assert np.max(trigs) < np.max(bins)  # check it worked
 
     counts, bins = np.histogram(injstats, bins)
-    N = sum(counts)
-    dens = counts / np.diff(bins) / float(N)
+    n = sum(counts)
+    dens = counts / np.diff(bins) / float(n)
     fracerr = counts**-0.5
 
     tinds = np.searchsorted(bins, trigs) - 1
@@ -192,8 +194,8 @@ def get_start_dur(path):
 def in_coinc_time_incl(f, cstring, test_times):
     """Filter to all times where coincs of type given by cstring exist"""
     in_time = np.zeros(len(test_times))
-    starts = np.array(f["segments/%s/start" % cstring][:])
-    ends = np.array(f["segments/%s/end" % cstring][:])
+    starts = np.array(f[f"segments/{cstring}/start"][:])
+    ends = np.array(f[f"segments/{cstring}/end"][:])
     idx_within_segment = events.indices_within_times(test_times, starts, ends)
     in_time[idx_within_segment] = np.ones_like(idx_within_segment)
     return in_time
@@ -267,7 +269,9 @@ class EventRate:
                 assert ty in list(self.allctimes)
             self.coinc_types = frozenset(["".join(t) for t in coinc_types])
         if args.verbose:
-            print("Using", self.coinc_types, "coincs in", self.allctimestring, "times")
+            logger.info(
+                "Using %s coincs in %s times", self.coinc_types, self.allctimestring
+            )
         self.args = args
         self.thr = self.args.stat_threshold
         self.bin_param = bin_param
@@ -296,7 +300,9 @@ class EventRate:
         assert self.lo is not None
         assert self.hi is not None
         if self.args.verbose:
-            print("Cutting on %s between %f - %f" % (self.bin_param, self.lo, self.hi))
+            logger.info(
+                "Cutting on %s between %f - %f", self.bin_param, self.lo, self.hi
+            )
         self.tpars = triggers.get_param(self.bin_param, None, *self.massspins)
         self.in_bin = filter_bin_lo_hi(self.tpars, self.lo, self.hi)
 
@@ -316,20 +322,19 @@ class EventRate:
                 np.log10(self.thr) - 0.0001, np.log10(maxval), n_bins + 1
             )
         else:
-            raise RuntimeError(
-                "Can't make bins without a %s bin width option!" % choice
-            )
+            raise RuntimeError(f"Can't make bins without a {choice} bin width option!")
         if self.args.verbose:
-            print(str(n_bins) + " " + choice + " stat bins")
+            logger.info("%s %s stat bins", n_bins, choice)
         return bins
 
     def get_ctypes(self, tdict):
         # tdict is a ifo -> trigger time dictionary
-        ifotimes = zip(*[tdict[i] for i in self.ifos])
-        cty = []
-        for ts in ifotimes:
-            # if an ifo doesn't participate, time is sentinel value -1
-            cty.append("".join([i for i, t in zip(self.ifos, ts) if t > 0]))
+        ifotimes = zip(*[tdict[i] for i in self.ifos], strict=True)
+        # if an ifo doesn't participate, time is sentinel value -1
+        cty = [
+            "".join([i for i, t in zip(self.ifos, ts, strict=True) if t > 0])
+            for ts in ifotimes
+        ]
         # return is array of coinc types strings
         return np.array(cty)
 
@@ -339,12 +344,8 @@ class EventRate:
             ct for ct in self.allctimestring if len(ct) > len(ctstring)
         ]
         # only return those when at least the same ifos are operating
-        ret = []
         ifos = ifos_from_combo(ctstring)
-        for act in allctime_moreifos:
-            if all(i in act for i in ifos):
-                ret.append(act)
-        return ret
+        return [act for act in allctime_moreifos if all(i in act for i in ifos)]
 
     def in_coinc_time_excl(self, f, cstring, test_times):
         """Filter to all times where exactly the ifos in cstring are observing"""
@@ -430,11 +431,13 @@ class ForegroundEvents(EventRate):
                 _times[i] = f["foreground/" + i + "/time"][:][_keep]
             # if an ifo doesn't participate, time is sentinel value -1
             # event time is mean of remaining positive GPS times
-            meantimes = np.array([coinc_meanigz(ts)[0] for ts in zip(*_times.values())])
+            meantimes = np.array(
+                [coinc_meanigz(ts)[0] for ts in zip(*_times.values(), strict=True)]
+            )
             _ctype = self.get_ctypes(_times)
             if len(_ctype) == 0:
                 if self.args.verbose:
-                    print("No events in " + start)
+                    logger.info("No events in %s", start)
                 return
             # filter events
             in_ctypes = np.array([cty in self.coinc_types for cty in _ctype])
@@ -446,7 +449,9 @@ class ForegroundEvents(EventRate):
                 intime = self.in_coinc_time_excl(f, ct, meantimes)
                 _ctime[intime == 1] = ct
                 if self.args.verbose:
-                    print("Got %i events in %s time" % (len(_ctime[intime == 1]), ct))
+                    logger.info(
+                        "Got %s events in %s time", len(_ctime[intime == 1]), ct
+                    )
             # store
             self.stat = np.append(self.stat, _stats[_keep][in_ctypes])
             try:  # injection analyses only have 'ifar_exc', not 'ifar'
@@ -483,7 +488,7 @@ class ForegroundEvents(EventRate):
                     # store
                     self.bg_pdf[_idx] = _pdf
                     if self.args.verbose:
-                        print("Found bg PDFs for " + cty + " coincs from " + st)
+                        logger.info("Found bg PDFs for %s coincs from %s", cty, st)
 
     def get_sg_pdf(self, sg_rate):
         assert isinstance(sg_rate, SignalEventRate)
@@ -504,9 +509,11 @@ class ForegroundEvents(EventRate):
                     # store
                     self.sg_pdf[_idx] = _pdf
                     if self.args.verbose:
-                        print(
-                            "Found sg PDFs for %s coincs in %s time from %s"
-                            % (cty, ct, st)
+                        logger.info(
+                            "Found sg PDFs for %s coincs in %s time from %s",
+                            cty,
+                            ct,
+                            st,
                         )
 
 
@@ -579,7 +586,7 @@ class BackgroundEventRate(EventRate):
                 # hack to make larger bins for H1L1V1
                 if cty == "H1L1V1":
                     if self.args.verbose:
-                        print("Halving bg bins for triple bg hist")
+                        logger.info("Halving bg bins for triple bg hist")
                     bins = bins[::2].copy()  # take every 2nd bin edge
                 self.bg_hist[(start, cty)] = np.histogram(
                     _bgstat[_ctype == cty], weights=_bgdec[_ctype == cty], bins=bins
@@ -595,7 +602,7 @@ class BackgroundEventRate(EventRate):
         from matplotlib import pyplot as plt
 
         for chunk_type, hist in self.bg_hist.items():
-            print("Plotting", chunk_type, "background PDF ...")
+            logger.info("Plotting %s background PDF ...", chunk_type)
             xplot = np.linspace(self.thr, self.args.plot_max_stat, 500)
             heights, bins = hist[0], hist[1]
             logpdf, _ = log_rho_bg(xplot, heights, bins)
@@ -615,9 +622,7 @@ class BackgroundEventRate(EventRate):
             plt.xlabel("Ranking statistic")
             plt.ylabel("Background PDF")
             plt.savefig(
-                self.args.plot_dir
-                + "%s-bg_pdf-%s" % (chunk_type[1], chunk_type[0])
-                + ".png"
+                self.args.plot_dir + f"{chunk_type[1]}-bg_pdf-{chunk_type[0]}" + ".png"
             )
             plt.close()
 
@@ -686,7 +691,9 @@ class SignalEventRate(EventRate):
             _times = {}
             for i in self.ifos:
                 _times[i] = jf["found_after_vetoes/" + i + "/time"][:][_keep]
-            meantimes = np.array([coinc_meanigz(ts)[0] for ts in zip(*_times.values())])
+            meantimes = np.array(
+                [coinc_meanigz(ts)[0] for ts in zip(*_times.values(), strict=True)]
+            )
             _ctype = self.get_ctypes(_times)
             # get coinc time as strings
             # (strings may have different lengths)
@@ -696,14 +703,14 @@ class SignalEventRate(EventRate):
                 intime = self.in_coinc_time_excl(HFile(fg_file, "r"), ct, meantimes)
                 _ctime[intime == 1] = ct  # do we need this?
                 if self.args.verbose:
-                    print("Got %i " % (intime == 1).sum() + "inj in %s time" % ct)
+                    logger.info("Got %d inj in %s time", int((intime == 1).sum()), ct)
                 # filter by coinc type and add to array
                 for cty in self.coinc_types:
                     if not type_in_time(ct, cty):
                         continue
                     my_vals = _injstat[np.logical_and(_ctype == cty, intime == 1)]
                     if self.args.verbose:
-                        print("%d " % len(my_vals) + "are %s coincs" % cty)
+                        logger.info("%s are %s coincs", len(my_vals), cty)
                     if (ct, cty) not in self.inj_vals:  # initialize
                         self.inj_vals[(ct, cty)] = np.array([])
                     if len(my_vals) > 0:
@@ -729,7 +736,7 @@ class SignalEventRate(EventRate):
             for cty in self.coinc_types:
                 if not type_in_time(ct, cty):
                     continue
-                print("Plotting " + cty + " signal PDF in " + ct + " time ...")
+                logger.info("Plotting %s signal PDF in %s time ...", cty, ct)
                 samples = self.inj_vals[(ct, cty)]
                 bins = self.fg_bins[(ct, cty)]
                 xplot = np.logspace(np.log10(self.thr), np.log10(samples.max()), 500)
@@ -748,12 +755,10 @@ class SignalEventRate(EventRate):
                 # zoom in on the 'interesting' range
                 plt.xlim(xmin=self.thr, xmax=2.0 * self.args.plot_max_stat)
                 plt.ylim(ymin=0.7 * np.exp(logpdf.min()))
-                plt.title(
-                    r"%i injs plotted, \# of bins %i" % (len(samples), len(bins) - 1)
-                )
+                plt.title(f"{len(samples)} injs plotted, \\# of bins {len(bins) - 1}")
                 plt.xlabel("Ranking statistic")
                 plt.ylabel("Signal PDF")
-                plt.savefig(self.args.plot_dir + "%s-fg_pdf-%s" % (ct, cty) + ".png")
+                plt.savefig(self.args.plot_dir + f"{ct}-fg_pdf-{cty}" + ".png")
                 plt.close()
 
     def get_norms(self):

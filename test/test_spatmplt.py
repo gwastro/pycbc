@@ -54,7 +54,8 @@ class TestSPAtmplt(unittest.TestCase):
             for m2 in [1.4, 20]:
                 for s1 in [-2, -1, -0.5, 0, 0.5, 1, 2]:
                     for s2 in [-2, -1, -0.5, 0, 0.5, 1, 2]:
-                        # Generate TaylorF2 from lalsimulation, restricting to the capabilities of spatmplt
+                        # Generate TaylorF2 from lalsimulation, restricting to the
+                        # capabilities of spatmplt
                         hpr, _ = get_fd_waveform(
                             mass1=m1,
                             mass2=m2,
@@ -96,8 +97,8 @@ class TestSPAtmplt(unittest.TestCase):
                             self.assertAlmostEqual(1.0, o, places=4)
 
                             print(
-                                "checked m1: %s m2:: %s s1z: %s s2z: %s] overlap = %s, diff = %s"
-                                % (m1, m2, s1, s2, o, diff)
+                                f"checked m1: {m1} m2:: {m2} s1z: {s1} s2z: {s2}] "
+                                f"overlap = {o}, diff = {diff}"
                             )
 
 
@@ -145,7 +146,7 @@ class TestChirpTime(unittest.TestCase):
             freq = hp.sample_frequencies.numpy()
             phase = numpy.unwrap(numpy.angle(hp.numpy()))
 
-            def t_of_f(f0, half=1.0):
+            def t_of_f(f0, half=1.0, freq=freq, phase=phase):
                 sel = (freq > f0 - half) & (freq < f0 + half)
                 # local cubic fit removes the (strong) phase curvature bias
                 coeffs = numpy.polyfit(freq[sel] - f0, phase[sel], 3)
@@ -211,7 +212,13 @@ class TestChirpTime(unittest.TestCase):
         pnutils.get_inspiral_tf passes spins through to the TaylorF2
         time-frequency track.
         """
-        kwargs = dict(tc=0.0, mass1=15.0, mass2=1.4, f_low=20.0, approximant="TaylorF2")
+        kwargs = {
+            "tc": 0.0,
+            "mass1": 15.0,
+            "mass2": 1.4,
+            "f_low": 20.0,
+            "approximant": "TaylorF2",
+        }
         t_aligned, _ = pnutils.get_inspiral_tf(spin1=0.8, spin2=0.0, **kwargs)
         t_anti, _ = pnutils.get_inspiral_tf(spin1=-0.8, spin2=0.0, **kwargs)
         t_nospin, _ = pnutils.get_inspiral_tf(spin1=0.0, spin2=0.0, **kwargs)

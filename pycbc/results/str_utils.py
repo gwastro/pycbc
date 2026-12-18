@@ -54,10 +54,9 @@ def drop_trailing_zeros(num):
     """
     Drops the trailing zeros in a float that is printed.
     """
-    txt = "%f" % (num)
+    txt = f"{num:f}"
     txt = txt.rstrip("0")
-    txt = txt.removesuffix(".")
-    return txt
+    return txt.removesuffix(".")
 
 
 def get_signum(val, err, max_sig=numpy.inf):
@@ -65,7 +64,7 @@ def get_signum(val, err, max_sig=numpy.inf):
     Given an error, returns a string for val formated to the appropriate
     number of significant figures.
     """
-    coeff, pwr = ("%e" % err).split("e")
+    coeff, pwr = (f"{err:e}").split("e")
     if pwr.startswith("-"):
         pwr = int(pwr[1:])
         if round(float(coeff)) == 10.0:
@@ -90,7 +89,7 @@ def get_signum(val, err, max_sig=numpy.inf):
             if loop_count > max_recursion:
                 raise ValueError(
                     "Maximum recursion depth hit! Input "
-                    + "values are: val = %f, err = %f" % (val, err)
+                    f"values are: val = {val:f}, err = {err:f}"
                 )
     return drop_trailing_zeros(return_val)
 
@@ -195,10 +194,7 @@ def format_value(
     minus_sign = "-" if value < 0.0 else ""
     value = abs(value)
     minus_err = abs(error)
-    if plus_error is None:
-        plus_err = minus_err
-    else:
-        plus_err = abs(plus_error)
+    plus_err = minus_err if plus_error is None else abs(plus_error)
     error = min(minus_err, plus_err)
     if value == 0.0 or abs(numpy.log10(value)) < use_scientific_notation:
         conversion_factor = 0.0
@@ -211,12 +207,9 @@ def format_value(
     elif conversion_factor == 1.0:
         powfactor = r"\times 10"
     else:
-        powfactor = r"\times 10^{%i}" % (int(conversion_factor))
+        powfactor = f"\\times 10^{{{int(conversion_factor)}}}"
 
-    if ndecs is not None:
-        decs = value * 10 ** (-ndecs)
-    else:
-        decs = error
+    decs = value * 10 ** (-ndecs) if ndecs is not None else error
     # now round the the appropriate number of sig figs
     valtxt = get_signum(value, decs)
     valtxt = f"{minus_sign}{valtxt}"
@@ -231,9 +224,9 @@ def format_value(
                 # get_signum will automatically increase the number of values
                 # after the decimal until it gets to the first non-zero value
                 relative_err = get_signum(relative_err, 1.0)
-                txt = r"%s %s \pm%s\%%" % (valtxt, powfactor, relative_err)
+                txt = rf"{valtxt} {powfactor} \pm{relative_err}\%"
             else:
-                txt = r"%s \pm %s%s" % (valtxt, errtxt, powfactor)
+                txt = rf"{valtxt} \pm {errtxt}{powfactor}"
         else:
             plus_err = plus_err * 10 ** (-conversion_factor)
             minus_err = minus_err * 10 ** (-conversion_factor)
@@ -247,21 +240,14 @@ def format_value(
                 rel_minus_err = get_signum(
                     100.0 * float(minus_err_txt) / float(valtxt), 1.0
                 )
-                txt = r"%s%s\,^{+%s\%%}_{-%s\%%}" % (
-                    valtxt,
-                    powfactor,
-                    rel_plus_err,
-                    rel_minus_err,
+                txt = (
+                    rf"{valtxt}{powfactor}\,^{{+{rel_plus_err}\%}}"
+                    rf"_{{-{rel_minus_err}\%}}"
                 )
             else:
-                txt = r"%s^{+%s}_{-%s}%s" % (
-                    valtxt,
-                    plus_err_txt,
-                    minus_err_txt,
-                    powfactor,
-                )
+                txt = rf"{valtxt}^{{+{plus_err_txt}}}_{{-{minus_err_txt}}}{powfactor}"
     else:
-        txt = r"%s%s" % (valtxt, powfactor)
+        txt = rf"{valtxt}{powfactor}"
     return txt
 
 

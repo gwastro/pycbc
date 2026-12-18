@@ -6,12 +6,13 @@ except ImportError:
     # fpconst is not part of the standard library and might not be available
     PosInf = float("+inf")
     NegInf = float("-inf")
+import itertools
 import logging
 import math
 
 import numpy
 
-logger = logging.getLogger("pycbc.bin_utils")
+logger = logging.getLogger(__name__)
 
 
 class Bins:
@@ -59,7 +60,7 @@ class Bins:
         """
         if isinstance(x, slice):
             if x.step is not None:
-                raise NotImplementedError("step not supported: %s" % repr(x))
+                raise NotImplementedError(f"step not supported: {x!r}")
             return slice(
                 self[x.start] if x.start is not None else 0,
                 self[x.stop] + 1 if x.stop is not None else len(self),
@@ -136,7 +137,7 @@ class IrregularBins(Bins):
         if len(boundaries) < 2:
             raise ValueError("less than two boundaries provided")
         boundaries = tuple(boundaries)
-        if any(a > b for a, b in zip(boundaries[:-1], boundaries[1:])):
+        if any(a > b for a, b in itertools.pairwise(boundaries)):
             raise ValueError("non-monotonic boundaries provided")
 
         self.boundaries = boundaries
@@ -211,7 +212,7 @@ class LinearBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((x - self.minv) / self.delta))
+            return math.floor((x - self.minv) / self.delta)
         if x == self.maxv:
             # special "measure zero" corner case
             return len(self) - 1
@@ -279,7 +280,7 @@ class LinearPlusOverflowBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((x - self.minv) / self.delta)) + 1
+            return math.floor((x - self.minv) / self.delta) + 1
         if x >= self.maxv:
             # +infinity overflow bin
             return len(self) - 1
@@ -343,7 +344,7 @@ class LogarithmicBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return int(math.floor((math.log(x) - math.log(self.minv)) / self.delta))
+            return math.floor((math.log(x) - math.log(self.minv)) / self.delta)
         if x == self.maxv:
             # special "measure zero" corner case
             return len(self) - 1
@@ -415,7 +416,7 @@ class LogarithmicPlusOverflowBins(Bins):
         if isinstance(x, slice):
             return super().__getitem__(x)
         if self.minv <= x < self.maxv:
-            return 1 + int(math.floor((math.log(x) - math.log(self.minv)) / self.delta))
+            return 1 + math.floor((math.log(x) - math.log(self.minv)) / self.delta)
         if x >= self.maxv:
             # infinity overflow bin
             return len(self) - 1
@@ -465,7 +466,7 @@ class LogarithmicPlusOverflowBins(Bins):
         )
 
 
-class NDBins(tuple):
+class NDBins(tuple):  # noqa: SLOT001
     """
     Multi-dimensional co-ordinate binning.  An instance of this object
     is used to convert a tuple of co-ordinates into a tuple of bin
@@ -651,6 +652,7 @@ class BinnedArray:
             for centres, index in zip(
                 self.centres(),
                 numpy.unravel_index(self.array.argmin(), self.array.shape),
+                strict=True,
             )
         )
 
@@ -665,6 +667,7 @@ class BinnedArray:
             for centres, index in zip(
                 self.centres(),
                 numpy.unravel_index(self.array.argmax(), self.array.shape),
+                strict=True,
             )
         )
 

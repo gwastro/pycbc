@@ -19,12 +19,12 @@ import epsie
 import numpy
 from epsie.samplers import ParallelTemperedSampler
 
+from pycbc.inference import models
+from pycbc.inference.burn_in import MultiTemperedMCMCBurnInTests
+from pycbc.inference.io import EpsieFile
+from pycbc.inference.jump import epsie_proposals_from_config
 from pycbc.pool import choose_pool
 
-from .. import models
-from ..burn_in import MultiTemperedMCMCBurnInTests
-from ..io import EpsieFile
-from ..jump import epsie_proposals_from_config
 from .base import BaseSampler, setup_output
 from .base_mcmc import BaseMCMC, get_optional_arg_from_config, nsamples_in_chain
 from .base_multitemper import (
@@ -234,10 +234,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
         act = self.act
         if act is None:
             act = numpy.inf
-        if self.burn_in is None:
-            start_iter = 0
-        else:
-            start_iter = self.burn_in.burn_in_iteration
+        start_iter = 0 if self.burn_in is None else self.burn_in.burn_in_iteration
         nperchain = nsamples_in_chain(start_iter, act, self.niterations)
         if self.burn_in is not None:
             # ensure that any chain not burned in has zero samples
@@ -285,7 +282,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
         """Sets the state of the sampler back to the instance saved in a file."""
         with self.io(filename, "r") as fp:
             # get the numpy state
-            numpy_rstate_group = "/".join([fp.sampler_group, "numpy_random_state"])
+            numpy_rstate_group = f"{fp.sampler_group}/numpy_random_state"
             rstate = fp.read_random_state(group=numpy_rstate_group)
             # set the sampler state for epsie
             self._sampler.set_state_from_checkpoint(fp, path=fp.sampler_group)
@@ -352,7 +349,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
                     last_iteration=self.niterations,
                 )
             # write numpy's global state (for the distributions)
-            numpy_rstate_group = "/".join([fp.sampler_group, "numpy_random_state"])
+            numpy_rstate_group = f"{fp.sampler_group}/numpy_random_state"
             fp.write_random_state(group=numpy_rstate_group)
             # write the sampler's state
             self._sampler.checkpoint(fp, path=fp.sampler_group)
@@ -472,7 +469,7 @@ class EpsieSampler(MultiTemperedSupport, BaseMCMC, BaseSampler):
         # check that all of the sampling parameters have a specified
         # proposal
         sampling_params = set(model.sampling_params)
-        proposal_params = set(param for prop in proposals for param in prop.parameters)
+        proposal_params = {param for prop in proposals for param in prop.parameters}
         missing = sampling_params - proposal_params
         if missing:
             raise ValueError(

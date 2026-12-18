@@ -3,12 +3,17 @@ This Module contains generic utility functions for creating plots within
 PyCBC.
 """
 
-import configparser as ConfigParser
+import configparser
+import logging
 import os.path
+import socket
+import sys
 from html.parser import HTMLParser
 from xml.sax.saxutils import escape, unescape
 
 import pycbc.version
+
+logger = logging.getLogger(__name__)
 
 escape_table = {
     '"': "&quot;",
@@ -18,8 +23,7 @@ escape_table = {
 unescape_table = {
     "&#64;": "@",
 }
-for k, v in escape_table.items():
-    unescape_table[v] = k
+unescape_table.update({v: k for k, v in escape_table.items()})
 
 
 def html_escape(text):
@@ -36,9 +40,7 @@ class MetaParser(HTMLParser):
         pass
 
     def handle_starttag(self, tag, attrs):
-        attr = {}
-        for key, value in attrs:
-            attr[key] = value
+        attr = dict(attrs)
         if tag == "div" and "class" in attr and attr["class"] == "pycbc-meta":
             self.metadata[attr["key"]] = unescape(attr["value"], unescape_table)
 
@@ -52,24 +54,25 @@ def save_html_with_metadata(fig, filename, fig_kwds, kwds):
 
         text = fig_to_html(fig, **fig_kwds)
 
-    f = open(filename, "w")
-    for key, value in kwds.items():
-        value = escape(value, escape_table)
-        line = '<div class=pycbc-meta key="%s" value="%s"></div>' % (str(key), value)
-        f.write(line)
+    with open(filename, "w") as f:
+        for key, value in kwds.items():
+            value = escape(value, escape_table)
+            line = f'<div class=pycbc-meta key="{key!s}" value="{value}"></div>'
+            f.write(line)
 
-    f.write(text)
+        f.write(text)
 
 
 def load_html_metadata(filename):
     """Get metadata from html file"""
     parser = MetaParser()
-    data = open(filename).read()
+    with open(filename) as fp:
+        data = fp.read()
 
     if "pycbc-meta" in data:
-        print("LOADING HTML FILE %s" % filename)
+        logger.info("Loading HTML file %s", filename)
     parser.feed(data)
-    cp = ConfigParser.ConfigParser(parser.metadata)
+    cp = configparser.ConfigParser(parser.metadata)
     cp.add_section(os.path.basename(filename))
     return cp
 
@@ -109,7 +112,7 @@ def load_png_metadata(filename):
     from PIL import Image
 
     data = Image.open(filename).info
-    cp = ConfigParser.ConfigParser(data)
+    cp = configparser.ConfigParser(data)
     cp.add_section(os.path.basename(filename))
     return cp
 
@@ -144,11 +147,45 @@ def save_fig_with_metadata(fig, filename, fig_kwds=None, **kwds):
         extension = os.path.splitext(filename)[1]
         kwds["version"] = pycbc.version.git_verbose_msg
         _metadata_saver[extension](fig, filename, fig_kwds, kwds)
-    except KeyError:
+    except KeyError as err:
         raise TypeError(
-            "Cannot save file %s with metadata, extension %s not "
-            "supported at this time" % (filename, extension)
-        )
+            f"Cannot save file {filename} with metadata, extension {extension} not "
+            "supported at this time"
+        ) from err
+
+
+def save_workflow_log(log_path, html_path, workflow_name):
+    """
+    Save the log of a workflow generation script as an html results page.
+
+    The page also states where and on which host the script was run. Shut
+    down logging first, so that the log file is complete.
+
+    Parameters
+    ----------
+    log_path: str
+        Path of the log file written by the script.
+    html_path: str
+        Path of the html page to write.
+    workflow_name: str
+        Name of the workflow.
+
+    """
+    with open(log_path) as logfile:
+        logdata = logfile.read()
+    log_str = f"""
+<p>Workflow generation script created workflow in output directory: {os.getcwd()}</p>
+<p>Workflow name is: {workflow_name}</p>
+<p>Workflow generation script run on host: {socket.gethostname()}</p>
+<pre>{logdata}</pre>
+"""
+    save_fig_with_metadata(
+        log_str,
+        html_path,
+        title="Workflow Generation Log",
+        caption=f"Log of the workflow script {sys.argv[0]}",
+        cmd=" ".join(sys.argv),
+    )
 
 
 def load_metadata_from_file(filename):
@@ -169,8 +206,8 @@ def load_metadata_from_file(filename):
     try:
         extension = os.path.splitext(filename)[1]
         return _metadata_loader[extension](filename)
-    except KeyError:
+    except KeyError as err:
         raise TypeError(
-            "Cannot read metadata from file %s, extension %s not "
-            "supported at this time" % (filename, extension)
-        )
+            f"Cannot read metadata from file {filename}, extension {extension} not "
+            "supported at this time"
+        ) from err

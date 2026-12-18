@@ -21,6 +21,9 @@
 #
 # =============================================================================
 #
+# The commented-out lists in the test classes give the exact expressions
+# (fractions and powers) that the hard-coded expected values come from.
+# ruff: noqa: ERA001
 """
 This module contains a few helper functions designed to make writing PyCBC
 unit tests easier, while still allowing the tests to be run on CPU and CUDA
@@ -74,7 +77,7 @@ from pycbc.scheme import CPUScheme, CUDAScheme
 from pycbc.types import Array
 
 
-def _check_scheme_all(option, opt_str, scheme, parser):
+def _check_scheme_all(option, opt_str, scheme, parser):  # noqa: ARG001
     if scheme == "cuda" and not pycbc.HAVE_CUDA:
         raise optparse.OptionValueError("CUDA not found")
 
@@ -123,9 +126,9 @@ def parse_args_all_schemes(feature_str):
     return [_scheme, _context]
 
 
-def _check_scheme_cpu(option, opt_str, scheme, parser):
+def _check_scheme_cpu(option, opt_str, scheme, parser):  # noqa: ARG001
     if scheme == "cuda":
-        exit(0)
+        _exit(0)
 
     setattr(parser.values, option.dest, scheme)
 
@@ -155,11 +158,11 @@ def parse_args_cpu_only(feature_str):
     (_opt_list, _args) = _parser.parse_args()
 
     # In this case, the only reason we parsed the arguments was to exit if we were given
-    # a GPU scheme.  So if we get here we're on the CPU, and should print out our message
+    # a GPU scheme. So if we get here we're on the CPU, and should print out our message
     # and return.
 
     print(72 * "=")
-    print("Running {0} unit tests for {1}:".format("CPU", feature_str))
+    print(f"Running CPU unit tests for {feature_str}:")
 
 
 def simple_exit(results):
@@ -171,7 +174,8 @@ def simple_exit(results):
 
     Parameters
     ----------
-    results: an instance of unittest.TestResult, returned (for instance) from a call such as
+    results: an instance of unittest.TestResult, returned (for
+    instance) from a call such as
         results = unittest.TextTestRunner(verbosity=2).run(suite)
 
     """
@@ -184,32 +188,33 @@ def simple_exit(results):
 
 def exit_based_on_results(results):
     """
-    A probably-obsolete function to exit from a unit test-script with a status that depends
-    on whether or not the only errors or failures were NotImplemented errors.  Specifically,
-    if the unit-test suite execution encoded in results was:
+    A probably-obsolete function to exit from a unit test-script with a status that
+    depends on whether or not the only errors or failures were NotImplemented errors.
+    Specifically, if the unit-test suite execution encoded in results was:
        All tests successful:                               Exit 0
        All tests successful or only NotImplemented errors: Exit 1
        Some tests either failed or had other errors:       Exit 2
-    The intent was that failures due to missing features be treated differently (especially
-    when that happens on one of the GPU schemes) and that these exit statuses could then be
-    interpreted by NMI or some other automatic build/test system accordingly.
+    The intent was that failures due to missing features be treated differently
+    (especially when that happens on one of the GPU schemes) and that these
+    exit statuses could then be interpreted by NMI or some other automatic
+    build/test system accordingly.
 
     Parameters
     ----------
-    results: an instance of unittest.TestResult, returned (for instance) from a call such as
+    results: an instance of unittest.TestResult, returned (for
+    instance) from a call such as
         results = unittest.TextTestRunner(verbosity=2).run(suite)
 
     """
-    NotImpErrors = 0
+    not_imp_errors = 0
     for error in results.errors:
         for errormsg in error:
-            if type(errormsg) is str:
-                if "NotImplemented" in errormsg:
-                    NotImpErrors += 1
-                    break
+            if type(errormsg) is str and "NotImplemented" in errormsg:
+                not_imp_errors += 1
+                break
     if results.wasSuccessful():
         _exit(0)
-    elif len(results.failures) == 0 and len(results.errors) == NotImpErrors:
+    elif len(results.failures) == 0 and len(results.errors) == not_imp_errors:
         _exit(1)
     else:
         _exit(2)
@@ -231,8 +236,8 @@ _real_dtype_dict = {
 }
 
 
-class array_base:
-    def setNumbers(self):
+class ArrayBase:
+    def set_numbers(self):
         # We create instances of our types, and need to know the generic answer
         # type so that we can convert the many basic lists into the appropriate
         # precision and kind.  This logic essentially implements (for our limited
@@ -249,7 +254,7 @@ class array_base:
         self.rdtype = _real_dtype_dict[self.dtype]
 
         # The child class (testing one of Array, TimeSeries, or FrequencySeries)
-        # should set the following in its setUp method before this method (setNumbers)
+        # should set the following in its setUp method before this method (set_numbers)
         # is called:
         #    self.type = one of [Array,TimeSeries,FrequencySeries]
         #    self.kwds = dict for other kwd args beyond 'dtype'; normally an
@@ -812,7 +817,6 @@ class array_base:
     def test_rdiv(self):
         # Make copies to see we don't overwrite
         acopy = type(self.a)(self.a)
-        bcopy = type(self.b)(self.b)
         with self.context:
             # Type with scalar
             c = self.s / self.a
@@ -875,7 +879,6 @@ class array_base:
     def test_rsub(self):
         # Make copies to see we don't overwrite
         acopy = type(self.a)(self.a)
-        bcopy = type(self.b)(self.b)
         with self.context:
             # Type with scalar
             c = self.s - self.a

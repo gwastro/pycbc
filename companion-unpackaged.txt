@@ -1,0 +1,13 @@
+# Optional dependencies that are only available from source, not as PyPI
+# releases. These are kept separate from companion.txt because companion.txt
+# feeds the "test" extra in the package metadata, and PyPI rejects uploads
+# whose metadata contains direct URL dependencies (gwastro/pycbc#5565).
+#
+# Install with: pip install -r companion-unpackaged.txt
+# Keep in sync with [tool.pixi.pypi-dependencies] in pyproject.toml.
+
+# auxiliary sampler
+ptemcee @ https://github.com/willvousden/ptemcee/archive/c06ffef.tar.gz
+
+# Needed for KDE trigger statistics
+awkde @ git+https://github.com/mennthor/awkde.git@5b601fe4d92229d5deb8737fd121dce193bac552

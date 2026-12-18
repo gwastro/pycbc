@@ -9,7 +9,7 @@ import sys
 import types
 from multiprocessing import TimeoutError, cpu_count, get_context
 
-logger = logging.getLogger("pycbc.pool")
+logger = logging.getLogger(__name__)
 
 
 def use_fork_start_method():
@@ -34,9 +34,10 @@ def is_main_process():
 
         comm = MPI.COMM_WORLD
         rank = comm.Get_rank()
-        return rank == 0
     except (ImportError, ValueError, RuntimeError):
         return True
+    else:
+        return rank == 0
 
 
 # Allow the pool to be interrupted, need to disable the children processes
@@ -45,6 +46,7 @@ def _noint(init, *args):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     if init is not None:
         return init(*args)
+    return None
 
 
 _process_lock = None
@@ -62,6 +64,7 @@ def _lockstep_fcn(values):
     while 1:
         if _numdone.value == numrequired:
             return fcn(args)
+    return None
 
 
 def _shutdown_pool(p):
@@ -146,7 +149,7 @@ class BroadcastPool(multiprocessing.pool.Pool):
             except KeyboardInterrupt:
                 self.terminate()
                 self.join()
-                raise KeyboardInterrupt
+                raise
 
     def close_pool(self):
         """Close the pool and remove the reference"""
@@ -195,8 +198,7 @@ def use_mpi(require_mpi=False, log=True):
                 logger.info("Running under mpi with size: %s, rank: %s", size, rank)
     except ImportError as e:
         if require_mpi:
-            print(e)
-            raise ValueError("Failed to load mpi, ensure mpi4py is installed")
+            raise ValueError("Failed to load mpi, ensure mpi4py is installed") from e
     if not use_mpi:
         size = rank = 0
     return use_mpi, size, rank
@@ -208,7 +210,7 @@ def choose_pool(processes, mpi=False, **kwargs):
 
     Keyword arguments are passed to the pool constructor.
     """
-    do_mpi, size, rank = use_mpi(require_mpi=mpi)
+    do_mpi, size, _ = use_mpi(require_mpi=mpi)
     if do_mpi:
         try:
             import schwimmbad
@@ -225,10 +227,10 @@ def choose_pool(processes, mpi=False, **kwargs):
 
             if do_mpi and not mpi:
                 logger.info("NOTE: using MPI as this process was launchedunder MPI")
-        except ImportError:
+        except ImportError as err:
             raise ValueError(
                 "Failed to start up an MPI pool, install mpi4py / schwimmbad"
-            )
+            ) from err
     elif processes == 1:
         pool = SinglePool(**kwargs)
     else:

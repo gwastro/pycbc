@@ -20,9 +20,9 @@ import logging
 
 from igwn_segments import segmentlist
 
-from pycbc.workflow.core import Executable, FileList, SegFile, make_analysis_dir
+from pycbc.workflow.core import Executable, FileList, SegFile
 
-logger = logging.getLogger("pycbc.workflow.psd")
+logger = logging.getLogger(__name__)
 
 
 class CalcPSDExecutable(Executable):
@@ -33,17 +33,16 @@ class MergePSDFiles(Executable):
     current_retention_level = Executable.MERGED_TRIGGERS
 
 
-def chunks(l, n):
-    """Yield n successive chunks from l."""
-    newn = int(len(l) / n)
+def chunks(items, n):
+    """Yield n successive chunks from items."""
+    newn = int(len(items) / n)
     for i in range(n - 1):
-        yield l[i * newn : i * newn + newn]
-    yield l[n * newn - newn :]
+        yield items[i * newn : i * newn + newn]
+    yield items[n * newn - newn :]
 
 
 def merge_psds(workflow, files, ifo, out_dir, tags=None):
-    make_analysis_dir(out_dir)
-    tags = [] if not tags else tags
+    tags = tags or []
     node = MergePSDFiles(
         workflow.cp, "merge_psds", ifos=ifo, out_dir=out_dir, tags=tags
     ).create_node()
@@ -56,8 +55,7 @@ def merge_psds(workflow, files, ifo, out_dir, tags=None):
 def setup_psd_calculate(
     workflow, frame_files, ifo, segments, segment_name, out_dir, tags=None
 ):
-    make_analysis_dir(out_dir)
-    tags = [] if not tags else tags
+    tags = tags or []
     if workflow.cp.has_option_tags("workflow-psd", "parallelization-factor", tags=tags):
         num_parts = int(
             workflow.cp.get_opt_tags(
@@ -75,7 +73,7 @@ def setup_psd_calculate(
     psd_files = FileList([])
     for i, segs in enumerate(segment_lists):
         seg_file = SegFile.from_segment_list(
-            "%s_%s" % (segment_name, i),
+            f"{segment_name}_{i}",
             segmentlist(segs),
             segment_name,
             ifo,
@@ -91,7 +89,7 @@ def setup_psd_calculate(
                 seg_file,
                 segment_name,
                 out_dir,
-                tags=tags + ["PART%s" % i],
+                tags=[*tags, f"PART{i}"],
             )
         ]
 
@@ -101,8 +99,7 @@ def setup_psd_calculate(
 def make_psd_file(
     workflow, frame_files, segment_file, segment_name, out_dir, tags=None
 ):
-    make_analysis_dir(out_dir)
-    tags = [] if not tags else tags
+    tags = tags or []
     exe = CalcPSDExecutable(
         workflow.cp, "calculate_psd", ifos=segment_file.ifo, out_dir=out_dir, tags=tags
     )
@@ -123,7 +120,6 @@ class AvgPSDExecutable(Executable):
 
 
 def make_average_psd(workflow, psd_files, out_dir, tags=None, output_fmt=".txt"):
-    make_analysis_dir(out_dir)
     tags = [] if tags is None else tags
     node = AvgPSDExecutable(
         workflow.cp, "average_psd", ifos=workflow.ifos, out_dir=out_dir, tags=tags

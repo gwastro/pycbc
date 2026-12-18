@@ -22,6 +22,7 @@ or the LIGO HDF format) into a PyCBC hdf injection format
 """
 
 import argparse
+import logging
 import shutil
 
 import numpy
@@ -33,6 +34,8 @@ from pycbc.inject import CBCHDFInjectionSet
 from pycbc.io.hdf import HFile
 from pycbc.io.ligolw import LIGOLWContentHandler
 from pycbc.io.record import FieldArray
+
+logger = logging.getLogger(__name__)
 
 # Handlers for alternative injection formats
 
@@ -47,8 +50,8 @@ def legacy_approximant_name(apx):
     apx = str(apx)
     try:
         order = lalsim.GetOrderFromString(apx)
-    except:
-        print("Warning: Could not read phase order from string, using default")
+    except RuntimeError:
+        logger.warning("Could not read phase order from string, using default")
         order = -1
     name = lalsim.GetStringFromApproximant(lalsim.GetApproximantFromString(apx))
     return name, order
@@ -92,7 +95,7 @@ class XMLInjectionSet:
                 data[str(key)] = numpy.array([getattr(t, key) for t in self.table])
 
         for k in ["simulation_id", "process_id"]:
-            a = data.pop(k)
+            data.pop(k)
 
         data["approximant"], data["phase_order"] = numpy.array(
             [legacy_approximant_name(wf) for wf in data["waveform"]]
@@ -130,7 +133,7 @@ class LVKNewStyleInjectionSet:
     def columns_in_pycbc_format(self):
         # Loop over columns in input file
 
-        for field_name in self.inj_file[self.subdir].keys():
+        for field_name in self.inj_file[self.subdir]:
             if field_name in self.translation_dict:
                 yield (field_name, self.translation_dict[field_name])
             else:

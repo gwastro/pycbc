@@ -2,7 +2,7 @@
 Module to contain time conversions used in pycbc
 """
 
-from datetime import timezone
+from datetime import UTC
 
 from astropy.time import Time
 
@@ -15,8 +15,8 @@ def _ensure_utc_datetime(date):
     - If `date` is timezone-aware, convert it to UTC.
     """
     if date.tzinfo is None:
-        return date.replace(tzinfo=timezone.utc)
-    return date.astimezone(timezone.utc)
+        return date.replace(tzinfo=UTC)
+    return date.astimezone(UTC)
 
 
 def gps_to_utc_datetime(gps):
@@ -96,7 +96,8 @@ def strip_time_from_date(date):
 
 def strip_time_from_gps(gps, format="%Y-%m-%d"):
     """
-    Round a GPS time to the midnight of the same UTC day, and return the date of that day as a string.
+    Round a GPS time to the midnight of the same UTC day, and return the date of
+    that day as a string.
 
     Parameters
     ----------
@@ -160,12 +161,11 @@ def gmst_accurate(gps_time):
     float
 
     """
-    gmst = (
+    return (
         Time(gps_time, format="gps", scale="utc", location=(0, 0))
         .sidereal_time("mean")
         .rad
     )
-    return gmst
 
 
 __all__ = [

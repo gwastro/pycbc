@@ -92,7 +92,7 @@ class EpsieFile(MCMCMetadataIO, CommonMultiTemperedMetadataIO, BaseSamplerFile):
         self._thin_data(self.sampler_group, ["acceptance_ratio"], new_interval)
         # thin the temperature swaps; since these may not happen every
         # iteration, the thin interval we use for these is different
-        ts_group = "/".join([self.sampler_group, "temperature_swaps"])
+        ts_group = f"{self.sampler_group}/temperature_swaps"
         ts_thin_interval = new_interval // self.swap_interval
         if ts_thin_interval > 1:
             self._thin_data(ts_group, ["swap_index"], ts_thin_interval)
@@ -223,8 +223,7 @@ class EpsieFile(MCMCMetadataIO, CommonMultiTemperedMetadataIO, BaseSamplerFile):
         """
         all_ratios = self.read_acceptance_ratio(temps, chains)
         # average over the number of iterations
-        all_ratios = all_ratios.mean(axis=-1)
-        return all_ratios
+        return all_ratios.mean(axis=-1)
 
     def read_acceptance_fraction(self, temps=None, walkers=None):
         """Alias for :py:func:`read_acceptance_rate`."""
@@ -252,7 +251,7 @@ class EpsieFile(MCMCMetadataIO, CommonMultiTemperedMetadataIO, BaseSamplerFile):
 
         """
         self.swap_interval = swap_interval
-        group = "/".join([self.sampler_group, "temperature_swaps"])
+        group = f"{self.sampler_group}/temperature_swaps"
         # we'll use the write_samples machinery to write the acceptance ratios;
         # if temperature swaps didn't happen every iteration, then a smaller
         # thinning interval than what is used for the samples should be used

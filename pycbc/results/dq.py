@@ -82,11 +82,11 @@ def get_summary_page_link(ifo, utc_time):
         raise TypeError(
             "utc_time must be a datetime/date or a sequence (year, month, day); "
             f"got {utc_time} (type {type(utc_time).__name__}) - original error: {e}"
-        )
+        ) from e
 
     # alog format is day-month-year
-    alog_utc = "%02d-%02d-%4d" % (day, month, year)
+    alog_utc = f"{day:02d}-{month:02d}-{year:4d}"
     # summary page is exactly the reverse
-    ext = "%4d%02d%02d" % (year, month, day)
+    ext = f"{year:4d}{month:02d}{day:02d}"
     return_string = search_form % (ifo.lower(), ifo.lower(), alog_utc, alog_utc)
     return return_string + data[ifo] % ext

@@ -35,11 +35,12 @@ import shutil
 import stat
 import subprocess
 import urllib.parse
+from requests import Session
 from shutil import which
 
 from pycbc.types.config import InterpolatingConfigParser
 
-logger = logging.getLogger("pycbc.workflow.configuration")
+logger = logging.getLogger(__name__)
 
 # NOTE urllib is weird. For some reason it only allows known schemes and will
 # give *wrong* results, rather then failing, if you use something like gsiftp
@@ -78,8 +79,8 @@ def hash_compare(filename_1, filename_2, chunk_size=None, max_chunks=None):
 
     with open(filename_1, "rb") as f1, open(filename_2, "rb") as f2:
         for _ in range(max_chunks):
-            h1 = hashlib.sha1(f1.read(chunk_size)).hexdigest()
-            h2 = hashlib.sha1(f2.read(chunk_size)).hexdigest()
+            h1 = hashlib.sha1(f1.read(chunk_size), usedforsecurity=False).hexdigest()
+            h2 = hashlib.sha1(f2.read(chunk_size), usedforsecurity=False).hexdigest()
             if h1 != h2:
                 return False
     return True
@@ -87,11 +88,6 @@ def hash_compare(filename_1, filename_2, chunk_size=None, max_chunks=None):
 
 def resolve_url_http(url, u, filename):
     """Helper function used by `resolve_url()` to handle HTTP and HTTPS URLs."""
-    # Would like to move ciecplib import to top using import_optional, but
-    # it needs to be available when documentation runs in the CI, and I
-    # can't get it to install in the GitHub CI
-    import ciecplib
-
     headers = None
 
     if u.netloc == "git.ligo.org":
@@ -106,7 +102,7 @@ def resolve_url_http(url, u, filename):
         project = re_match.group(1)
         ref = re_match.group(2)
         file_path = re_match.group(3)
-        logging.info(
+        logger.info(
             "Special-case download from git.ligo.org: "
             "file %s from ref %s of project %s",
             file_path,
@@ -121,7 +117,7 @@ def resolve_url_http(url, u, filename):
         # FIXME This code will break once GitLab changes their mind about the
         # URL format. As a different approach, we could rely on the gitlab
         # Python module to (arguably) make this more robust. For now I prefer
-        # to avoid adding one more dependency, and stick with ciecplib.
+        # to avoid adding one more dependency, and stick with requests.
         url = f"https://git.ligo.org/api/v4/projects/{project}/repository/files/{file_path}/raw?ref={ref}&lfs=true"
         # Get the user's Personal Access Token and pass it as a header
         xdg_config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser(
@@ -130,10 +126,9 @@ def resolve_url_http(url, u, filename):
         with open(f"{xdg_config_home}/pycbc/git-ligo-org.pat", "rb") as pat_fh:
             headers = {"PRIVATE-TOKEN": pat_fh.read().decode("ascii").strip()}
 
-    with ciecplib.Session() as s:
+    with Session() as s:
         r = s.get(url, allow_redirects=True, headers=headers)
         r.raise_for_status()
-    content = r.content
 
     with open(filename, "wb") as output_fp:
         output_fp.write(r.content)
@@ -158,7 +153,7 @@ def resolve_url(
     u = urllib.parse.urlparse(url)
 
     # determine whether the file exists locally
-    islocal = u.scheme == "" or u.scheme == "file"
+    islocal = u.scheme in {"", "file"}
 
     if not islocal or copy_to_cwd:
         # create the name of the destination file
@@ -171,7 +166,7 @@ def resolve_url(
     if islocal:
         # check that the file exists
         if not os.path.isfile(u.path):
-            errmsg = "Cannot open file %s from URL %s" % (u.path, url)
+            errmsg = f"Cannot open file {u.path} from URL {url}"
             raise ValueError(errmsg)
         # for regular files, make a direct copy if requested
         if copy_to_cwd:
@@ -206,19 +201,19 @@ def resolve_url(
             subprocess.run(cmd, check=True, capture_output=True)
         except subprocess.CalledProcessError as err:
             # Print information about the failure
-            logging.exception("Command %s failed with the following output:", err.cmd)
-            logging.exception(err.stderr.decode())
-            logging.exception(err.stdout.decode())
+            logger.exception("Command %s failed with the following output:", err.cmd)
+            logger.exception(err.stderr.decode())
+            logger.exception(err.stdout.decode())
             raise
 
     else:
         # TODO: We could support other schemes as needed
-        errmsg = "Unknown URL scheme: %s\n" % (u.scheme)
+        errmsg = f"Unknown URL scheme: {u.scheme}\n"
         errmsg += "Currently supported are: file, http, and https."
         raise ValueError(errmsg)
 
     if not os.path.isfile(filename):
-        errmsg = "Error trying to create file %s from %s" % (filename, url)
+        errmsg = f"Error trying to create file {filename} from {url}"
         raise ValueError(errmsg)
 
     if permissions:
@@ -228,7 +223,7 @@ def resolve_url(
             # check that the file has at least the permissions requested
             s = os.stat(filename)[stat.ST_MODE]
             if (s & permissions) != permissions:
-                errmsg = "Could not change permissions on %s (read-only)" % url
+                errmsg = f"Could not change permissions on {url} (read-only)"
                 raise ValueError(errmsg)
 
     return filename
@@ -275,17 +270,17 @@ def add_workflow_command_line_group(parser):
         The initialized argparse instance to add the workflow option group to.
 
     """
-    workflowArgs = parser.add_argument_group(
+    workflow_args = parser.add_argument_group(
         "Configuration", "Options needed for parsing config file(s)."
     )
-    workflowArgs.add_argument(
+    workflow_args.add_argument(
         "--config-files",
         nargs="+",
         action="store",
         metavar="CONFIGFILE",
         help="List of config files to be used in analysis.",
     )
-    workflowArgs.add_argument(
+    workflow_args.add_argument(
         "--config-overrides",
         nargs="*",
         action="store",
@@ -298,7 +293,7 @@ def add_workflow_command_line_group(parser):
         "SECTION:OPTION: both of which indicate that the "
         "corresponding value is left blank.",
     )
-    workflowArgs.add_argument(
+    workflow_args.add_argument(
         "--config-delete",
         nargs="*",
         action="store",
@@ -320,10 +315,10 @@ class WorkflowConfigParser(InterpolatingConfigParser):
 
     def __init__(
         self,
-        configFiles=None,
-        overrideTuples=None,
-        parsedFilePath=None,
-        deleteTuples=None,
+        config_files=None,
+        override_tuples=None,
+        parsed_file_path=None,
+        delete_tuples=None,
         copy_to_cwd=False,
     ):
         """
@@ -333,15 +328,15 @@ class WorkflowConfigParser(InterpolatingConfigParser):
 
         Parameters
         ----------
-        configFiles : Path to .ini file, or list of paths
+        config_files : Path to .ini file, or list of paths
             The file(s) to be read in and parsed.
-        overrideTuples : List of (section, option, value) tuples
+        override_tuples : List of (section, option, value) tuples
             Add the (section, option, value) triplets provided
             in this list to the provided .ini file(s). If the section, option
             pair is already present, it will be overwritten.
-        parsedFilePath : Path, optional (default=None)
+        parsed_file_path : Path, optional (default=None)
             If given, write the parsed .ini file back to disk at this location.
-        deleteTuples : List of (section, option) tuples
+        delete_tuples : List of (section, option) tuples
             Delete the (section, option) pairs provided
             in this list from provided .ini file(s). If the section only
             is provided, the entire section will be deleted.
@@ -357,17 +352,17 @@ class WorkflowConfigParser(InterpolatingConfigParser):
             Initialized WorkflowConfigParser instance.
 
         """
-        if configFiles is not None:
-            configFiles = [
-                resolve_url(cFile, copy_to_cwd=copy_to_cwd) for cFile in configFiles
+        if config_files is not None:
+            config_files = [
+                resolve_url(cFile, copy_to_cwd=copy_to_cwd) for cFile in config_files
             ]
 
         InterpolatingConfigParser.__init__(
             self,
-            configFiles,
-            overrideTuples,
-            parsedFilePath,
-            deleteTuples,
+            config_files,
+            override_tuples,
+            parsed_file_path,
+            delete_tuples,
             skip_extended=True,
             delete_sharedoptions_sections=False,
         )
@@ -401,13 +396,13 @@ class WorkflowConfigParser(InterpolatingConfigParser):
         if self.has_section("executables"):
             for option, value in self.items("executables"):
                 # Check the value
-                newStr = self.interpolate_exe(value)
-                if newStr != value:
-                    self.set("executables", option, newStr)
+                new_str = self.interpolate_exe(value)
+                if new_str != value:
+                    self.set("executables", option, new_str)
 
-    def interpolate_exe(self, testString):
+    def interpolate_exe(self, test_string):
         """
-        Replace testString with a path to an executable based on the format.
+        Replace test_string with a path to an executable based on the format.
 
         If this looks like
 
@@ -419,39 +414,38 @@ class WorkflowConfigParser(InterpolatingConfigParser):
 
         Parameters
         ----------
-        testString : string
+        test_string : string
             The input string
 
         Returns
         -------
-        newString : string
+        new_string : string
             The output string.
 
         """
         # First check if any interpolation is needed and abort if not
-        testString = testString.strip()
-        if not (testString.startswith("${") and testString.endswith("}")):
-            return testString
+        test_string = test_string.strip()
+        if not (test_string.startswith("${") and test_string.endswith("}")):
+            return test_string
 
         # This may not be an exe interpolation, so even if it has ${ ... } form
         # I may not have to do anything
-        newString = testString
+        new_string = test_string
 
         # Strip the ${ and }
-        testString = testString[2:-1]
+        test_string = test_string[2:-1]
 
-        testList = testString.split(":")
+        test_list = test_string.split(":")
 
         # Maybe we can add a few different possibilities for substitution
-        if len(testList) == 2:
-            if testList[0] == "which":
-                newString = which(testList[1])
-                if not newString:
-                    errmsg = "Cannot find exe %s in your path " % (testList[1])
-                    errmsg += "and you specified ${which:%s}." % (testList[1])
-                    raise ValueError(errmsg)
+        if len(test_list) == 2 and test_list[0] == "which":
+            new_string = which(test_list[1])
+            if not new_string:
+                errmsg = f"Cannot find exe {test_list[1]} in your path "
+                errmsg += f"and you specified ${{which:{test_list[1]}}}."
+                raise ValueError(errmsg)
 
-        return newString
+        return new_string
 
     def section_to_cli(self, section, skip_opts=None):
         """
@@ -580,13 +574,12 @@ class WorkflowConfigParser(InterpolatingConfigParser):
 
         test_list = test_string_strip.split(":", 1)
 
-        if len(test_list) == 2:
-            if test_list[0] == "resolve":
-                curr_lfn = os.path.basename(test_list[1])
-                if curr_lfn in self.curr_resolved_files:
-                    return self.curr_resolved_files[curr_lfn]
-                local_url = resolve_url(test_list[1])
-                self.curr_resolved_files[curr_lfn] = local_url
-                return local_url
+        if len(test_list) == 2 and test_list[0] == "resolve":
+            curr_lfn = os.path.basename(test_list[1])
+            if curr_lfn in self.curr_resolved_files:
+                return self.curr_resolved_files[curr_lfn]
+            local_url = resolve_url(test_list[1])
+            self.curr_resolved_files[curr_lfn] = local_url
+            return local_url
 
         return test_string

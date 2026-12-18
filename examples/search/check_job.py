@@ -1,11 +1,12 @@
 import subprocess
+import sys
 import time
 
 time.sleep(30)
 while 1:
     time.sleep(60)
-    subprocess.run(["condor_q", "-bet"])
-    subprocess.run(["pegasus-status", "submitdir/work/"])
+    subprocess.run(["condor_q", "-bet"], check=False)
+    subprocess.run(["pegasus-status", "submitdir/work/"], check=False)
     out = subprocess.check_output(["pegasus-status", "submitdir/work/"])
     out = str(out)
     lines = out.split("\\n")
@@ -13,7 +14,7 @@ while 1:
     for linei in lines:
         if linei.startswith("Summary") and "(Failure" in linei:
             print("Job submission has failed")
-            exit(1)
+            sys.exit(1)
 
     for i in range(len(lines)):
         if "UNREADY" in lines[i]:
@@ -40,11 +41,11 @@ while 1:
     if passed:
         print("workflow has completed successfully")
         time.sleep(30)
-        exit(0)
+        sys.exit(0)
 
     if failed != 0:
         print("workflow has a failed job, ending now")
-        subprocess.run(["bash", "./stop"])
+        subprocess.run(["bash", "./stop"], check=False)
         # Need to wait here to make sure it fully exits before uploading logs!
         time.sleep(30)
-        exit(1)
+        sys.exit(1)

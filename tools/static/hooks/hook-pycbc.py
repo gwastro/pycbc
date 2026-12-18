@@ -9,10 +9,7 @@
 
 import os
 
-try:
-    from PyInstaller.utils.hooks import collect_data_files, collect_submodules
-except ImportError:
-    pass
+from pycbc.libutils import get_libpath_from_dirlist, pkg_config_libdirs
 
 # Executables that need MKL
 needs_mkl = ["pycbc_inspiral", "pycbc_single_template"]
@@ -20,7 +17,6 @@ needs_mkl = ["pycbc_inspiral", "pycbc_single_template"]
 # Some of our libaries are not being picked up automatically (need to invest.)
 # In the meantime we can pull them manually, in the same way we normally
 # find them
-from pycbc.libutils import get_libpath_from_dirlist, pkg_config_libdirs
 
 
 def find_lib_path(libname, packages):
@@ -69,7 +65,7 @@ cwd = os.environ.get("PYCBC_HOOKS_DIR", os.getcwd())
 basedir = cwd.replace("tools/static", "")
 rootdir = basedir + "pycbc/results"
 
-for root, subdirs, files in os.walk(rootdir):
+for root, _, files in os.walk(rootdir):
     for filename in files:
         if not filename.endswith(".py") and not filename.endswith(".pyc"):
             file_path = os.path.join(root, filename)
@@ -93,9 +89,3 @@ if os.environ.get("NOW_BUILDING", None) in needs_mkl:
     datas += find_lib_path("mkl_def", [])
     datas += find_lib_path("iomp5", [])
     datas += find_lib_path("mkl_mc3", [])
-
-# try to pull in the openmp fftw files
-# datas += find_lib_path('fftw3', ['fftw3'])
-# datas += find_lib_path('fftw3f', ['fft3f'])
-# datas += find_lib_path('fftw3f_omp', ['fftw3f'])
-# datas += find_lib_path('fftw3_omp', ['fftw3'])

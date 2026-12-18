@@ -39,6 +39,8 @@ from pycbc.io import FieldArray, dump_state, load_state
 from pycbc.types import FrequencySeries
 from pycbc.workflow import WorkflowConfigParser
 
+logger = logging.getLogger(__name__)
+
 
 def format_attr(val):
     """
@@ -155,12 +157,12 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         else:
             try:
                 attrs = self[group].attrs
-            except KeyError as e:
+            except KeyError:
                 if create_missing:
                     self.create_group(group)
                     attrs = self[group].attrs
                 else:
-                    raise e
+                    raise
         return attrs
 
     @abstractmethod
@@ -270,7 +272,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         """
 
     @staticmethod
-    def extra_args_parser(parser=None, skip_args=None, **kwargs):
+    def extra_args_parser(parser=None, skip_args=None, **kwargs):  # noqa: ARG004
         r"""
         Provides a parser that can be used to parse sampler-specific command
         line options for loading samples.
@@ -336,9 +338,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         for arg in args:
             try:
                 parsed[arg] = getattr(opts, arg)
-            except AttributeError as e:
+            except AttributeError:
                 if err_on_missing:
-                    raise AttributeError(e)
+                    raise
                 continue
         parsed.update(kwargs)
         return parsed
@@ -484,7 +486,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         """
         # Write out the default numpy random state
         group = self.sampler_group if group is None else group
-        dataset_name = "/".join([group, "random_state"])
+        dataset_name = f"{group}/random_state"
         if state is None:
             state = numpy.random.get_state()
         s, arr, pos, has_gauss, cached_gauss = state
@@ -517,14 +519,13 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         """
         # Read numpy randomstate
         group = self.sampler_group if group is None else group
-        dataset_name = "/".join([group, "random_state"])
+        dataset_name = f"{group}/random_state"
         arr = self[dataset_name][:]
         s = self[dataset_name].attrs["s"]
         pos = self[dataset_name].attrs["pos"]
         has_gauss = self[dataset_name].attrs["has_gauss"]
         cached_gauss = self[dataset_name].attrs["cached_gauss"]
-        state = s, arr, pos, has_gauss, cached_gauss
-        return state
+        return s, arr, pos, has_gauss, cached_gauss
 
     def write_strain(self, strain_dict, group=None):
         """
@@ -540,10 +541,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/strain"
-        if group is None:
-            group = subgroup
-        else:
-            group = "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo, strain in strain_dict.items():
             self[group.format(ifo=ifo)] = strain
             self[group.format(ifo=ifo)].attrs["delta_t"] = strain.delta_t
@@ -563,10 +561,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/stilde"
-        if group is None:
-            group = subgroup
-        else:
-            group = "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo, stilde in stilde_dict.items():
             self[group.format(ifo=ifo)] = stilde
             self[group.format(ifo=ifo)].attrs["delta_f"] = stilde.delta_f
@@ -589,10 +584,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         subgroup = self.data_group + "/{ifo}/psds/0"
-        if group is None:
-            group = subgroup
-        else:
-            group = "/".join([group, subgroup])
+        group = subgroup if group is None else f"{group}/{subgroup}"
         for ifo in psds:
             self[group.format(ifo=ifo)] = psds[ifo]
             self[group.format(ifo=ifo)].attrs["delta_f"] = psds[ifo].delta_f
@@ -615,16 +607,16 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             file's top level.
 
         """
-        logging.info("Writing injection file to output")
+        logger.info("Writing injection file to output")
         if group is None or group == "/":
             group = self.injections_group
         else:
-            group = "/".join([group, self.injections_group])
+            group = f"{group}/{self.injections_group}"
         try:
             with h5py.File(injection_file, "r") as fp:
                 super().copy(fp, group)
         except OSError:
-            logging.warning("Could not read %s as an HDF file", injection_file)
+            logger.warning("Could not read %s as an HDF file", injection_file)
 
     def read_injections(self, group=None):
         """
@@ -647,10 +639,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             group = self.injections_group
         else:
-            group = "/".join([group, self.injections_group])
+            group = f"{group}/{self.injections_group}"
         injset = InjectionSet(self.filename, hdf_group=group)
-        injections = injset.table.view(FieldArray)
-        return injections
+        return injset.table.view(FieldArray)
 
     def write_command_line(self):
         """
@@ -713,9 +704,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             An open inference file to write the data to.
 
         """
-        logging.info("Copying metadata")
+        logger.info("Copying metadata")
         # copy attributes
-        for key in self.attrs.keys():
+        for key in self.attrs:
             other.attrs[key] = self.attrs[key]
 
     def copy_info(self, other, ignore=None):
@@ -732,13 +723,13 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             Don't copy the given groups.
 
         """
-        logging.info("Copying info")
+        logger.info("Copying info")
         # copy non-samples/stats data
         if ignore is None:
             ignore = []
         if isinstance(ignore, str):
             ignore = [ignore]
-        ignore = set(ignore + [self.samples_group])
+        ignore = {*ignore, self.samples_group}
         copy_groups = set(self.keys()) - ignore
         for key in copy_groups:
             super().copy(key, other)
@@ -771,7 +762,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
 
         """
         # select the samples to copy
-        logging.info("Reading samples to copy")
+        logger.info("Reading samples to copy")
         if parameters is None:
             parameters = self.variable_params
         # if list of desired parameters is different, rename
@@ -780,14 +771,14 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if read_args is None:
             read_args = {}
         samples = self.read_samples(parameters, **read_args)
-        logging.info(f"Copying {samples.size} samples")
+        logger.info("Copying %s samples", samples.size)
         # if different parameter names are desired, get them from the samples
         if parameter_names:
             arrs = {pname: samples[p] for p, pname in parameter_names.items()}
             arrs.update({p: samples[p] for p in parameters if p not in parameter_names})
             samples = FieldArray.from_kwargs(**arrs)
             other.attrs["variable_params"] = samples.fieldnames
-        logging.info("Writing samples")
+        logger.info("Writing samples")
         if write_args is None:
             write_args = {}
         other.write_samples({p: samples[p] for p in samples.fieldnames}, **write_args)
@@ -856,9 +847,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             )
             # if any down selection was done, re-set the default
             # thin-start/interval/end
-            p = tuple(self[self.samples_group].keys())[0]
+            p = next(iter(self[self.samples_group].keys()))
             my_shape = self[self.samples_group][p].shape
-            p = tuple(other[other.samples_group].keys())[0]
+            p = next(iter(other[other.samples_group].keys()))
             other_shape = other[other.samples_group][p].shape
             if my_shape != other_shape:
                 other.attrs["thin_start"] = 0
@@ -936,7 +927,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if isinstance(data, dict):
             # call myself for each key, value pair in the dictionary
             for key, val in data.items():
-                self.write_data(key, val, path="/".join([path, name]), append=append)
+                self.write_data(key, val, path=f"{path}/{name}", append=append)
         # if appending, we need to resize the data on disk, or, if it doesn't
         # exist yet, create a dataset that is resizable along the last
         # dimension
@@ -958,7 +949,7 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
                 group.create_dataset(
                     name,
                     dshape,
-                    maxshape=tuple(list(dshape)[:-1] + [None]),
+                    maxshape=(*list(dshape)[:-1], None),
                     dtype=data.dtype,
                     fletcher32=True,
                 )
@@ -991,11 +982,8 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
             index = list(map(int, self[self.config_group].keys()))
         except KeyError:
             index = []
-        if index == []:
-            # hasn't been written yet
-            index = 0
-        else:
-            index = max(index) + 1
+        # index is [] if it hasn't been written yet
+        index = 0 if index == [] else max(index) + 1
         # we'll store the config file as a text file that is pickled
         out = StringIO()
         cp.write(out)
@@ -1031,10 +1019,10 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         try:
             indices = sorted(map(int, self[self.config_group].keys()))
             index = indices[index]
-        except KeyError:
-            raise ValueError("no config files saved in hdf")
-        except IndexError:
-            raise ValueError("no config file matches requested index")
+        except KeyError as err:
+            raise ValueError("no config files saved in hdf") from err
+        except IndexError as err:
+            raise ValueError("no config file matches requested index") from err
         cf = load_state(self, path=self.config_group, dsetname=str(index))
         cf.seek(0)
         if return_cp:
@@ -1067,9 +1055,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             path = self.data_group
         else:
-            path = "/".join([group, self.data_group])
+            path = f"{group}/{self.data_group}"
         data = {}
-        for det in self[path].keys():
+        for det in self[path]:
             group = self[fmt.format(path, det)]
             data[det] = FrequencySeries(
                 group[()], delta_f=group.attrs["delta_f"], epoch=group.attrs["epoch"]
@@ -1100,9 +1088,9 @@ class BaseInferenceFile(h5py.File, metaclass=ABCMeta):
         if group is None or group == "/":
             path = self.data_group
         else:
-            path = "/".join([group, self.data_group])
+            path = f"{group}/{self.data_group}"
         psds = {}
-        for det in self[path].keys():
+        for det in self[path]:
             group = self[fmt.format(path, det)]
             psds[det] = FrequencySeries(group[()], delta_f=group.attrs["delta_f"])
         return psds

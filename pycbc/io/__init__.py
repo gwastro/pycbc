@@ -7,11 +7,38 @@ from urllib.parse import urlparse
 
 from astropy.utils.data import download_file
 
-from .gracedb import *
-from .hdf import *
-from .record import *
+from .gracedb import (
+    CandidateForGraceDB,
+    gracedb_tag_with_version,
+)
+from .hdf import (
+    DataFromFiles,
+    DictArray,
+    FileData,
+    ForegroundTriggers,
+    HFile,
+    MultiifoStatmapData,
+    ReadByTemplate,
+    SingleDetTriggers,
+    StatmapData,
+    chisq_choices,
+    combine_and_copy,
+    dump_pickle_to_hdf,
+    dump_state,
+    get_all_subkeys,
+    get_chisq_from_file_choice,
+    load_hdf5_to_dict,
+    load_state,
+    name_all_datasets,
+    recursively_save_dict_contents_to_group,
+    save_dict_to_hdf5,
+)
+from .record import (
+    FieldArray,
+    WaveformArray,
+)
 
-logger = logging.getLogger("pycbc.io")
+logger = logging.getLogger(__name__)
 
 # Backup locations for the GWOSC data files used by the test suite / examples,
 # in gwastro/pycbc_data.  Binary frame/ROM files are stored as release assets
@@ -69,7 +96,9 @@ def _candidate_urls(url):
                 url,
             ]
         elif any(host in url for host in _JSON_API_HOSTS):
-            hh = hashlib.md5(url.strip().lower().encode("utf-8")).hexdigest()
+            hh = hashlib.md5(
+                url.strip().lower().encode("utf-8"), usedforsecurity=False
+            ).hexdigest()
             candidates = [base_backup_url.format(hh + ".json"), url]
         else:
             candidates = [url]
@@ -125,7 +154,7 @@ def get_file(url, retry=5, backoff_cap=5, **args):
                 logger.warning(
                     "Failed on attempt %d to download %s (HTTP %d)", i, cand, exc.code
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 # Any other failure (URLError, ContentTooShortError, socket
                 # timeout, ...) is treated as transient and retried.
                 last_exc = exc
@@ -139,3 +168,35 @@ def get_file(url, retry=5, backoff_cap=5, **args):
                 time.sleep(min(backoff_cap, 2**i))
     logger.error("Giving up on %s", url)
     raise last_exc
+
+
+__all__ = [
+    "CandidateForGraceDB",
+    "DataFromFiles",
+    "DictArray",
+    "FieldArray",
+    "FileData",
+    "ForegroundTriggers",
+    "HFile",
+    "MultiifoStatmapData",
+    "ReadByTemplate",
+    "SingleDetTriggers",
+    "StatmapData",
+    "WaveformArray",
+    "base_backup_url",
+    "base_lfs_backup_url",
+    "base_lfs_media_url",
+    "chisq_choices",
+    "combine_and_copy",
+    "dump_pickle_to_hdf",
+    "dump_state",
+    "get_all_subkeys",
+    "get_chisq_from_file_choice",
+    "get_file",
+    "gracedb_tag_with_version",
+    "load_hdf5_to_dict",
+    "load_state",
+    "name_all_datasets",
+    "recursively_save_dict_contents_to_group",
+    "save_dict_to_hdf5",
+]

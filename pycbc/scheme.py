@@ -36,7 +36,7 @@ import pycbc
 from .libutils import get_ctypes_library
 from .pool import use_mpi
 
-logger = logging.getLogger("pycbc.scheme")
+logger = logging.getLogger(__name__)
 
 
 class _SchemeManager:
@@ -204,7 +204,7 @@ class CPUScheme(Scheme):
             self._libgomp = get_ctypes_library(
                 "gomp", ["gomp"], mode=ctypes.RTLD_GLOBAL
             )
-        except:
+        except Exception:  # noqa: BLE001, S110
             # Should we fail or give a warning if we cannot import
             # libgomp? Seems to work even for MKL scheme, but
             # not entirely sure why...
@@ -244,16 +244,17 @@ _scheme_map = {v: k for (k, v) in scheme_prefix.items()}
 _default_scheme_prefix = os.getenv("PYCBC_SCHEME", "cpu")
 try:
     _default_scheme_class = _scheme_map[_default_scheme_prefix]
-except KeyError:
+except KeyError as exc:
     raise RuntimeError(
         "PYCBC_SCHEME={!r} not recognised, please select one of: {}".format(
             _default_scheme_prefix,
             ", ".join(map(repr, _scheme_map)),
         ),
-    )
+    ) from exc
 
 
-class DefaultScheme(_default_scheme_class):
+# Replaces the placeholder set at the top of the module
+class DefaultScheme(_default_scheme_class):  # noqa: F811
     pass
 
 
@@ -276,7 +277,7 @@ def schemed(prefix):
         def _scheming_function(*args, **kwds):
             try:
                 return _import_cache[mgr.state][func](*args, **kwds)
-            except KeyError:
+            except KeyError as exc:
                 exc_errors = []
                 for sch in mgr.state.__class__.__mro__[0:-2]:
                     try:
@@ -301,7 +302,7 @@ def schemed(prefix):
                 )
                 for emsg in exc_errors:
                     err += str(emsg) + " "
-                raise RuntimeError(err)
+                raise RuntimeError(err) from exc
 
         return _scheming_function
 
@@ -313,7 +314,7 @@ def cpuonly(func):
     def _cpuonly(*args, **kwds):
         if not issubclass(type(mgr.state), CPUScheme):
             raise TypeError(
-                fn.__name__ + " can only be called from a CPU processing scheme."
+                func.__name__ + " can only be called from a CPU processing scheme."
             )
         return func(*args, **kwds)
 
@@ -390,7 +391,7 @@ def from_cli(opt):
             ctx = MKLScheme(num_threads=numt)
         else:
             ctx = MKLScheme()
-        logger.info("Running with MKL support: %s threads" % ctx.num_threads)
+        logger.info("Running with MKL support: %s threads", ctx.num_threads)
     elif name == "cupy":
         logger.info("Running with CUPY support")
         ctx = CUPYScheme()
@@ -402,7 +403,7 @@ def from_cli(opt):
             ctx = CPUScheme(num_threads=numt)
         else:
             ctx = CPUScheme()
-        logger.info("Running with CPU support: %s threads" % ctx.num_threads)
+        logger.info("Running with CPU support: %s threads", ctx.num_threads)
     return ctx
 
 
@@ -438,5 +439,6 @@ class ChooseBySchemeDict(dict):
             try:
                 return dict.__getitem__(self, base)
                 break
-            except:
+            except KeyError:
                 pass
+        return None

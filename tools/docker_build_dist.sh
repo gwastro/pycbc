@@ -36,9 +36,8 @@ fi
 
 if [ "x${PYCBC_CONTAINER}" == "xpycbc_rhel_virtualenv" ]; then
 
-  ENV_OS="x86_64_rhel_8"
-  yum -y install python3.11 python3.11-devel
-  alternatives --set python /usr/bin/python3.11
+  ENV_OS="x86_64_rhel_10"
+  yum -y install python3.12 python3.12-devel
   yum -y groupinstall "Development Tools"
   yum -y install which rsync
   yum clean all
@@ -50,7 +49,7 @@ if [ "x${PYCBC_CONTAINER}" == "xpycbc_rhel_virtualenv" ]; then
   mkdir -p ${CVMFS_PATH}
 
   VENV_PATH=${CVMFS_PATH}/pycbc-${SOURCE_TAG}
-  python -m venv --copies ${VENV_PATH}
+  python3 -m venv --copies ${VENV_PATH}
   echo 'export PYTHONUSERBASE=${VIRTUAL_ENV}/.local' >> ${VENV_PATH}/bin/activate
   echo "export XDG_CACHE_HOME=\${HOME}/cvmfs-pycbc-${SOURCE_TAG}/.cache" >> ${VENV_PATH}/bin/activate
   source ${VENV_PATH}/bin/activate
@@ -64,9 +63,11 @@ if [ "x${PYCBC_CONTAINER}" == "xpycbc_rhel_virtualenv" ]; then
 
   echo -e "\\n>> [`date`] Installing PyCBC dependencies from requirements.txt"
   cd /pycbc
-  pip install -r requirements.txt
-  pip install -r requirements-igwn.txt
-  pip install -r companion.txt
+  pip install \
+    -r requirements.txt \
+    -r requirements-igwn.txt \
+    -r companion.txt \
+    -r companion-unpackaged.txt
 
   echo -e "\\n>> [`date`] Installing PyCBC from source"
   pip install .

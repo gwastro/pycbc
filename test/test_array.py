@@ -30,7 +30,7 @@ import tempfile
 import unittest
 
 import numpy
-from utils import array_base, parse_args_all_schemes, simple_exit
+from utils import ArrayBase, parse_args_all_schemes, simple_exit
 
 from pycbc.scheme import CPUScheme
 from pycbc.types import Array, complex64, complex128, float32, float64, zeros
@@ -44,14 +44,14 @@ if _scheme == "cuda":
     import pycuda.gpuarray
     from pycuda.gpuarray import GPUArray as SchemeArray
 elif _scheme == "cpu":
-    from numpy import ndarray as SchemeArray
+    SchemeArray = numpy.ndarray
 
-from numpy import ndarray as CPUArray
+CPUArray = numpy.ndarray
 
 # ********************GENERIC ARRAY TESTS ***********************
 
 
-class ArrayTestBase(array_base, unittest.TestCase):
+class ArrayTestBase(ArrayBase, unittest.TestCase):
     __test__ = False
 
     def setUp(self):
@@ -68,7 +68,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
         }
 
         # Number of decimal places to compare for single precision
-        if self.dtype == numpy.float32 or self.dtype == numpy.complex64:
+        if self.dtype in (numpy.float32, numpy.complex64):
             self.places = 5
             self.tol = 1e-5
         # Number of decimal places to compare for double precision
@@ -78,11 +78,11 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
         # We will also need to check whether dtype and odtype are real or complex,
         # so that we can test non-zero imaginary parts.
-        if self.dtype == numpy.float32 or self.dtype == numpy.float64:
+        if self.dtype in (numpy.float32, numpy.float64):
             self.kind = "real"
         else:
             self.kind = "complex"
-        if self.odtype == numpy.float32 or self.odtype == numpy.float64:
+        if self.odtype in (numpy.float32, numpy.float64):
             self.okind = "real"
         else:
             self.okind = "complex"
@@ -91,9 +91,9 @@ class ArrayTestBase(array_base, unittest.TestCase):
         # and for Array, there are no additional keyword arguments needed:
         self.kwds = {}
 
-        # Now that the kinds are set, we need to call our parent method to set up all the
-        # inputs and answers for our functions
-        self.setNumbers()
+        # Now that the kinds are set, we need to call our parent method to set up all
+        # the inputs and answers for our functions
+        self.set_numbers()
 
         # The above call created instances for all of our inputs and various correct
         # outputs.  But we make a copy of the scalar to check later.
@@ -105,7 +105,6 @@ class ArrayTestBase(array_base, unittest.TestCase):
         self.bad2 = Array([1, 1, 1, 1], dtype=self.dtype)
 
     def test_set(self):
-        c = self.a * 1
         with self.context:
             # First we will check that get works properly for all
             # the different python syntaxes
@@ -136,14 +135,14 @@ class ArrayTestBase(array_base, unittest.TestCase):
                 # to be sure that it is copied
                 in1 += 1
                 in2 += 1
-                self.assertTrue(type(out1._scheme) == type(self.context))
+                self.assertTrue(type(out1._scheme) is type(self.context))
                 self.assertTrue(type(out1._data) is SchemeArray)
                 self.assertEqual(out1[0], 5)
                 self.assertEqual(out1[1], 3)
                 self.assertEqual(out1[2], 1)
                 self.assertTrue(out1.dtype == self.dtype)
 
-                self.assertTrue(type(out2._scheme) == type(self.context))
+                self.assertTrue(type(out2._scheme) is type(self.context))
                 self.assertTrue(type(out2._data) is SchemeArray)
                 self.assertEqual(out2[0], 5)
                 self.assertEqual(out2[1], 3)
@@ -156,7 +155,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             # Also, when it is unspecified
             out3 = Array(in1)
             in1 += 1
-            self.assertTrue(type(out3._scheme) == type(self.context))
+            self.assertTrue(type(out3._scheme) is type(self.context))
             self.assertTrue(type(out3._data) is SchemeArray)
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
@@ -171,7 +170,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
                 in3 += 1
 
                 self.assertTrue(out4.dtype == self.dtype)
-                self.assertTrue(type(out4._scheme) == type(self.context))
+                self.assertTrue(type(out4._scheme) is type(self.context))
                 self.assertEqual(out4[0], 6)
                 self.assertEqual(out4[1], 4)
                 self.assertEqual(out4[2], 2)
@@ -186,7 +185,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             if self.scheme != "cpu":
                 out4 = Array(in4, copy=False)
                 in4 += 1
-                self.assertTrue(type(out4._scheme) == type(self.context))
+                self.assertTrue(type(out4._scheme) is type(self.context))
                 self.assertTrue(type(out4._data) is SchemeArray)
                 self.assertEqual(out4[0], 1)
                 self.assertEqual(out4[1], 1)
@@ -198,7 +197,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             in5 = numpy.array([1, 2, 3], dtype=numpy.int32)
             out5 = Array(in5)
             in5 += 1
-            self.assertTrue(type(out5._scheme) == type(self.context))
+            self.assertTrue(type(out5._scheme) is type(self.context))
             self.assertTrue(type(out5._data) is SchemeArray)
             self.assertEqual(out5[0], 1)
             self.assertEqual(out5[1], 2)
@@ -211,14 +210,15 @@ class ArrayTestBase(array_base, unittest.TestCase):
             self.assertRaises(IndexError, out6.__getitem__, 0)
 
     def test_array_init(self):
-        # this array is made outside the context so we can check that an error is raised when copy = false in a GPU scheme
+        # this array is made outside the context so we can check that an error is raised
+        # when copy = false in a GPU scheme
         cpuarray = Array([1, 2, 3])
         with self.context:
             in1 = Array([5, 3, 1], dtype=self.odtype)
             in2 = Array([5, 3, 1], dtype=self.other_precision[self.odtype])
-            self.assertTrue(type(in1._scheme) == type(self.context))
+            self.assertTrue(type(in1._scheme) is type(self.context))
             self.assertTrue(type(in1._data) is SchemeArray)
-            self.assertTrue(type(in2._scheme) == type(self.context))
+            self.assertTrue(type(in2._scheme) is type(self.context))
             self.assertTrue(type(in2._data) is SchemeArray)
             # We don't want to cast complex as real
             if not (self.kind == "real" and self.okind == "complex"):
@@ -229,7 +229,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
                 in1 += 1
                 in2 += 1
 
-                self.assertTrue(type(out1._scheme) == type(self.context))
+                self.assertTrue(type(out1._scheme) is type(self.context))
                 self.assertTrue(type(out1._data) is SchemeArray)
                 self.assertEqual(out1[0], 5)
                 self.assertEqual(out1[1], 3)
@@ -238,18 +238,18 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
                 if out1.dtype == numpy.float32:
                     self.assertTrue(out1.precision == "single")
-                    # self.assertTrue(out1.kind == 'real')
+                    self.assertTrue(out1.kind == "real")
                 if out1.dtype == numpy.float64:
                     self.assertTrue(out1.precision == "double")
-                    # self.assertTrue(out1.kind == 'real')
+                    self.assertTrue(out1.kind == "real")
                 if out1.dtype == numpy.complex64:
                     self.assertTrue(out1.precision == "single")
-                    # self.assertTrue(out1.kind == 'complex')
+                    self.assertTrue(out1.kind == "complex")
                 if out1.dtype == numpy.complex128:
                     self.assertTrue(out1.precision == "double")
-                    # self.assertTrue(out1.kind == 'complex')
+                    self.assertTrue(out1.kind == "complex")
 
-                self.assertTrue(type(out2._scheme) == type(self.context))
+                self.assertTrue(type(out2._scheme) is type(self.context))
                 self.assertTrue(type(out2._data) is SchemeArray)
                 self.assertEqual(out2[0], 5)
                 self.assertEqual(out2[1], 3)
@@ -267,7 +267,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             out3 = Array(in1)
             in1 += 1
 
-            self.assertTrue(type(out3._scheme) == type(self.context))
+            self.assertTrue(type(out3._scheme) is type(self.context))
             self.assertTrue(type(out3._data) is SchemeArray)
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
@@ -277,7 +277,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             # We should also be able to create from a CPU Array
             out4 = Array(cpuarray, dtype=self.dtype)
 
-            self.assertTrue(type(out4._scheme) == type(self.context))
+            self.assertTrue(type(out4._scheme) is type(self.context))
             self.assertTrue(type(out4._data) is SchemeArray)
             self.assertEqual(out4[0], 1)
             self.assertEqual(out4[1], 2)
@@ -289,7 +289,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             out5 = Array(in3, copy=False)
             in3 += 1
 
-            self.assertTrue(type(out5._scheme) == type(self.context))
+            self.assertTrue(type(out5._scheme) is type(self.context))
             self.assertTrue(type(out5._data) is SchemeArray)
             self.assertEqual(out5[0], 6)
             self.assertEqual(out5[1], 4)
@@ -305,11 +305,12 @@ class ArrayTestBase(array_base, unittest.TestCase):
             self.assertTrue(out7.dtype == numpy.float64)
             self.assertRaises(IndexError, out7.__getitem__, 0)
 
-        # Also checking that a cpu array can't be made out of another scheme without copying
+        # Also checking that a cpu array can't be made out of another scheme without
+        # copying
         if self.scheme != "cpu":
             self.assertRaises(TypeError, Array, out4, copy=False)
             out6 = Array(out4, dtype=self.dtype)
-            self.assertTrue(type(out6._scheme) == CPUScheme)
+            self.assertTrue(type(out6._scheme) is CPUScheme)
             self.assertTrue(type(out6._data) is CPUArray)
             self.assertEqual(out6[0], 1)
             self.assertEqual(out6[1], 2)
@@ -344,9 +345,9 @@ class ArrayTestBase(array_base, unittest.TestCase):
                 )
                 v = abs(-6 + 7j)
 
-            m, l = a.abs_max_loc()
-            self.assertAlmostEqual(m, v, places=5)
-            self.assertEqual(l, 5)
+            value, loc = a.abs_max_loc()
+            self.assertAlmostEqual(value, v, places=5)
+            self.assertEqual(loc, 5)
 
     def test_clear(self):
         with self.context:
@@ -367,16 +368,16 @@ class ArrayTestBase(array_base, unittest.TestCase):
             if self.kind == "real":
                 a = Array([1, 2, 3, 4, 5, 6], dtype=self.dtype)
 
-                m, l = a.max_loc()
-                self.assertEqual(m, 6)
-                self.assertEqual(l, 5)
+                value, loc = a.max_loc()
+                self.assertEqual(value, 6)
+                self.assertEqual(loc, 5)
 
     def test_list_init(self):
         with self.context:
             # When specified
             out1 = Array([5, 3, 1], dtype=self.dtype)
 
-            self.assertTrue(type(out1._scheme) == type(self.context))
+            self.assertTrue(type(out1._scheme) is type(self.context))
             self.assertTrue(type(out1._data) is SchemeArray)
             self.assertEqual(out1[0], 5)
             self.assertEqual(out1[1], 3)
@@ -385,21 +386,21 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
             if out1.dtype == numpy.float32:
                 self.assertTrue(out1.precision == "single")
-                # self.assertTrue(out1.kind == 'real')
+                self.assertTrue(out1.kind == "real")
             if out1.dtype == numpy.float64:
                 self.assertTrue(out1.precision == "double")
-                # self.assertTrue(out1.kind == 'real')
+                self.assertTrue(out1.kind == "real")
             if out1.dtype == numpy.complex64:
                 self.assertTrue(out1.precision == "single")
-                # self.assertTrue(out1.kind == 'complex')
+                self.assertTrue(out1.kind == "complex")
             if out1.dtype == numpy.complex128:
                 self.assertTrue(out1.precision == "double")
-                # self.assertTrue(out1.kind == 'complex')
+                self.assertTrue(out1.kind == "complex")
 
             if self.kind == "complex":
                 out2 = Array([5 + 0j, 3 + 0j, 1 + 0j], dtype=self.dtype)
 
-                self.assertTrue(type(out2._scheme) == type(self.context))
+                self.assertTrue(type(out2._scheme) is type(self.context))
                 self.assertTrue(type(out2._data) is SchemeArray)
                 self.assertEqual(out2[0], 5)
                 self.assertEqual(out2[1], 3)
@@ -414,7 +415,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
             # Also, when it is unspecified
             out3 = Array([5.0, 3, 1])
 
-            self.assertTrue(type(out3._scheme) == type(self.context))
+            self.assertTrue(type(out3._scheme) is type(self.context))
             self.assertTrue(type(out3._data) is SchemeArray)
             self.assertEqual(out3[0], 5)
             self.assertEqual(out3[1], 3)
@@ -423,7 +424,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
             out4 = Array([5 + 0j, 3 + 0j, 1 + 0j])
 
-            self.assertTrue(type(out4._scheme) == type(self.context))
+            self.assertTrue(type(out4._scheme) is type(self.context))
             self.assertTrue(type(out4._data) is SchemeArray)
             self.assertEqual(out4[0], 5)
             self.assertEqual(out4[1], 3)
@@ -439,14 +440,14 @@ class ArrayTestBase(array_base, unittest.TestCase):
             out5 = zeros(3, dtype=self.dtype)
             out6 = zeros(3)
 
-            self.assertTrue(type(out5._scheme) == type(self.context))
+            self.assertTrue(type(out5._scheme) is type(self.context))
             self.assertTrue(type(out5._data) is SchemeArray)
             self.assertEqual(out5[0], 0)
             self.assertEqual(out5[1], 0)
             self.assertEqual(out5[2], 0)
             self.assertTrue(out5.dtype == self.dtype)
 
-            self.assertTrue(type(out6._scheme) == type(self.context))
+            self.assertTrue(type(out6._scheme) is type(self.context))
             self.assertTrue(type(out6._data) is SchemeArray)
             self.assertEqual(out6[0], 0)
             self.assertEqual(out6[1], 0)
@@ -456,9 +457,8 @@ class ArrayTestBase(array_base, unittest.TestCase):
             self.assertRaises(TypeError, Array, [1, 2, 3], copy=False)
 
     def test_save(self):
-        with self.context:
-            # make temporary file paths
-            temp_file = tempfile.NamedTemporaryFile()
+        # make temporary file paths
+        with self.context, tempfile.NamedTemporaryFile() as temp_file:
             temp_path_npy = temp_file.name + ".npy"
             temp_path_txt = temp_file.name + ".txt"
             # make a test array
@@ -483,7 +483,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
     def test_multiply_and_add(self):
         with self.context:
-            if not self.kind == self.okind:
+            if self.kind != self.okind:
                 # Currently this is not supported
                 return
 
@@ -504,7 +504,7 @@ class ArrayTestBase(array_base, unittest.TestCase):
 
 
 def array_test_maker(dtype, odtype):
-    class tests(ArrayTestBase):
+    class ArrayTests(ArrayTestBase):
         __test__ = True
 
         def __init__(self, *args):
@@ -512,8 +512,8 @@ def array_test_maker(dtype, odtype):
             self.odtype = odtype
             unittest.TestCase.__init__(self, *args)
 
-    tests.__name__ = _scheme + " " + dtype.__name__ + " with " + odtype.__name__
-    return tests
+    ArrayTests.__name__ = _scheme + " " + dtype.__name__ + " with " + odtype.__name__
+    return ArrayTests
 
 
 types = [

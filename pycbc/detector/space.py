@@ -21,6 +21,8 @@ from numpy import cos, sin
 from pycbc.coordinates.space import TIME_OFFSET_20_DEGREES
 from pycbc.types import TimeSeries
 
+logger = logging.getLogger(__name__)
+
 
 def get_available_space_detectors():
     """List the available space detectors"""
@@ -145,9 +147,10 @@ def check_signal_times(
 
     # make sure signal lies within orbit length
     if hp.duration + hp.start_time > orbit_end_time:
-        logging.warning(
-            "Time of signal end is greater than end of orbital "
-            f"data. Cutting signal at {orbit_end_time}."
+        logger.warning(
+            "Time of signal end is greater than end of orbital data. Cutting signal "
+            "at %s.",
+            orbit_end_time,
         )
         # cut off data succeeding orbit end time
         end_idx = numpy.argwhere(hp.sample_times.numpy() <= orbit_end_time)[-1][0]
@@ -155,9 +158,10 @@ def check_signal_times(
         hc = hc[:end_idx]
 
     if hp.start_time < orbit_start_time:
-        logging.warning(
-            "Time of signal start is less than start of orbital "
-            f"data. Cutting signal at {orbit_start_time}."
+        logger.warning(
+            "Time of signal start is less than start of orbital data. Cutting "
+            "signal at %s.",
+            orbit_start_time,
         )
         # cut off data preceding orbit start time
         start_idx = numpy.argwhere(hp.sample_times.numpy() >= orbit_start_time)[0][0]
@@ -188,7 +192,7 @@ def cut_channels(tdi_dict, remove_garbage=False, t0=1e4):
         Default 1e4.
 
     """
-    for chan in tdi_dict.keys():
+    for chan in tdi_dict:
         if remove_garbage:
             dt = tdi_dict[chan].delta_t
             pad_idx = int(t0 / dt)
@@ -196,7 +200,7 @@ def cut_channels(tdi_dict, remove_garbage=False, t0=1e4):
                 # zero the edge data
                 tdi_dict[chan][:pad_idx] = 0
                 tdi_dict[chan][-pad_idx:] = 0
-            elif type(remove_garbage) == bool:
+            elif type(remove_garbage) is bool:
                 # cut the edge data
                 slc = slice(pad_idx, -pad_idx)
                 tdi_dict[chan] = tdi_dict[chan][slc]
@@ -257,7 +261,7 @@ class AbsSpaceDet(ABC):
         return
 
 
-class _LDC_detector(AbsSpaceDet):
+class _LDCDetector(AbsSpaceDet):
     """
     LISA detector modeled using LDC software. Constellation orbits are
     generated using LISA Orbits (https://pypi.org/project/lisaorbits/).
@@ -364,7 +368,7 @@ class _LDC_detector(AbsSpaceDet):
 
         """
         defaults = ["EqualArmlength", "Keplerian"]
-        assert type(orbits) == str, (
+        assert type(orbits) is str, (
             "Must input either a file path as ",
             'str, "EqualArmlength", or "Keplerian"',
         )
@@ -373,8 +377,8 @@ class _LDC_detector(AbsSpaceDet):
         if orbits in defaults:
             try:
                 import lisaorbits
-            except ImportError:
-                raise ImportError("lisaorbits not found")
+            except ImportError as err:
+                raise ImportError("lisaorbits not found") from err
             if orbits == "EqualArmlength":
                 o = lisaorbits.EqualArmlengthOrbits()
             if orbits == "Keplerian":
@@ -426,8 +430,8 @@ class _LDC_detector(AbsSpaceDet):
         """
         try:
             from pytdi import Data
-        except ImportError:
-            raise ImportError("pyTDI required for TDI combinations")
+        except ImportError as err:
+            raise ImportError("pyTDI required for TDI combinations") from err
 
         links = ["12", "23", "31", "13", "32", "21"]
 
@@ -478,8 +482,8 @@ class _LDC_detector(AbsSpaceDet):
         """
         try:
             from lisagwresponse import ReadStrain
-        except ImportError:
-            raise ImportError("LISA GW Response not found")
+        except ImportError as err:
+            raise ImportError("LISA GW Response not found") from err
 
         if self.dt is None:
             self.dt = hp.delta_t
@@ -518,11 +522,9 @@ class _LDC_detector(AbsSpaceDet):
             self.proj_init.set_strain(self.sample_times, hp, hc)
 
         # project the signal
-        wf_proj = self.proj_init.compute_gw_response(
+        return self.proj_init.compute_gw_response(
             self.sample_times, self.proj_init.LINKS
         )
-
-        return wf_proj
 
     def project_wave(
         self,
@@ -599,14 +601,14 @@ class _LDC_detector(AbsSpaceDet):
         """
         try:
             from pytdi import michelson
-        except ImportError:
-            raise ImportError("pyTDI not found")
+        except ImportError as err:
+            raise ImportError("pyTDI not found") from err
 
         # set TDI generation
         if tdi == 1.5:
-            X, Y, Z = michelson.X1, michelson.Y1, michelson.Z1
+            X, Y, Z = michelson.X1, michelson.Y1, michelson.Z1  # noqa: N806
         elif tdi == 2:
-            X, Y, Z = michelson.X2, michelson.Y2, michelson.Z2
+            X, Y, Z = michelson.X2, michelson.Y2, michelson.Z2  # noqa: N806
         else:
             raise ValueError(
                 "Unrecognized TDI generation input. " + "Please input either 1 or 2."
@@ -652,13 +654,10 @@ class _LDC_detector(AbsSpaceDet):
             )
 
         # processing
-        tdi_dict = cut_channels(
-            tdi_dict, remove_garbage=self.remove_garbage, t0=self.t0
-        )
-        return tdi_dict
+        return cut_channels(tdi_dict, remove_garbage=self.remove_garbage, t0=self.t0)
 
 
-class _FLR_detector(AbsSpaceDet):
+class _FLRDetector(AbsSpaceDet):
     """
     LISA detector modeled using FastLISAResponse. Constellation orbits are
     generated using LISA Analysis Tools (10.5281/zenodo.10930979). Link
@@ -705,10 +704,10 @@ class _FLR_detector(AbsSpaceDet):
         use_gpu=False,
         **kwargs,
     ):
-        logging.warning(
-            "WARNING: FastLISAResponse TDI implementation is a ",
-            "work in progress. Currently unable to reproduce LDC ",
-            "or BBHx waveforms.",
+        logger.warning(
+            "WARNING: FastLISAResponse TDI implementation is a "
+            "work in progress. Currently unable to reproduce LDC "
+            "or BBHx waveforms."
         )
         self.use_gpu = use_gpu
         super().__init__(detector_name, reference_time, **kwargs)
@@ -738,9 +737,8 @@ class _FLR_detector(AbsSpaceDet):
         # class initialization
         self.tdi_init = None
         self.tdi_chan = "AET"
-        if "tdi_chan" in kwargs:
-            if kwargs["tdi_chan"] is not None and kwargs["tdi_chan"] in "XYZ":
-                self.tdi_chan = "XYZ"
+        if kwargs.get("tdi_chan") is not None and kwargs["tdi_chan"] in "XYZ":
+            self.tdi_chan = "XYZ"
 
     @property
     def sky_coords(self):
@@ -765,8 +763,8 @@ class _FLR_detector(AbsSpaceDet):
 
         try:
             from lisatools import detector
-        except ImportError:
-            raise ImportError("LISA Analysis Tools required for FLR orbits")
+        except ImportError as err:
+            raise ImportError("LISA Analysis Tools required for FLR orbits") from err
 
         # load an orbit from lisatools
         defaults = ["EqualArmlength", "ESA"]
@@ -823,8 +821,8 @@ class _FLR_detector(AbsSpaceDet):
         """
         try:
             from fastlisaresponse import pyResponseTDI
-        except ImportError:
-            raise ImportError("FastLISAResponse not found")
+        except ImportError as err:
+            raise ImportError("FastLISAResponse not found") from err
 
         if self.dt is None:
             self.dt = hp.delta_t
@@ -877,9 +875,7 @@ class _FLR_detector(AbsSpaceDet):
 
         # project the signal
         self.tdi_init.get_projections(wf, lamb, beta, t0=self.t0)
-        wf_proj = self.tdi_init.y_gw
-
-        return wf_proj
+        return self.tdi_init.y_gw
 
     def project_wave(
         self,
@@ -1001,16 +997,13 @@ class _FLR_detector(AbsSpaceDet):
                 tdi_obs[i], delta_t=self.dt, epoch=self.start_time
             )
 
-        tdi_dict = cut_channels(
-            tdi_dict, remove_garbage=self.remove_garbage, t0=self.t0
-        )
-        return tdi_dict
+        return cut_channels(tdi_dict, remove_garbage=self.remove_garbage, t0=self.t0)
 
 
 _backends = {
     "LISA": {
-        "LDC": _LDC_detector,
-        "FLR": _FLR_detector,
+        "LDC": _LDCDetector,
+        "FLR": _FLRDetector,
     },
 }
 
@@ -1038,7 +1031,7 @@ class SpaceDetector(AbsSpaceDet):
 
     def __init__(self, detector_name, reference_time=None, backend="LDC", **kwargs):
         super().__init__(detector_name, reference_time, **kwargs)
-        if backend in _backends[self.det].keys():
+        if backend in _backends[self.det]:
             c = _backends[self.det][backend]
             self.backend = c(detector_name, reference_time, **kwargs)
         else:

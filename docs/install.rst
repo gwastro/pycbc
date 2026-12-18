@@ -53,6 +53,7 @@ as follows.
     cd pycbc
     pip install -r requirements.txt
     pip install -r companion.txt
+    pip install -r companion-unpackaged.txt
     pip install .
 
 ========================================

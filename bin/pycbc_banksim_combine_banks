@@ -56,10 +56,8 @@ dtypef = np.dtype(
     ]
 )
 
-matches = []
+matches = [np.loadtxt(fil, dtype=dtypef) for fil in options.input_files]
 maxmatch = []
-for fil in options.input_files:
-    matches.append(np.loadtxt(fil, dtype=dtypef))
 
 # It is possible for the input files to only contain a single injection
 # if the user has split the injections many times.

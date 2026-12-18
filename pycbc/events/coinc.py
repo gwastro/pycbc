@@ -48,7 +48,7 @@ from .eventmgr_cython import (
     timecoincidence_getslideint,
 )
 
-logger = logging.getLogger("pycbc.events.coinc")
+logger = logging.getLogger(__name__)
 
 
 def background_bin_from_string(background_bins, data):
@@ -82,11 +82,15 @@ def background_bin_from_string(background_bins, data):
         bin_type_list = bin_type_list.split(",")
         boundary_list = boundary_list.split(",")
 
-        for bin_type, boundary in zip(bin_type_list, boundary_list):
+        for bin_type, boundary in zip(bin_type_list, boundary_list, strict=True):
             if boundary[0:2] == "lt":
-                member_func = lambda vals, bd=boundary: vals < float(bd[2:])
+
+                def member_func(vals, bd=boundary):
+                    return vals < float(bd[2:])
             elif boundary[0:2] == "gt":
-                member_func = lambda vals, bd=boundary: vals > float(bd[2:])
+
+                def member_func(vals, bd=boundary):
+                    return vals > float(bd[2:])
             else:
                 raise RuntimeError(
                     "Can't parse boundary condition! Must begin with 'lt' or 'gt'"
@@ -136,15 +140,12 @@ def background_bin_from_string(background_bins, data):
                 )
                 cached_values[bin_type] = vals
             else:
-                raise ValueError("Invalid bin type %s" % bin_type)
+                raise ValueError(f"Invalid bin type {bin_type}")
 
             sub_locs = member_func(vals)
             sub_locs = numpy.where(sub_locs)[0]
-            if locs is not None:
-                # find intersection of boundary conditions
-                locs = numpy.intersect1d(locs, sub_locs)
-            else:
-                locs = sub_locs
+            # find intersection of boundary conditions
+            locs = numpy.intersect1d(locs, sub_locs) if locs is not None else sub_locs
 
         # make sure we don't reuse anything from an earlier bin
         locs = numpy.delete(locs, numpy.where(numpy.isin(locs, used))[0])
@@ -308,7 +309,7 @@ def time_multi_coincidence(times, slide_step=0, slop=0.003, pivot="H1", fixed="L
     ctimes = {fixed: fixed_time, pivot: pivot_time}
     ids = {fixed: fix_id, pivot: pivot_id}
 
-    dep_ifos = [ifo for ifo in times.keys() if ifo != fixed and ifo != pivot]
+    dep_ifos = [ifo for ifo in times if ifo not in (fixed, pivot)]
     for ifo1 in dep_ifos:
         # FIXME - make this loop into a function?
 
@@ -346,9 +347,9 @@ def time_multi_coincidence(times, slide_step=0, slop=0.003, pivot="H1", fixed="L
                 #  jobs. For these, arbitrarily keep the first trigger and
                 #  discard the second (and any subsequent ones).
                 logger.warning(
-                    "Triggers in %s are closer than coincidence "
-                    "window, 1 or more coincs will be discarded. "
-                    "This is a warning, not an error." % ifo1
+                    "Triggers in %s are closer than coincidence window, 1 or more "
+                    "coincs will be discarded. This is a warning, not an error.",
+                    ifo1,
                 )
             # identify indices of times in ifo1 that form coincs with ifo2
             dep_ids = left[nz]
@@ -400,8 +401,9 @@ def cluster_coincs(stat, time1, time2, timeslide_id, slide, window, **kwargs):
         return numpy.array([])
 
     if numpy.isfinite(slide):
-        # for a time shifted coinc, time1 is greater than time2 by approximately timeslide_id*slide
-        # adding this quantity gives a mean coinc time located around time1
+        # for a time shifted coinc, time1 is greater than time2 by approximately
+        # timeslide_id*slide. Adding this quantity gives a mean coinc time located
+        # around time1
         time = (time1 + time2 + timeslide_id * slide) / 2
     else:
         time = 0.5 * (time2 + time1)
@@ -441,17 +443,15 @@ def cluster_coincs_multiifo(stat, time_coincs, timeslide_id, slide, window, **kw
         The set of indices corresponding to the surviving coincidences
 
     """
-    time_coinc_zip = list(zip(*time_coincs))
+    time_coinc_zip = list(zip(*time_coincs, strict=True))
     if len(time_coinc_zip) == 0:
         logger.info("No coincident triggers.")
         return numpy.array([])
 
-    time_avg_num = []
     # find number of ifos and mean time over participating ifos for each coinc
-    for tc in time_coinc_zip:
-        time_avg_num.append(mean_if_greater_than_zero(tc))
+    time_avg_num = [mean_if_greater_than_zero(tc) for tc in time_coinc_zip]
 
-    time_avg, num_ifos = zip(*time_avg_num)
+    time_avg, num_ifos = zip(*time_avg_num, strict=True)
 
     time_avg = numpy.array(time_avg)
     num_ifos = numpy.array(num_ifos)
@@ -542,11 +542,11 @@ def cluster_over_time(stat, time, window, method="python", argmax=numpy.argmax):
         i = 0
         j = 0
         while i < len(left):
-            l = left[i]
-            r = right[i]
+            start = left[i]
+            end = right[i]
 
             # If there are no other points to compare it is obviously the max
-            if (r - l) == 1:
+            if (end - start) == 1:
                 indices[j] = i
                 j += 1
                 i += 1
@@ -554,12 +554,12 @@ def cluster_over_time(stat, time, window, method="python", argmax=numpy.argmax):
 
             # Find the location of the maximum within the time interval
             # around i
-            max_loc = argmax(stat[l:r]) + l
+            max_loc = argmax(stat[start:end]) + start
 
             # If this point is the max, we can skip to the right boundary
             if max_loc == i:
                 indices[j] = i
-                i = r
+                i = end
                 j += 1
 
             # If the max is later than i, we can skip to it
@@ -661,7 +661,7 @@ class MultiRingBuffer:
 
     def add(self, indices, values):
         """Add triggers in 'values' to the buffers indicated by the indices"""
-        for i, v in zip(indices, values):
+        for i, v in zip(indices, values, strict=True):
             # Expand ring buffer size if needed
             if self.valid_ends[i] == len(self.buffer[i]):
                 # First clear out any old triggers before resizing
@@ -691,10 +691,7 @@ class MultiRingBuffer:
 
     def valid_slice(self, buffer_index):
         """Return the valid slice for this buffer index"""
-        ret_slice = slice(
-            self.valid_starts[buffer_index], self.valid_ends[buffer_index]
-        )
-        return ret_slice
+        return slice(self.valid_starts[buffer_index], self.valid_ends[buffer_index])
 
     def expire_vector(self, buffer_index):
         """Return the expiration vector of a given ring buffer"""
@@ -907,7 +904,9 @@ class LiveCoincTimeslideBackgroundEstimator:
         coinc_window_pad=0.002,
         statistic_refresh_rate=None,
         return_background=False,
+        return_background_info=False,
         ifar_remove_threshold=None,
+        injection_veto_chunks=None,
         boundary_veto_window=0.1,
         **kwargs,
     ):
@@ -950,6 +949,16 @@ class LiveCoincTimeslideBackgroundEstimator:
             chunks do not count towards the background time. The zerolag
             candidate itself is still reported. Default None, which
             disables this removal.
+        return_background_info: boolean
+            If true, per-coinc metadata (stat, end times, template id,
+            timeslide offset) for background triggers found in each update
+            are included in the coinc results under the
+            'background_coincs/' namespace.
+        injection_veto_chunks: list of int or None
+            Integer chunk indices (gps_time // analysis_block) that are
+            permanently excluded from background estimation regardless of
+            ifar_remove_threshold. Intended for injections whose times are
+            known in advance.
         boundary_veto_window: float
             If a loud trigger falls within this many seconds of a chunk
             boundary, the neighbouring chunk is also flagged as loud.
@@ -971,12 +980,18 @@ class LiveCoincTimeslideBackgroundEstimator:
 
         self.timeslide_interval = timeslide_interval
         self.return_background = return_background
+        self.return_background_info = return_background_info
         self.coinc_window_pad = coinc_window_pad
         self.ifar_remove_threshold = ifar_remove_threshold
         self.boundary_veto_window = boundary_veto_window
         # Set of integer chunk indices (gps_time // analysis_block) whose
         # triggers are excluded from coincidence formation
         self.loud_chunks = set()
+        # Full set of injection-based veto chunk indices (never pruned).
+        self.injection_veto_chunks = frozenset(injection_veto_chunks or [])
+        # Subset of injection_veto_chunks within the current rolling window;
+        # updated each iteration so background_time is not over-subtracted.
+        self.active_injection_veto_chunks = frozenset()
 
         self.ifos = ifos
         if len(self.ifos) != 2:
@@ -1075,6 +1090,14 @@ class LiveCoincTimeslideBackgroundEstimator:
             stat_keywords,
         )
 
+        injection_veto_chunks = None
+        veto_file = getattr(args, "veto_injection_time_file", None)
+        if veto_file:
+            times = numpy.atleast_1d(numpy.loadtxt(veto_file))
+            injection_veto_chunks = (
+                numpy.floor(times / analysis_chunk).astype(numpy.int64).tolist()
+            )
+
         return cls(
             num_templates,
             analysis_chunk,
@@ -1088,6 +1111,7 @@ class LiveCoincTimeslideBackgroundEstimator:
             coinc_window_pad=args.coinc_window_pad,
             statistic_refresh_rate=args.statistic_refresh_rate,
             ifar_remove_threshold=args.ifar_remove_threshold,
+            injection_veto_chunks=injection_veto_chunks,
             **kwargs,
         )
 
@@ -1136,30 +1160,30 @@ class LiveCoincTimeslideBackgroundEstimator:
                 "requires --psd-variation."
             )
 
-    def _filter_loud_coincs(self, cstat, ctime0, ctime1, offsets):
+    def _filter_loud_coincs(self, cstat, ctime0, ctime1, offsets, min_end):
         """
         Remove background coincs that fall in loud chunks.
 
-        Prunes stale loud chunks, then returns an index array selecting
-        only the coincs that are *not* in a loud chunk (background coincs
-        in loud chunks are excluded; zerolag coincs are always kept).
-        Returns slice(None) when no filtering is needed so the caller can
-        treat all cases uniformly.
+        Prunes stale dynamic loud chunks using min_end, combines them with
+        the active injection veto chunks, then returns an index array
+        selecting coincs not in any excluded chunk (background coincs are
+        removed; zerolag coincs are always kept). Returns slice(None) when
+        no filtering is needed so the caller can treat all cases uniformly.
         """
-        # Prune loud chunks older than the lookback time: their triggers
-        # have expired from the singles buffers, so they must no longer
-        # reduce the background time.
-        min_end = max(ctime0.max(), ctime1.max()) - self.lookback_time
+        # Prune dynamic loud chunks older than the lookback time: their
+        # triggers have expired from the singles buffers, so they must no
+        # longer reduce the background time.
         self.loud_chunks = {
             c for c in self.loud_chunks if (c + 1) * self.analysis_block > min_end
         }
-        if not self.loud_chunks:
+        all_loud = self.loud_chunks | self.active_injection_veto_chunks
+        if not all_loud:
             return slice(None)
-        # Exclude background (timeslide) coincs in loud chunks; zerolag
-        # coincs are kept so loud signals/injections are always reported.
+        # Exclude background (timeslide) coincs in any loud/vetoed chunk;
+        # zerolag coincs are kept so candidates are always reported.
         chunk0 = (ctime0 // self.analysis_block).astype(numpy.int64)
         chunk1 = (ctime1 // self.analysis_block).astype(numpy.int64)
-        loud = numpy.fromiter(self.loud_chunks, dtype=numpy.int64)
+        loud = numpy.fromiter(all_loud, dtype=numpy.int64)
         in_loud_block = numpy.isin(chunk0, loud) | numpy.isin(chunk1, loud)
         good = numpy.flatnonzero(~(in_loud_block & (offsets != 0)))
         if len(good) < len(cstat):
@@ -1174,13 +1198,14 @@ class LiveCoincTimeslideBackgroundEstimator:
         """
         Return the amount of background time that the buffers contain.
 
-        A loud chunk is an analysis_block-length time segment identified as
-        containing a loud candidate (IFAR above ifar_remove_threshold). Loud
-        chunks are excluded from background coincidence formation in both
-        detectors, so they do not contribute to the background time.
+        Excluded chunks — dynamic loud chunks (IFAR above
+        ifar_remove_threshold) and injection veto chunks — are not counted
+        towards the background time because their triggers are removed from
+        coincidence formation.
         """
         time = 1.0 / self.timeslide_interval
-        loud_time = len(self.loud_chunks) * self.analysis_block
+        all_loud = self.loud_chunks | self.active_injection_veto_chunks
+        loud_time = len(all_loud) * self.analysis_block
         for ifo in self.singles:
             livetime = self.singles[ifo].filled_time * self.analysis_block
             # Clamp at zero: loud chunks can cover the whole filled buffer
@@ -1370,6 +1395,7 @@ class LiveCoincTimeslideBackgroundEstimator:
             [self.ifos[0], self.ifos[1]],
             [self.ifos[1], self.ifos[0]],
             [[0, -1], [-1, 0]],
+            strict=True,
         ):
             if fixed_ifo not in valid_ifos:
                 # This ifo is not online now, so no new triggers or coincs
@@ -1467,14 +1493,34 @@ class LiveCoincTimeslideBackgroundEstimator:
         # (both zerolag and shifted are handled together)
         num_zerolag = 0
         num_background = 0
+        _bkg_info = None
 
         if len(cstat) > 0:
             offsets = numpy.concatenate(offsets)
             ctime0 = numpy.concatenate(ctimes[self.ifos[0]]).astype(numpy.float64)
             ctime1 = numpy.concatenate(ctimes[self.ifos[1]]).astype(numpy.float64)
             good = slice(None)
-            if self.ifar_remove_threshold is not None and self.loud_chunks:
-                good = self._filter_loud_coincs(cstat, ctime0, ctime1, offsets)
+            cur_max_time = max(ctime0.max(), ctime1.max())
+            min_end = cur_max_time - self.lookback_time
+
+            # Restrict injection vetoes to the current rolling window so
+            # background_time is not over-subtracted by stale chunk indices.
+            if self.injection_veto_chunks:
+                win_min = int(min_end // self.analysis_block)
+                win_max = int(cur_max_time // self.analysis_block)
+                self.active_injection_veto_chunks = (
+                    self.injection_veto_chunks
+                    & frozenset(range(win_min, win_max + 1))
+                )
+
+            any_loud = (
+                (self.ifar_remove_threshold is not None and self.loud_chunks)
+                or self.active_injection_veto_chunks
+            )
+            if any_loud:
+                good = self._filter_loud_coincs(
+                    cstat, ctime0, ctime1, offsets, min_end
+                )
 
             logger.info("Clustering %s coincs", ppdets(self.ifos, "-"))
             cluster_window = self.analysis_block + 2 * self.time_window
@@ -1540,6 +1586,19 @@ class LiveCoincTimeslideBackgroundEstimator:
             self.coincs.add(cstat[cidx][bkg_idx], single_expire, valid_ifos)
             num_zerolag = zerolag_idx.sum()
             num_background = bkg_idx.sum()
+
+            # Capture per-coinc metadata for offline diagnostics.
+            # offsets is already re-indexed to cidx, so offsets[bkg_idx]
+            # aligns with cstat[cidx][bkg_idx].
+            if self.return_background_info and num_background > 0:
+                bkg_cidx = cidx[bkg_idx]
+                _bkg_info = {
+                    "stat": cstat[bkg_cidx],
+                    "end_time_0": ctime0[bkg_cidx],
+                    "end_time_1": ctime1[bkg_cidx],
+                    "template_id": template_ids[bkg_cidx].astype(numpy.int32),
+                    "offset": offsets[bkg_idx],
+                }
         elif len(valid_ifos) > 0:
             self.coincs.increment(valid_ifos)
 
@@ -1572,6 +1631,21 @@ class LiveCoincTimeslideBackgroundEstimator:
         # Save all the background triggers
         if self.return_background:
             coinc_results["background/stat"] = self.coincs.data
+
+        # Per-coinc metadata (end times, template id, offset) for this
+        # update's background triggers; only when return_background_info=True.
+        if _bkg_info is not None:
+            coinc_results["background_coincs/stat"] = _bkg_info["stat"]
+            coinc_results[f"background_coincs/{self.ifos[0]}/end_time"] = (
+                _bkg_info["end_time_0"]
+            )
+            coinc_results[f"background_coincs/{self.ifos[1]}/end_time"] = (
+                _bkg_info["end_time_1"]
+            )
+            coinc_results["background_coincs/template_id"] = (
+                _bkg_info["template_id"]
+            )
+            coinc_results["background_coincs/offset"] = _bkg_info["offset"]
 
         return num_background, coinc_results
 
@@ -1619,7 +1693,7 @@ class LiveCoincTimeslideBackgroundEstimator:
         )
 
         # If there are no results just return
-        valid_ifos = [k for k in results.keys() if results[k] and k in self.ifos]
+        valid_ifos = [k for k in results if results[k] and k in self.ifos]
         if len(valid_ifos) == 0:
             return {}
 

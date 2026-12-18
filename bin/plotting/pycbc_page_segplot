@@ -71,15 +71,15 @@ def timestr(s):
     t = ""
     s = int(s)
     d = s / 86400
-    t += "%sd " % d if d else ""
+    t += f"{d}d " if d else ""
     s -= d * 86400
     h = s / 3600
-    t += "%sh " % h if h else ""
+    t += f"{h}h " if h else ""
     s -= h * 3600
     m = s / 60
-    t += "%sm " % m if m else ""
+    t += f"{m}m " if m else ""
     s -= m * 60
-    t += "%ss " % s
+    t += f"{s}s "
     return t
 
 
@@ -124,9 +124,8 @@ for segment_file in opts.segment_files:
     seg_dict = SegFile.from_segment_xml(segment_file).segment_dict
 
     # read comments from segment definer table
-    comment_dict = get_segment_definer_comments(
-        open(segment_file, "rb"), include_version=False
-    )
+    with open(segment_file, "rb") as fp:
+        comment_dict = get_segment_definer_comments(fp, include_version=False)
 
     # loop over segment names
     for segment_name in opts.segment_names:
@@ -135,7 +134,7 @@ for segment_file in opts.segment_files:
             # get new color for this segment name
             color = next(color_cycle[ifo])
 
-            for key in seg_dict.keys():
+            for key in seg_dict:
                 seg_key = ifo + ":" + segment_name
                 if key == seg_key or key.startswith(ifo + ":" + segment_name + ":"):
                     segs = seg_dict[key]
@@ -148,7 +147,7 @@ for segment_file in opts.segment_files:
 
                 # put comment in caption
                 caption += ifo + ":" + segment_name
-                if comment_dict[key] != None:
+                if comment_dict[key] is not None:
                     caption += " (" + comment_dict[key] + ")"
                 caption += " "
 
@@ -165,26 +164,28 @@ for segment_file in opts.segment_files:
 
                 # plot segments
                 sub_line_collections = []
-                for s, e in zip(start, end):
-                    l = ax.plot([s, e], [y, y], "-", lw=120, color=color, alpha=0.3)
-                    sub_line_collections += l
+                for s, e in zip(start, end, strict=True):
+                    plot_lines = ax.plot(
+                        [s, e], [y, y], "-", lw=120, color=color, alpha=0.3
+                    )
+                    sub_line_collections += plot_lines
 
                     # set HTML table string
-                    label = """<table>
-                             <tr><th>Segment Name</th><td>%s</td></tr>
-                             <tr><th>Start</th><td>%.0f</td></tr>
-                             <tr><th>End</th><td>%.0f</td></tr>
-                             <tr><th>Duration</th><td>%s</td></tr>
+                    label = f"""<table>
+                             <tr><th>Segment Name</th><td>{segment_name}</td></tr>
+                             <tr><th>Start</th><td>{s:.0f}</td></tr>
+                             <tr><th>End</th><td>{e:.0f}</td></tr>
+                             <tr><th>Duration</th><td>{e - s}</td></tr>
                          </table>
-                    """ % (segment_name, s, e, e - s)
+                    """
 
                     # add tooltip for segment
                     if len(line_collections) < 1:
                         mpld3.plugins.connect(
-                            fig, mpld3.plugins.LineHTMLTooltip(l[0], label)
+                            fig, mpld3.plugins.LineHTMLTooltip(plot_lines[0], label)
                         )
                     else:
-                        mpld3.plugins.connect(fig, LineTooltip(l[0], label))
+                        mpld3.plugins.connect(fig, LineTooltip(plot_lines[0], label))
 
                 # add name to list
                 names += [ifo + ":" + segment_name]

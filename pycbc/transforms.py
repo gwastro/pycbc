@@ -16,6 +16,7 @@
 This modules provides classes and functions for transforming parameters.
 """
 
+import configparser
 import logging
 import os
 
@@ -27,7 +28,7 @@ from pycbc.io import record
 from pycbc.pnutils import jframe_to_l0frame
 from pycbc.waveform import parameters
 
-logger = logging.getLogger("pycbc.transforms")
+logger = logging.getLogger(__name__)
 
 
 class BaseTransform:
@@ -87,7 +88,7 @@ class BaseTransform:
         if isinstance(old_maps, record.FieldArray):
             keys = new_maps.keys()
             values = [new_maps[key] for key in keys]
-            for key, vals in zip(keys, values):
+            for key, vals in zip(keys, values, strict=True):
                 try:
                     old_maps = old_maps.add_fields([vals], [key])
                 except ValueError:
@@ -134,15 +135,12 @@ class BaseTransform:
         tag = outputs
         if skip_opts is None:
             skip_opts = []
-        if additional_opts is None:
-            additional_opts = {}
-        else:
-            additional_opts = additional_opts.copy()
+        additional_opts = {} if additional_opts is None else additional_opts.copy()
         outputs = set(outputs.split(VARARGS_DELIM))
-        special_args = ["name"] + skip_opts + list(additional_opts.keys())
+        special_args = ["name", *skip_opts, *list(additional_opts.keys())]
         # get any extra arguments to pass to init
         extra_args = {}
-        for opt in cp.options("-".join([section, tag])):
+        for opt in cp.options(f"{section}-{tag}"):
             if opt in special_args:
                 continue
             # check if option can be cast as a float
@@ -184,7 +182,12 @@ class CustomTransform(BaseTransform):
     --------
     Create a custom transform that converts mass1, mass2 to mtotal, q:
 
-    >>> t = transforms.CustomTransform(['mass1', 'mass2'], ['mtotal', 'q'], {'mtotal': 'mass1+mass2', 'q': 'mass1/mass2'}, '(mass1 + mass2) / mass2**2')
+    >>> t = transforms.CustomTransform(
+    ...     ['mass1', 'mass2'],
+    ...     ['mtotal', 'q'],
+    ...     {'mtotal': 'mass1+mass2', 'q': 'mass1/mass2'},
+    ...     '(mass1 + mass2) / mass2**2',
+    ... )
 
     Evaluate a pair of masses:
 
@@ -234,18 +237,15 @@ class CustomTransform(BaseTransform):
             # we'll get a ValueError if the scratch space isn't the same size
             # as the maps; in that case, re-create the scratch space with the
             # appropriate size and try again
-            invals = maps[list(self.inputs)[0]]
-            if isinstance(invals, numpy.ndarray):
-                shape = invals.shape
-            else:
-                shape = len(invals)
+            invals = maps[next(iter(self.inputs))]
+            shape = invals.shape if isinstance(invals, numpy.ndarray) else len(invals)
             self._createscratch(shape)
             for p in self.inputs:
                 self._scratch[p][:] = maps[p]
 
     def _getslice(self, maps):
         """Determines how to slice the scratch for returning values."""
-        invals = maps[list(self.inputs)[0]]
+        invals = maps[next(iter(self.inputs))]
         if not isinstance(invals, (numpy.ndarray, list)):
             getslice = 0
         else:
@@ -316,7 +316,7 @@ class CustomTransform(BaseTransform):
             # check if option can be cast as a float
             func = cp.get_opt_tag(section, var, tag)
             transform_functions[var] = func
-        s = "-".join([section, tag])
+        s = f"{section}-{tag}"
         if cp.has_option(s, "jacobian"):
             jacobian = cp.get_opt_tag(section, "jacobian", tag)
         else:
@@ -408,11 +408,11 @@ class CustomTransformMultiOutputs(CustomTransform):
             # check if option can be cast as a float
             try:
                 func = cp.get_opt_tag(section, var, tag)
-            except Exception:
+            except configparser.Error:
                 func = cp.get_opt_tag(section, all_vars, tag)
                 output_index = slice(outputs.index(var), outputs.index(var) + 1)
             transform_functions[var] = [func, output_index]
-        s = "-".join([section, tag])
+        s = f"{section}-{tag}"
         if cp.has_option(s, "jacobian"):
             jacobian = cp.get_opt_tag(section, "jacobian", tag)
         else:
@@ -505,7 +505,9 @@ class MchirpQToMass1Mass2(BaseTransform):
         >>> import numpy
         >>> from pycbc import transforms
         >>> t = transforms.MchirpQToMass1Mass2()
-        >>> t.inverse_transform({'mass1': numpy.array([16.4]), 'mass2': numpy.array([8.2])})
+        >>> t.inverse_transform(
+        ...     {'mass1': numpy.array([16.4]), 'mass2': numpy.array([8.2])}
+        ... )
             {'mass1': array([ 16.4]), 'mass2': array([ 8.2]),
              'mchirp': array([ 9.97717521]), 'q': 2.0}
 
@@ -601,7 +603,9 @@ class MchirpEtaToMass1Mass2(BaseTransform):
         >>> import numpy
         >>> from pycbc import transforms
         >>> t = transforms.MchirpQToMass1Mass2()
-        >>> t.inverse_transform({'mass1': numpy.array([8.2]), 'mass2': numpy.array([8.2])})
+        >>> t.inverse_transform(
+        ...     {'mass1': numpy.array([8.2]), 'mass2': numpy.array([8.2])}
+        ... )
             {'mass1': array([ 8.2]), 'mass2': array([ 8.2]),
              'mchirp': array([ 9.97717521]), 'eta': 0.25}
 
@@ -671,7 +675,8 @@ class ChirpDistanceToDistance(BaseTransform):
         >>> from pycbc import transforms
         >>> t = transforms.ChirpDistanceToDistance()
         >>> t.transform({'chirp_distance': np.array([40.]), 'mchirp': np.array([1.2])})
-        {'mchirp': array([ 1.2]), 'chirp_distance': array([ 40.]), 'distance': array([ 39.48595679])}
+        {'mchirp': array([ 1.2]), 'chirp_distance': array([ 40.]),
+         'distance': array([ 39.48595679])}
 
         Returns
         -------
@@ -704,8 +709,11 @@ class ChirpDistanceToDistance(BaseTransform):
         >>> import numpy as np
         >>> from pycbc import transforms
         >>> t = transforms.ChirpDistanceToDistance()
-        >>> t.inverse_transform({'distance': np.array([40.]), 'mchirp': np.array([1.2])})
-        {'distance': array([ 40.]), 'chirp_distance': array([ 40.52073522]), 'mchirp': array([ 1.2])}
+        >>> t.inverse_transform(
+        ...     {'distance': np.array([40.]), 'mchirp': np.array([1.2])}
+        ... )
+        {'distance': array([ 40.]), 'chirp_distance': array([ 40.52073522]),
+         'mchirp': array([ 1.2])}
 
         Returns
         -------
@@ -725,7 +733,6 @@ class ChirpDistanceToDistance(BaseTransform):
         Returns the Jacobian for transforming chirp distance to
         luminosity distance, given the chirp mass.
         """
-        ref_mass = 1.4
         mchirp = maps["mchirp"]
         return (2.0 ** (-1.0 / 5) * self.ref_mass / mchirp) ** (-5.0 / 6)
 
@@ -734,7 +741,6 @@ class ChirpDistanceToDistance(BaseTransform):
         Returns the Jacobian for transforming luminosity distance to
         chirp distance, given the chirp mass.
         """
-        ref_mass = 1.4
         mchirp = maps["mchirp"]
         return (2.0 ** (-1.0 / 5) * self.ref_mass / mchirp) ** (5.0 / 6)
 
@@ -1477,14 +1483,14 @@ class LambdaFromTOVFile(BaseTransform):
             else:
                 try:
                     d = maps["distance"]
-                except KeyError as e:
+                except KeyError:
                     logger.warning(
                         "Either provide distance samples in the "
                         "list of samples to be transformed, or "
                         "provide a fixed distance value as input "
                         "when initializing LambdaFromTOVFile."
                     )
-                    raise e
+                    raise
             shift = 1.0 / (1.0 + cosmology.redshift(abs(d)))
         else:
             shift = 1.0
@@ -1498,7 +1504,7 @@ class LambdaFromTOVFile(BaseTransform):
     @classmethod
     def from_config(cls, cp, section, outputs):
         # see if we're redshifting masses
-        if cp.has_option("-".join([section, outputs]), "do-not-redshift-mass"):
+        if cp.has_option(f"{section}-{outputs}", "do-not-redshift-mass"):
             additional_opts = {"redshift_mass": False}
             skip_opts = ["do-not-redshift-mass"]
         else:
@@ -1617,7 +1623,6 @@ class LambdaFromMultipleTOVFiles(BaseTransform):
 
     def transform(self, maps):
         """Transforms mass value and eos index into a lambda value"""
-        m = maps[self._mass_param]
         # floor
         eos_index = int(maps["eos"])
         eos = self.get_eos(eos_index)
@@ -1630,7 +1635,7 @@ class LambdaFromMultipleTOVFiles(BaseTransform):
     @classmethod
     def from_config(cls, cp, section, outputs):
         # see if we're redshifting masses
-        if cp.has_option("-".join([section, outputs]), "do-not-redshift-mass"):
+        if cp.has_option(f"{section}-{outputs}", "do-not-redshift-mass"):
             additional_opts = {"redshift_mass": False}
             skip_opts = ["do-not-redshift-mass"]
         else:
@@ -1789,9 +1794,9 @@ class GEOToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -1801,9 +1806,7 @@ class GEOToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -1956,9 +1959,9 @@ class LISAToSSB(BaseTransform):
             "latitude-ssb": cls.default_params_name["default_latitude_ssb"],
             "polarization-ssb": cls.default_params_name["default_polarization_ssb"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -1968,9 +1971,7 @@ class LISAToSSB(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -2123,9 +2124,9 @@ class LISAToGEO(BaseTransform):
             "latitude-geo": cls.default_params_name["default_latitude_geo"],
             "polarization-geo": cls.default_params_name["default_polarization_geo"],
         }
-        for param_name in variables:
+        for param_name, default in variables.items():
             name_underline = param_name.replace("-", "_")
-            if cp.has_option("-".join([section, outputs]), param_name):
+            if cp.has_option(f"{section}-{outputs}", param_name):
                 skip_opts.append(param_name)
                 additional_opts.update(
                     {
@@ -2135,9 +2136,7 @@ class LISAToGEO(BaseTransform):
                     }
                 )
             else:
-                additional_opts.update(
-                    {name_underline + "_param": variables[param_name]}
-                )
+                additional_opts.update({name_underline + "_param": default})
 
         return super().from_config(
             cp, section, outputs, skip_opts=skip_opts, additional_opts=additional_opts
@@ -2534,14 +2533,11 @@ class Logit(BaseTransform):
         """
         # pull out the minimum, maximum values of the input variable
         inputvar = cp.get_opt_tag(section, "inputvar", outputs)
-        s = "-".join([section, outputs])
+        s = f"{section}-{outputs}"
         opt = f"min-{inputvar}"
         if skip_opts is None:
             skip_opts = []
-        if additional_opts is None:
-            additional_opts = {}
-        else:
-            additional_opts = additional_opts.copy()
+        additional_opts = {} if additional_opts is None else additional_opts.copy()
         if cp.has_option(s, opt):
             a = cp.get_opt_tag(section, opt, outputs)
             skip_opts.append(opt)
@@ -2555,7 +2551,8 @@ class Logit(BaseTransform):
             b = None
         if (a is None and b is not None) or (b is None and a is not None):
             raise ValueError(
-                f"if providing a min(max)-{inputvar}, must also provide a max(min)-{inputvar}"
+                f"if providing a min(max)-{inputvar}, "
+                f"must also provide a max(min)-{inputvar}"
             )
         if a is not None:
             additional_opts.update({"domain": (float(a), float(b))})
@@ -3028,11 +3025,8 @@ class Logistic(Logit):
         outputvar = cp.get_opt_tag(section, "output", outputs)
         if skip_opts is None:
             skip_opts = []
-        if additional_opts is None:
-            additional_opts = {}
-        else:
-            additional_opts = additional_opts.copy()
-        s = "-".join([section, outputs])
+        additional_opts = {} if additional_opts is None else additional_opts.copy()
+        s = f"{section}-{outputs}"
         opt = f"min-{outputvar}"
         if cp.has_option(s, opt):
             a = cp.get_opt_tag(section, opt, outputs)
@@ -3047,7 +3041,8 @@ class Logistic(Logit):
             b = None
         if (a is None and b is not None) or (b is None and a is not None):
             raise ValueError(
-                f"if providing a min(max)-{outputvar}, must also provide a max(min)-{outputvar}"
+                f"if providing a min(max)-{outputvar}, "
+                f"must also provide a max(min)-{outputvar}"
             )
         if a is not None:
             additional_opts.update({"codomain": (float(a), float(b))})
@@ -3283,10 +3278,7 @@ def apply_transforms(samples, transforms, inverse=False):
         transforms = transforms[::-1]
     for t in transforms:
         try:
-            if inverse:
-                samples = t.inverse_transform(samples)
-            else:
-                samples = t.transform(samples)
+            samples = t.inverse_transform(samples) if inverse else t.transform(samples)
         except NotImplementedError:
             continue
     return samples
@@ -3345,7 +3337,7 @@ def order_transforms(transforms):
     # get a set of all inputs and all outputs
     outputs = set().union(*[set(t.outputs) - set(t.inputs) for t in transforms])
     out = []
-    remaining = [t for t in transforms]
+    remaining = list(transforms)
     while remaining:
         # pull out transforms that have no inputs in the set of outputs
         leftover = []

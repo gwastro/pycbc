@@ -39,6 +39,7 @@ across combined files.
 """
 
 import os
+import re
 import warnings
 
 import numpy
@@ -168,11 +169,11 @@ if len(opts.input_file) > 1:
             # get evidence from each file if possible
             try:
                 logz, dlogz = fp.log_evidence
-            except KeyError:
+            except KeyError as err:
                 raise ValueError(
                     f"Cannot combine evidences; file {file} "
                     "does not have a log_evidence attr"
-                )
+                ) from err
             logz_list.append(logz)
             dlogz_list.append(dlogz)
             # get samples from each file
@@ -203,7 +204,8 @@ else:
     if opts.combine_via_sampling:
         warnings.warn(
             "Specified combine_via_sampling with only one input "
-            "file. This option will have no effect."
+            "file. This option will have no effect.",
+            stacklevel=1,
         )
 
 # create the file
@@ -270,7 +272,8 @@ for fp in fps:
                     warnings.warn(
                         "WARNING: remapped_params metadata does not "
                         "match between files; saving metadata from "
-                        "first file"
+                        "first file",
+                        stacklevel=1,
                     )
                 else:
                     raise ValueError(
@@ -280,7 +283,27 @@ for fp in fps:
 
 # store what parameters were renamed (if not already saved above)
 if not cat_params:
-    out.attrs["remapped_params"] = list(labels.items())
+    remapped_params = list(labels.items())
+    # if the input file was itself extracted, write in terms of remapped params
+    # this preserves lineage to original sampled params when extracting
+    # multiple times
+    if "remapped_params" in fps[0].attrs:
+        input_funcs = {
+            format_attr(p): format_attr(f) for f, p in fps[0].attrs["remapped_params"]
+        }
+
+        def to_input_func(match):
+            name = match.group()
+            func = input_funcs.get(name, name)
+            return name if func == name else f"({func})"
+
+        # matches identifiers (e.g., 'q' in 'q*2'), but not attributes or
+        # exponents (e.g., 'bar' in 'foo.bar' or 'e5' in '1e5')
+        remapped_params = [
+            (re.sub(r"(?<![\w.])[A-Za-z_]\w*", to_input_func, func), param)
+            for func, param in remapped_params
+        ]
+    out.attrs["remapped_params"] = remapped_params
 
 # write combined evidence and dlog evidence if combining via sampling
 if opts.combine_via_sampling:
@@ -302,7 +325,7 @@ if opts.combine_via_sampling:
 fp = fps[0]
 skip_groups = opts.skip_groups
 if skip_groups is not None and "all" in opts.skip_groups:
-    skip_groups = [group for group in fp.keys() if group != fp.samples_group]
+    skip_groups = [group for group in fp if group != fp.samples_group]
 # don't write the sampler info if more than one file was provided
 if len(opts.input_file) > 1:
     if skip_groups is None:

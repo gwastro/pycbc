@@ -69,14 +69,13 @@ _psd_list = sorted(_psd_list)
 
 # add functions wrapping lalsimulation PSDs
 for _name in _psd_list:
-    exec(
-        """
-def %s(length, delta_f, low_freq_cutoff):
-    \"\"\"Return a FrequencySeries containing the %s PSD from LALSimulation.
+    exec(  # noqa: S102
+        f"""
+def {_name}(length, delta_f, low_freq_cutoff):
+    \"\"\"Return a FrequencySeries containing the {_name} PSD from LALSimulation.
     \"\"\"
-    return from_string("%s", length, delta_f, low_freq_cutoff)
+    return from_string("{_name}", length, delta_f, low_freq_cutoff)
 """
-        % (_name, _name, _name)
     )
 
 
@@ -109,8 +108,7 @@ def get_pycbc_psd_list():
 
     """
     pycbc_analytical_psd_list = pycbc_analytical_psds.keys()
-    pycbc_analytical_psd_list = sorted(pycbc_analytical_psd_list)
-    return pycbc_analytical_psd_list
+    return sorted(pycbc_analytical_psd_list)
 
 
 def from_string(psd_name, length, delta_f, low_freq_cutoff, **kwargs):
@@ -215,3 +213,15 @@ pycbc_analytical_psds = {
     "analytical_psd_taiji_tdi_T": analytical_psd_taiji_tdi_T,
     "analytical_psd_taiji_tdi_AE_confusion": analytical_psd_taiji_tdi_AE_confusion,
 }
+
+# The generated LALSimulation PSD functions are exported along with the
+# functions defined above
+__all__ = [
+    "flat_unity",
+    "from_string",
+    "get_lalsim_psd_list",
+    "get_psd_model_list",
+    "get_pycbc_psd_list",
+    "pycbc_analytical_psds",
+]
+__all__ += _psd_list  # noqa: PLE0605

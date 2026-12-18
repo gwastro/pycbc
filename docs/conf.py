@@ -14,9 +14,12 @@ import glob
 import logging
 import os
 import subprocess
+import sys
 import time
+from unittest.mock import MagicMock
 
 import pycbc
+import pycbc.libutils
 import pycbc.version
 
 # If extensions (or modules to document with autodoc) are in another directory,
@@ -62,7 +65,10 @@ master_doc = "index"
 
 # General information about the project.
 project = "PyCBC"
-copyright = "2015, 2016, 2017, Alexander Nitz, Ian Harry, Christopher M. Biwer, Duncan A.  Brown, Josh Willis, and Tito Dal Canton"
+copyright = (
+    "2015, 2016, 2017, Alexander Nitz, Ian Harry, Christopher M. "
+    "Biwer, Duncan A.  Brown, Josh Willis, and Tito Dal Canton"
+)
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -119,7 +125,8 @@ html_theme = "sphinx_rtd_theme"
 # further.  For a list of options available for each theme, see the
 # documentation.
 html_theme_options = {
-    "style_nav_header_background": "linear-gradient(0deg, rgba(0,0,0,1) 0%, rgba(193,193,255,1) 85%)",
+    "style_nav_header_background": "linear-gradient(0deg, "
+    "rgba(0,0,0,1) 0%, rgba(193,193,255,1) 85%)",
     "logo_only": True,
 }
 
@@ -296,11 +303,10 @@ autodoc_mock_imports = [
     "pytools",
 ]
 
-# Mock ctypes library loading so Sphinx can document modules like pycbc.fft.mkl without raising ImportError
-from unittest.mock import MagicMock
+logger = logging.getLogger(__name__)
 
-import pycbc.libutils
-
+# Mock ctypes library loading so Sphinx can document modules like pycbc.fft.mkl without
+# raising ImportError
 pycbc.libutils.get_ctypes_library = MagicMock()
 
 
@@ -311,7 +317,7 @@ def build_includes():
 
     This will ignore any files in the _include directory that start with ``_``.
     """
-    logging.info("Running scripts in _include:")
+    logger.info("Running scripts in _include:")
     cwd = os.getcwd()
     os.chdir("_include")
     pyfiles = glob.glob("*.py") + glob.glob("*.sh")
@@ -335,7 +341,7 @@ def build_includes():
         if len(running) < run_num and i < len(run_args):
             args = run_args[i]
             proc = subprocess.Popen(args, stdout=None, stderr=None)
-            logging.info("Running: {}".format(" ".join(proc.args)))
+            logger.info("Running: %s", " ".join(proc.args))
             i += 1
             running.append(proc)
 
@@ -363,10 +369,35 @@ if "SKIP_PYCBC_DOCS_INCLUDE" not in os.environ:
     build_includes()
 
 
+def skip_reexported_members(app, what, name, obj, skip, options):  # noqa: ARG001
+    """Document each name of a package only in the module that defines it.
+
+    The package __init__ files list the names they import from their
+    submodules in __all__, and autodoc documents every name in a module's
+    __all__. Documenting them on the package page as well would give each
+    one two targets, which makes cross-references to them ambiguous.
+    """
+    if what != "module":
+        return None
+    # The module being documented: Sphinx >= 8.2 keeps it in current_document
+    current_document = getattr(app.env, "current_document", None)
+    modname = getattr(current_document, "autodoc_module", None)
+    if modname is None:
+        modname = getattr(app.env, "temp_data", {}).get("autodoc:module")
+    package = sys.modules.get(modname or "")
+    if package is None or not hasattr(package, "__path__"):
+        return None
+    defined_in = getattr(obj, "__module__", None)
+    if defined_in is not None and defined_in != modname:
+        return True
+    return None
+
+
 def setup(app):
     app.add_js_file("typed.min.js")
     app.add_js_file("terminal.css")
     app.add_js_file("theme_overrides.css")
+    app.connect("autodoc-skip-member", skip_reexported_members)
 
 
 # -- Options for inheritance graphs -------------------------------------------

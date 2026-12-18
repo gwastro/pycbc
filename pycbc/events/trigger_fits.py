@@ -14,11 +14,12 @@ alpha, sigma_alpha = fit_exponential(snrs, 5.5)
 # apply a threshold explicitly
 alpha, sigma_alpha = fit_above_thresh('exponential', snrs, thresh=6.25)
 
-# let the code work out the threshold from the smallest value via the default thresh=None
+# let the code work out the threshold from the smallest value via the default
+# thresh=None
 alpha, sigma_alpha = fit_above_thresh('exponential', snrs)
 
 # or only fit the largest N values, i.e. tail fitting
-thresh = tail_threshold(snrs, N=500)
+thresh = tail_threshold(snrs, n=500)
 alpha, sigma_alpha = fit_above_thresh('exponential', snrs, thresh)
 
 # obtain the fitted function directly
@@ -32,7 +33,7 @@ exponential_fit_1 = fit_fn('exponential', xvals, alpha, thresh)
 alpha, sigma_alpha = fit_above_thresh('exponential', snrs, weights=weights)
 
 # get the KS test statistic and p-value - see scipy.stats.kstest
-ks_stat, ks_pval = KS_test('exponential', snrs, alpha, thresh)
+ks_stat, ks_pval = ks_test('exponential', snrs, alpha, thresh)
 
 """
 
@@ -53,7 +54,7 @@ import logging
 import numpy
 from scipy.stats import kstest
 
-logger = logging.getLogger("pycbc.events.trigger_fits")
+logger = logging.getLogger(__name__)
 
 
 def exponential_fitalpha(vals, thresh, w):
@@ -227,16 +228,16 @@ def cum_fit(distr, xvals, alpha, thresh):
     return cum_fit
 
 
-def tail_threshold(vals, N=1000):
-    """Determine a threshold above which there are N louder values"""
+def tail_threshold(vals, n=1000):
+    """Determine a threshold above which there are n louder values"""
     vals = numpy.array(vals)
-    if len(vals) < N:
+    if len(vals) < n:
         raise RuntimeError("Not enough input values to determine threshold")
     vals.sort()
-    return min(vals[-N:])
+    return min(vals[-n:])
 
 
-def KS_test(distr, vals, alpha, thresh=None):
+def ks_test(distr, vals, alpha, thresh=None):
     """
     Perform Kolmogorov-Smirnov test for fitted distribution
 
@@ -303,16 +304,14 @@ def which_bin(par, minpar, maxpar, nbins, log=False):
         Bin index
 
     """
-    assert par >= minpar and par <= maxpar
+    assert par >= minpar
+    assert par <= maxpar
     if log:
         par, minpar, maxpar = numpy.log(par), numpy.log(minpar), numpy.log(maxpar)
     # par lies some fraction of the way between min and max
-    if minpar != maxpar:
-        frac = float(par - minpar) / float(maxpar - minpar)
-    else:
-        # if they are equal there is only one size 0 bin
-        # must be in that bin
-        frac = 0
+    # if they are equal there is only one size 0 bin
+    # must be in that bin
+    frac = float(par - minpar) / float(maxpar - minpar) if minpar != maxpar else 0
     # binind then lies between 0 and nbins - 1
     binind = int(frac * nbins)
     # corner case

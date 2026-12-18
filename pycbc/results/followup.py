@@ -31,6 +31,7 @@ time series.
 # This matches the check that matplotlib does internally, but this *may* be
 # version dependenant. If this is a problem then remove this and control from
 # the executables directly.
+import logging
 import sys
 
 import matplotlib
@@ -44,6 +45,8 @@ import mpld3.plugins
 from igwn_segments import segment
 
 from pycbc.io.hdf import HFile
+
+logger = logging.getLogger(__name__)
 
 
 def columns_from_file_list(file_list, columns, ifo, start, end):
@@ -93,7 +96,7 @@ def columns_from_file_list(file_list, columns, ifo, start, end):
 ifo_color = {"H1": "blue", "L1": "red", "V1": "green"}
 
 
-def coinc_timeseries_plot(coinc_file, start, end):
+def coinc_timeseries_plot(coinc_file):
     fig = plt.figure()
     f = HFile(coinc_file, "r")
 
@@ -121,7 +124,7 @@ def trigger_timeseries_plot(file_list, ifos, start, end):
     fig = plt.figure()
     for ifo in ifos:
         trigs = columns_from_file_list(file_list, ["snr", "end_time"], ifo, start, end)
-        print(trigs)
+        logger.debug("%s triggers: %s", ifo, trigs)
         plt.scatter(trigs["end_time"], trigs["snr"], label=ifo, color=ifo_color[ifo])
 
         fmt = ".12g"
@@ -152,9 +155,8 @@ def times_to_links(times, window, tag, base=None):
 
 def get_gracedb_search_link(time):
     # Set up a search string for a 3s window around the coincidence
-    gdb_search_query = "%.0f+..+%.0f" % (numpy.floor(time) - 1, numpy.ceil(time) + 1)
+    gdb_search_query = f"{numpy.floor(time) - 1:.0f}+..+{numpy.ceil(time) + 1:.0f}"
     gdb_search_url = (
         f"https://gracedb.ligo.org/search/?query={gdb_search_query}&query_type=S"
     )
-    gdb_search_link = '<a href="' + gdb_search_url + '">Search</a>'
-    return gdb_search_link
+    return '<a href="' + gdb_search_url + '">Search</a>'

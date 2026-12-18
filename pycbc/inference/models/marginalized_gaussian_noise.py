@@ -36,6 +36,8 @@ from .gaussian_noise import (
 )
 from .tools import DistMarg, marginalize_likelihood
 
+logger = logging.getLogger(__name__)
+
 
 class MarginalizedPhaseGaussianNoise(GaussianNoise):
     r"""
@@ -282,7 +284,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             for ifo in self.data:
                 if self.sample_rate < self.data[ifo].sample_rate:
                     raise ValueError("Model sample rate was set less than the data. ")
-            logging.info("Using %s sample rate for marginalization", sample_rate)
+            logger.info("Using %s sample rate for marginalization", sample_rate)
 
     def _nowaveform_handler(self):
         """Convenience function to set loglr values if no waveform generated."""
@@ -311,7 +313,17 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         from pycbc.filter import matched_filter_core
 
         params = self.current_params
-        if self.all_ifodata_same_rate_length:
+        # A custom waveform is handed in by the brute force total mass
+        # marginalization model, which rescales a single reference waveform
+        # instead of regenerating it for each point on the mtotal grid. The
+        # waveforms are whitened in place below, so take a copy: the caller
+        # holds on to them and may ask for more than one evaluation.
+        if "custom_waveform" in params:
+            wfs = {
+                det: (hp.copy(), hc.copy())
+                for det, (hp, hc) in params["custom_waveform"].items()
+            }
+        elif self.all_ifodata_same_rate_length:
             wfs = self.waveform_generator.generate(**params)
         else:
             wfs = {}
@@ -335,7 +347,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
 
             # Use a higher sample rate if requested
             if self.sample_rate is not None:
-                tlen = int(round(self.sample_rate * self.whitened_data[det].duration))
+                tlen = round(self.sample_rate * self.whitened_data[det].duration)
                 flen = tlen // 2 + 1
             else:
                 flen = len(self._whitened_data[det])
@@ -380,7 +392,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 self.dets[det] = Detector(det)
             tc = self.dets[det].arrival_time(ref_tc, ra, dec, refframe)
             if self.precalc_antenna_factors:
-                fp, fc, dt = self.get_precalc_antenna_factors(det)
+                fp, fc, _ = self.get_precalc_antenna_factors(det)
                 pol_phase = numpy.exp(-2.0j * params["polarization"])
                 f = (fp + 1.0j * fc) * pol_phase
                 fp = f.real
@@ -398,11 +410,7 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             hh_total += hh
 
         loglr = self.marginalize_loglr(sh_total, hh_total)
-        if self.return_sh_hh:
-            results = (sh_total, hh_total)
-        else:
-            results = loglr
-        return results
+        return (sh_total, hh_total) if self.return_sh_hh else loglr
 
 
 class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
@@ -549,7 +557,7 @@ class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
             hp[self._kmin[det] : kmax] *= self._weight[det][slc]
             hc[self._kmin[det] : kmax] *= self._weight[det][slc]
 
-            # h = fp * hp + hc * hc
+            # h = fp * hp + fc * hc  # noqa: ERA001
             # <h, d> = fp * <hp,d> + fc * <hc,d>
             # the inner products
             cplx_hpd = hp[slc].inner(self._whitened_data[det][slc])  # <hp, d>
@@ -558,8 +566,8 @@ class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
             cplx_hd = fp * cplx_hpd + fc * cplx_hcd
 
             # <h, h> = <fp * hp + fc * hc, fp * hp + fc * hc>
-            # = Real(fpfp * <hp,hp> + fcfc * <hc,hc> + \
-            #  fphc * (<hp, hc> + <hc, hp>))
+            # = Real(fpfp * <hp,hp> + fcfc * <hc,hc> +
+            #  fpfc * (<hp, hc> + <hc, hp>))
             hphp = hp[slc].inner(hp[slc]).real  # < hp, hp>
             hchc = hc[slc].inner(hc[slc]).real  # <hc, hc>
 
@@ -767,7 +775,7 @@ class MarginalizedHMPolPhase(BaseGaussianNoise):
             rlms = {}
             slms = {}
             for mode in modes:
-                l, m = mode
+                l, m = mode  # noqa: E741
                 ulm, vlm = modes[mode]
 
                 # whiten the waveforms

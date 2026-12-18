@@ -32,7 +32,7 @@ from collections import deque
 from ctypes.util import find_library
 from subprocess import getoutput
 
-logger = logging.getLogger("pycbc.libutils")
+logger = logging.getLogger(__name__)
 
 # Be careful setting the mode for opening libraries! Some libraries (e.g.
 # libgomp) seem to require the DEFAULT_MODE is used. Others (e.g. FFTW when
@@ -60,19 +60,19 @@ def pkg_config(pkg_libraries):
 
     # Check that we have the packages
     for pkg in pkg_libraries:
-        if os.system("pkg-config --exists %s 2>/dev/null" % pkg) == 0:
+        if pkg_config_check_exists(pkg):
             pass
         else:
-            print(f"Could not find library {pkg}")
+            logger.error("Could not find library %s", pkg)
             sys.exit(1)
 
     # Get the pck-config flags
     if len(pkg_libraries) > 0:
         # PKG_CONFIG_ALLOW_SYSTEM_CFLAGS explicitly lists system paths.
         # On system-wide LAL installs, this is needed for swig to find lalswig.i
-        for token in getoutput(
-            "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags %s"
-            % " ".join(pkg_libraries)
+        for token in getoutput(  # noqa: S605
+            "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags "
+            f"{' '.join(pkg_libraries)}"
         ).split():
             if token.startswith("-l"):
                 libraries.append(token[2:])
@@ -88,16 +88,18 @@ def pkg_config_header_strings(pkg_libraries):
     """Returns a list of header strings that could be passed to a compiler"""
     _, _, header_dirs = pkg_config(pkg_libraries)
 
-    header_strings = []
-
-    for header_dir in header_dirs:
-        header_strings.append("-I" + header_dir)
-
-    return header_strings
+    return ["-I" + header_dir for header_dir in header_dirs]
 
 
 def pkg_config_check_exists(package):
-    return os.system(f"pkg-config --exists {package} 2>/dev/null") == 0
+    try:
+        result = subprocess.run(
+            ["pkg-config", "--exists", package], stderr=subprocess.DEVNULL, check=False
+        )
+    except OSError:
+        # pkg-config isn't installed
+        return False
+    return result.returncode == 0
 
 
 def pkg_config_libdirs(packages):
@@ -112,14 +114,11 @@ def pkg_config_libdirs(packages):
         return []
 
     # if calling pkg-config failes, don't continue and don't try again.
-    with open(os.devnull, "w") as FNULL:
+    with open(os.devnull, "w") as fnull:
         try:
-            subprocess.check_call(["pkg-config", "--version"], stdout=FNULL)
-        except:
-            print(
-                "PyCBC.libutils: pkg-config call failed, setting NO_PKGCONFIG=1",
-                file=sys.stderr,
-            )
+            subprocess.check_call(["pkg-config", "--version"], stdout=fnull)
+        except (OSError, subprocess.CalledProcessError):
+            logger.warning("pkg-config call failed, setting NO_PKGCONFIG=1")
             os.environ["NO_PKGCONFIG"] = "1"
             return []
 
@@ -130,27 +129,23 @@ def pkg_config_libdirs(packages):
                 f"Package {pkg} cannot be found on the pkg-config search path"
             )
 
-    libdirs = []
-    for token in getoutput(
-        "PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --libs-only-L {0}".format(
-            " ".join(packages)
-        )
-    ).split():
-        if token.startswith("-L"):
-            libdirs.append(token[2:])
-    return libdirs
+    output = getoutput(  # noqa: S605
+        f"PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --libs-only-L {' '.join(packages)}"
+    )
+    return [token[2:] for token in output.split() if token.startswith("-L")]
 
 
 def get_libpath_from_dirlist(libname, dirs):
     """
-    This function tries to find the architecture-independent library given by libname in the first
-    available directory in the list dirs. 'Architecture-independent' means omitting any prefix such
-    as 'lib' or suffix such as 'so' or 'dylib' or version number.  Within the first directory in which
-    a matching pattern can be found, the lexicographically first such file is returned, as a string
-    giving the full path name.  The only supported OSes at the moment are posix and mac, and this
-    function does not attempt to determine which is being run.  So if for some reason your directory
-    has both '.so' and '.dylib' libraries, who knows what will happen.  If the library cannot be found,
-    None is returned.
+    This function tries to find the architecture-independent library given by libname in
+    the first available directory in the list dirs. 'Architecture-independent' means
+    omitting any prefix such as 'lib' or suffix such as 'so' or 'dylib' or version
+    number. Within the first directory in which a matching pattern can be found, the
+    lexicographically first such file is returned, as a string giving the full path
+    name. The only supported OSes at the moment are posix and mac, and this function
+    does not attempt to determine which is being run. So if for some reason your
+    directory has both '.so' and '.dylib' libraries, who knows what will happen. If the
+    library cannot be found, None is returned.
     """
     dirqueue = deque(dirs)
     while len(dirqueue) > 0:
@@ -166,7 +161,7 @@ def get_libpath_from_dirlist(libname, dirs):
                     or fnmatch.fnmatch(libfile, libname + ".dll")
                     or fnmatch.fnmatch(libfile, "cyg" + libname + "-*.dll")
                 ):
-                    possible.append(libfile)
+                    possible.append(libfile)  # noqa: PERF401
         except OSError:
             pass
         # There might be more than one library found, we want the highest-numbered
@@ -179,11 +174,12 @@ def get_libpath_from_dirlist(libname, dirs):
 
 def get_ctypes_library(libname, packages, mode=DEFAULT_RTLD_MODE):
     """
-    This function takes a library name, specified in architecture-independent fashion (i.e.
-    omitting any prefix such as 'lib' or suffix such as 'so' or 'dylib' or version number) and
-    a list of packages that may provide that library, and according first to LD_LIBRARY_PATH,
-    then the results of pkg-config, and falling back to the system search path, will try to
-    return a CDLL ctypes object.  If 'mode' is given it will be used when loading the library.
+    This function takes a library name, specified in architecture-independent fashion
+    (i.e. omitting any prefix such as 'lib' or suffix such as 'so' or 'dylib' or version
+    number) and a list of packages that may provide that library, and according first to
+    LD_LIBRARY_PATH, then the results of pkg-config, and falling back to the system
+    search path, will try to return a CDLL ctypes object. If 'mode' is given it will be
+    used when loading the library.
     """
     libdirs = []
     # First try to get from LD_LIBRARY_PATH
@@ -237,7 +233,7 @@ def import_optional(library_name):
     except ImportError:
         # module wasn't found so let's return a stub instead to inform
         # the user what has happened when they try to use related functions
-        class no_module:
+        class NoModule:
             def __init__(self, library):
                 self.library = library
 
@@ -258,4 +254,4 @@ def import_optional(library_name):
                       """
                 raise ImportError(inspect.cleandoc(msg))
 
-        return no_module(library_name)
+        return NoModule(library_name)

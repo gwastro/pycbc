@@ -24,28 +24,27 @@
 #
 """PyCBC contains a toolkit for CBC gravitational wave analysis"""
 
+import importlib.machinery
+import importlib.util
+import logging
 import os
+import random
 import signal
-import subprocess
+import string
 import sys
 import warnings
+from datetime import datetime as dt
 
 # Filter annoying Cython warnings that serve no good purpose.
 warnings.filterwarnings("ignore", message="numpy.dtype size changed")
 warnings.filterwarnings("ignore", message="numpy.ufunc size changed")
-import importlib.machinery
-import importlib.util
-import logging
-import random
-import string
-from datetime import datetime as dt
 
 try:
     # This will fail when pycbc is imported during the build process,
     # before version.py has been generated.
     from .version import PyCBCVersionAction, git_hash
     from .version import version as pycbc_version
-except:
+except ImportError:
     git_hash = "none"
     pycbc_version = "none"
     PyCBCVersionAction = None
@@ -64,7 +63,7 @@ class LogFormatter(logging.Formatter):
 
     converter = dt.fromtimestamp
 
-    def formatTime(self, record, datefmt=None):
+    def formatTime(self, record, datefmt=None):  # noqa: ARG002, N802
         ct = self.converter(record.created).astimezone()
         t = ct.strftime("%Y-%m-%dT%H:%M:%S")
         s = f"{t}.{int(record.msecs):03d}"
@@ -149,15 +148,12 @@ def init_logging(
 
     """
 
-    def sig_handler(signum, frame):
-        logger = logging.getLogger()
-        log_level = logger.level
-        if log_level == logging.DEBUG:
-            log_level = logging.WARNING
-        else:
-            log_level = logging.DEBUG
-        logging.warning("Got signal %d, setting log level to %d", signum, log_level)
-        logger.setLevel(log_level)
+    def sig_handler(signum, frame):  # noqa: ARG001
+        root_logger = logging.getLogger()
+        log_level = root_logger.level
+        log_level = logging.WARNING if log_level == logging.DEBUG else logging.DEBUG
+        root_logger.warning("Got signal %d, setting log level to %d", signum, log_level)
+        root_logger.setLevel(log_level)
 
     signal.signal(signal.SIGUSR1, sig_handler)
 
@@ -191,7 +187,7 @@ def makedir(path):
     Make the analysis directory path and any parent directories that don't
     already exist. Will do nothing if path already exists.
     """
-    if path is not None and not os.path.exists(path):
+    if path and not os.path.exists(path):
         os.makedirs(path)
 
 
@@ -220,27 +216,29 @@ try:
     # If running documentation the import doesn't fail, but it's only a mock
     # import, so detect that
     if type(pycuda).__name__ in ("MagicMock", "_MockModule"):
-        raise ImportError
+        raise ImportError  # noqa: TRY301
     import pycuda.driver as _pycudadrv
 
     # check how many CUDA device is installed
     try:
         _pycudadrv.init()
         device_count = _pycudadrv.Device.count()
-    except Exception:
+    except Exception:  # noqa: BLE001
         device_count = 0
     # Set value to true if there is usable device
     HAVE_CUDA = device_count > 0
     if device_count == 0:
         warnings.warn(
-            "PyCUDA imported but no CUDA device found; disabling CUDA support"
+            "PyCUDA imported but no CUDA device found; disabling CUDA support",
+            stacklevel=1,
         )
 except ImportError:
     HAVE_CUDA = False
 
 # Check for MKL capability
 try:
-    import pycbc.fft.mkl
+    # Importing loads the MKL library, so this also catches it failing to load
+    import pycbc.fft.mkl  # noqa: F401
 
     HAVE_MKL = True
 except (ImportError, OSError):
@@ -255,10 +253,10 @@ else:
 
 
 # https://pynative.com/python-generate-random-string/
-def random_string(stringLength=10):
+def random_string(string_length=10):
     """Generate a random string of fixed length"""
     letters = string.ascii_lowercase
-    return "".join(random.choice(letters) for i in range(stringLength))
+    return "".join(random.choice(letters) for i in range(string_length))
 
 
 # This is needed as a backwards compatibility. The function was removed in
@@ -269,7 +267,7 @@ def load_source(modname, filename):
     module = importlib.util.module_from_spec(spec)
     # The module is always executed and not cached in sys.modules.
     # Uncomment the following line to cache the module.
-    # sys.modules[module.__name__] = module
+    # sys.modules[module.__name__] = module  # noqa: ERA001
     loader.exec_module(module)
     return module
 
@@ -279,6 +277,6 @@ def load_source(modname, filename):
 # `pycbc.time.gps_now()`.
 try:
     from .time import gps_now
-except Exception:
+except Exception:  # noqa: BLE001
     # If pycbc imported during build this may fail; silently ignore.
     gps_now = None
