@@ -1399,7 +1399,10 @@ def td_fd_waveform_transform(approximant):
         # We can make a fd version of td approximants
         cpu_fd[approximant] = get_fd_waveform_from_td
 
-    if approximant in fd_apx and (approximant in _filter_time_lengths):
+    # Frequency-domain approximants that are themselves generated from the
+    # time domain keep their native time-domain function
+    if (approximant in fd_apx and approximant in _filter_time_lengths
+            and cpu_fd[approximant] is not get_fd_waveform_from_td):
         # We can do interpolation for waveforms that have a time length
         apx_int = approximant + "_INTERP"
         cpu_fd[apx_int] = get_interpolated_fd_waveform
