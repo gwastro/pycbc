@@ -358,7 +358,8 @@ class TestThroughAModel(unittest.TestCase):
             marginalize_sky_analytic=analytic,
         )
         values = []
-        for _ in range(5):
+        for seed in range(5):
+            model._draw_seed = seed  # the draws at a point are fixed by it
             model.update(**(self.POINT if point is None else point))
             values.append(model.loglr)
         return numpy.array(values), model
@@ -396,6 +397,17 @@ class TestThroughAModel(unittest.TestCase):
         sky_map, _ = self.loglr(False, data=data, point=point)
         self.assertGreater(sky_map.std(), 0.0)
         self.assertAlmostEqual(analytic.mean(), sky_map.mean(), delta=0.6)
+
+    def test_a_point_gives_the_same_value(self):
+        """Whatever was evaluated before, so in any process."""
+        for analytic in (True, False):
+            with self.subTest(analytic=analytic):
+                values, model = self.loglr(analytic)
+                model.update(**dict(self.POINT, distance=60.0))
+                self.assertTrue(numpy.isfinite(model.loglr))
+                numpy.random.seed(1)
+                model.update(**self.POINT)
+                self.assertEqual(model.loglr, values[-1])
 
 
 suite = unittest.TestSuite()

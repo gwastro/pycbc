@@ -139,7 +139,8 @@ class DynestySampler(BaseSampler):
         if self.checkpoint_time_interval:
             self.run_with_checkpoint = True
             if self.maxcall is None:
-                self.maxcall = 5000 * self.pool.size
+                queue_size = self.extra_kwds.get("queue_size") or self.pool.size
+                self.maxcall = 5000 * queue_size
             logger.info(
                 "Checkpointing enabled, will verify every %s calls"
                 " and try to checkpoint every %s seconds",
@@ -185,6 +186,8 @@ class DynestySampler(BaseSampler):
                 dynesty.nestedsamplers._SAMPLING["rwalk"] = sample_rwalk_mod
                 extra_kwds["sample"] = "rwalk"
 
+        # seeded from the global state, which --seed sets
+        rstate = numpy.random.default_rng(numpy.random.randint(0, 2**32, size=4))
         if self.nlive < 0:
             # Interpret a negative input value for the number of live points
             # (which is clearly an invalid input in all senses)
@@ -196,6 +199,7 @@ class DynestySampler(BaseSampler):
                 pool=self.pool,
                 reflective=reflective,
                 periodic=periodic,
+                rstate=rstate,
                 **extra_kwds,
             )
             self.run_with_checkpoint = False
@@ -215,6 +219,7 @@ class DynestySampler(BaseSampler):
                 reflective=reflective,
                 periodic=periodic,
                 pool=self.pool,
+                rstate=rstate,
                 **extra_kwds,
             )
         if not NEW_SAMPLER_API:
@@ -341,6 +346,9 @@ class DynestySampler(BaseSampler):
         * ``bootstrap = INT``:
             The number of bootstrap iterations to determine the enlargement
             factor.
+        * ``queue_size = INT``:
+            The number of points proposed at a time, by default the number of
+            processes. Set it to make the run independent of that.
         * ``maxcall = INT``:
             The maximum number of calls before checking if we should checkpoint
         * ``checkpoint_time_interval``:
@@ -409,6 +417,7 @@ class DynestySampler(BaseSampler):
             "walks": int,
             "slices": int,
             "facc": float,
+            "queue_size": int,
         }
 
         # optional arguments that must be set internally
