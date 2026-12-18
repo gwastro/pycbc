@@ -79,6 +79,10 @@ SAMPLERS = {
 def installed(package):
     try:
         importlib.import_module(package)
+        if package == "pymultinest":
+            # Without the MultiNest library, pymultinest loads nothing on
+            # macOS, so check that the library's run function is there
+            return hasattr(importlib.import_module("pymultinest.run").lib, "run")
     # pymultinest calls sys.exit if it cannot load the MultiNest library
     except (ImportError, OSError, SystemExit):
         return False
