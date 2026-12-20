@@ -69,6 +69,56 @@ class Recalibrate(metaclass=ABCMeta):
             The recalibrated strain.
 
         """
+        self._update_params(prefix, params)
+        return self.apply_calibration(strain)
+
+    def calibration_factor(self, frequencies):
+        """
+        The model's multiplicative correction at the given frequencies.
+
+        Subclasses that support it override this; it lets a model that
+        evaluates templates at arbitrary (e.g., relative-binning) frequencies
+        apply the same correction as :py:meth:`apply_calibration`.
+
+        Parameters
+        ----------
+        frequencies : numpy.ndarray
+            The frequencies, in Hz.
+
+        Return
+        ------
+        numpy.ndarray
+            The complex correction at each frequency.
+
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} can't evaluate its correction at arbitrary frequencies"
+        )
+
+    def map_to_factor(self, frequencies, prefix="recalib_", **params):
+        """
+        Like :py:meth:`map_to_adjust`, but returns the correction at the
+        given frequencies instead of applying it to a frequency series.
+
+        Parameters
+        ----------
+        frequencies : numpy.ndarray
+            The frequencies, in Hz.
+        prefix: str
+            Prefix for calibration parameter names
+        params : dict
+            Dictionary of sampling parameters which includes
+            calibration parameters.
+        Return
+        ------
+        numpy.ndarray
+            The complex correction at each frequency.
+
+        """
+        self._update_params(prefix, params)
+        return self.calibration_factor(frequencies)
+
+    def _update_params(self, prefix, params):
         self.params.update(
             {
                 key[len(prefix) :]: params[key]
@@ -76,8 +126,6 @@ class Recalibrate(metaclass=ABCMeta):
                 if prefix in key and self.ifo_name in key
             }
         )
-
-        return self.apply_calibration(strain)
 
     @classmethod
     def from_config(cls, cp, ifo, section):
@@ -164,25 +212,37 @@ class CubicSpline(Recalibrate):
             The recalibrated strain.
 
         """
+        return strain * self.calibration_factor(strain.sample_frequencies.numpy())
+
+    def calibration_factor(self, frequencies):
+        """
+        The cubic-spline correction at the given frequencies.
+
+        Parameters
+        ----------
+        frequencies : numpy.ndarray
+            The frequencies, in Hz.
+
+        Return
+        ------
+        numpy.ndarray
+            The complex correction at each frequency.
+
+        """
         amplitude_parameters = [
             self.params[f"amplitude_{self.ifo_name}_{ii}"]
             for ii in range(self.n_points)
         ]
         amplitude_spline = UnivariateSpline(self.spline_points, amplitude_parameters)
-        delta_amplitude = amplitude_spline(strain.sample_frequencies.numpy())
+        delta_amplitude = amplitude_spline(frequencies)
 
         phase_parameters = [
             self.params[f"phase_{self.ifo_name}_{ii}"] for ii in range(self.n_points)
         ]
         phase_spline = UnivariateSpline(self.spline_points, phase_parameters)
-        delta_phase = phase_spline(strain.sample_frequencies.numpy())
+        delta_phase = phase_spline(frequencies)
 
-        return (
-            strain
-            * (1.0 + delta_amplitude)
-            * (2.0 + 1j * delta_phase)
-            / (2.0 - 1j * delta_phase)
-        )
+        return (1.0 + delta_amplitude) * (2.0 + 1j * delta_phase) / (2.0 - 1j * delta_phase)
 
 
 all_models = {CubicSpline.name: CubicSpline}

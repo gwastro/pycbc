@@ -489,7 +489,11 @@ class Relative(DistMarg, BaseGaussianNoise):
         return a0, a1
 
     def get_waveforms(self, params):
-        """Get the waveform polarizations for each ifo"""
+        """Get the waveform polarizations for each ifo
+
+        A detector with a calibration model gets its waveform recalibrated
+        at its bin edges (:py:meth:`recalibrate`).
+        """
         if self.still_needs_det_response:
             wfs = {}
             for ifo in self.data:
@@ -498,7 +502,7 @@ class Relative(DistMarg, BaseGaussianNoise):
                         ifos=ifo, sample_points=self.fedges[ifo], **params
                     )
                 )
-            return wfs
+            return self.recalibrate(wfs, params)
 
         wfs = []
         for edge in self.edge_unique:
@@ -507,9 +511,47 @@ class Relative(DistMarg, BaseGaussianNoise):
             hc = hc.numpy()
             wfs.append((hp, hc))
         wf_ret = {ifo: wfs[self.ifo_map[ifo]] for ifo in self.data}
+        wf_ret = self.recalibrate(wf_ret, params)
 
         self.wf_ret = wf_ret
         return wf_ret
+
+    def recalibrate(self, wfs, params):
+        """
+        Apply each detector's calibration model to its waveform.
+
+        The correction is evaluated at the detector's bin edges and
+        multiplies the waveform there (both polarizations, or the projected
+        waveform), as the full-resolution models multiply the template.
+        It varies slowly in frequency, so the linear approximation within
+        each bin still holds. Detectors without a calibration model are left
+        as they are. The waveforms of detectors that share a bin layout are
+        not modified in place.
+
+        Parameters
+        ----------
+        wfs : dict
+            Detector -> (hp, hc) at its bin edges, or the projected waveform.
+        params : dict
+            The current parameters, calibration parameters included.
+
+        Returns
+        -------
+        dict
+            The waveforms with the calibration applied.
+        """
+        if not self.recalibration:
+            return wfs
+        out = dict(wfs)
+        for ifo, wf in wfs.items():
+            if ifo not in self.recalibration:
+                continue
+            fac = self.recalibration[ifo].map_to_factor(self.fedges[ifo], **params)
+            if isinstance(wf, tuple):
+                out[ifo] = tuple(h * fac for h in wf)
+            else:
+                out[ifo] = wf * fac
+        return out
 
     @property
     def multi_signal_support(self):
