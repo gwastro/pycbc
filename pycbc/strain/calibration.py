@@ -20,6 +20,8 @@ from abc import ABCMeta, abstractmethod
 import numpy as np
 from scipy.interpolate import UnivariateSpline
 
+from pycbc.types import FrequencySeries
+
 
 class Recalibrate(metaclass=ABCMeta):
     name = None
@@ -78,6 +80,55 @@ class Recalibrate(metaclass=ABCMeta):
         )
 
         return self.apply_calibration(strain)
+
+    def map_to_adjust_all(self, strains, prefix="recalib_", **params):
+        """
+        :py:meth:`map_to_adjust` for several frequency series, e.g. the two
+        polarizations of a template, so that a model can compute its
+        correction once for all of them.
+
+        Parameters
+        ----------
+        strains : list of FrequencySeries
+            The strains to be recalibrated.
+        prefix: str
+            Prefix for calibration parameter names
+        params : dict
+            Dictionary of sampling parameters which includes
+            calibration parameters.
+
+        Return
+        ------
+        list of FrequencySeries
+            The recalibrated strains, in the same order.
+        """
+        self.params.update(
+            {
+                key[len(prefix) :]: params[key]
+                for key in params
+                if prefix in key and self.ifo_name in key
+            }
+        )
+
+        return self.apply_calibration_all(strains)
+
+    def apply_calibration_all(self, strains):
+        """
+        :py:meth:`apply_calibration` for several frequency series. Models
+        that can compute their correction once for series on the same
+        frequency grid override this.
+
+        Parameters
+        ----------
+        strains : list of FrequencySeries
+            The strains to be recalibrated.
+
+        Return
+        ------
+        list of FrequencySeries
+            The recalibrated strains, in the same order.
+        """
+        return [self.apply_calibration(strain) for strain in strains]
 
     @classmethod
     def from_config(cls, cp, ifo, section):
@@ -147,6 +198,67 @@ class CubicSpline(Recalibrate):
             np.log10(minimum_frequency), np.log10(maximum_frequency), n_points
         )
 
+    def apply_calibration_all(self, strains):
+        """
+        Apply the cubic-spline calibration to several frequency series.
+
+        For series on the same frequency grid the splines are evaluated
+        once, and only over the bins where any of the series is non-zero (a
+        template is zero below its starting frequency and often above its
+        end): where every series is zero the product is zero anyway. The
+        frequencies are those of FrequencySeries.sample_frequencies,
+        k * delta_f, without building that array.
+
+        Parameters
+        ----------
+        strains : list of FrequencySeries
+            The strains to be recalibrated.
+
+        Return
+        ------
+        list of FrequencySeries
+            The recalibrated strains, in the same order.
+        """
+        first = strains[0]
+        if any(len(s) != len(first) or s.delta_f != first.delta_f for s in strains):
+            return [self.apply_calibration_all([s])[0] for s in strains]
+        nonzero = np.zeros(len(first), dtype=bool)
+        for strain in strains:
+            nonzero |= strain.numpy() != 0
+        idx = np.flatnonzero(nonzero)
+        k0, k1 = (idx[0], idx[-1] + 1) if len(idx) else (0, 0)
+        frequencies = np.arange(k0, k1) * first.delta_f
+
+        amplitude_parameters = [
+            self.params[f"amplitude_{self.ifo_name}_{ii}"]
+            for ii in range(self.n_points)
+        ]
+        amplitude_spline = UnivariateSpline(self.spline_points, amplitude_parameters)
+        delta_amplitude = amplitude_spline(frequencies)
+
+        phase_parameters = [
+            self.params[f"phase_{self.ifo_name}_{ii}"] for ii in range(self.n_points)
+        ]
+        phase_spline = UnivariateSpline(self.spline_points, phase_parameters)
+        delta_phase = phase_spline(frequencies)
+
+        factor = (
+            (1.0 + delta_amplitude)
+            * (2.0 + 1j * delta_phase)
+            / (2.0 - 1j * delta_phase)
+        )
+        out = []
+        for strain in strains:
+            # the product's type, as strain * factor gives (a real strain
+            # becomes complex)
+            dtype = np.result_type(strain.dtype, factor.dtype)
+            data = strain.numpy().astype(dtype, copy=True)
+            data[k0:k1] *= factor
+            out.append(
+                FrequencySeries(data, delta_f=strain.delta_f, epoch=strain.epoch)
+            )
+        return out
+
     def apply_calibration(self, strain):
         """
         Apply calibration model
@@ -164,25 +276,7 @@ class CubicSpline(Recalibrate):
             The recalibrated strain.
 
         """
-        amplitude_parameters = [
-            self.params[f"amplitude_{self.ifo_name}_{ii}"]
-            for ii in range(self.n_points)
-        ]
-        amplitude_spline = UnivariateSpline(self.spline_points, amplitude_parameters)
-        delta_amplitude = amplitude_spline(strain.sample_frequencies.numpy())
-
-        phase_parameters = [
-            self.params[f"phase_{self.ifo_name}_{ii}"] for ii in range(self.n_points)
-        ]
-        phase_spline = UnivariateSpline(self.spline_points, phase_parameters)
-        delta_phase = phase_spline(strain.sample_frequencies.numpy())
-
-        return (
-            strain
-            * (1.0 + delta_amplitude)
-            * (2.0 + 1j * delta_phase)
-            / (2.0 - 1j * delta_phase)
-        )
+        return self.apply_calibration_all([strain])[0]
 
 
 all_models = {CubicSpline.name: CubicSpline}

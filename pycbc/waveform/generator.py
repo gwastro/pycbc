@@ -46,6 +46,34 @@ from pycbc.waveform.utils import (
 from . import ringdown, supernovae, waveform, waveform_modes
 from .waveform import FailedWaveformError
 
+
+def recalibrate_all(model, strains, params):
+    """Apply one detector's calibration model to several frequency series.
+
+    Models with ``map_to_adjust_all`` (those of
+    :py:mod:`pycbc.strain.calibration`) compute their correction once for
+    all the series; others are applied to each series in turn.
+
+    Parameters
+    ----------
+    model : calibration model
+        The detector's calibration model.
+    strains : list of FrequencySeries
+        The series to recalibrate, e.g. the two polarizations.
+    params : dict
+        The current parameters, calibration parameters included.
+
+    Returns
+    -------
+    list of FrequencySeries
+        The recalibrated series, in the same order.
+    """
+    adjust_all = getattr(model, "map_to_adjust_all", None)
+    if adjust_all is None:
+        return [model.map_to_adjust(strain, **params) for strain in strains]
+    return adjust_all(strains, **params)
+
+
 logger = logging.getLogger(__name__)
 
 # utility functions/class
@@ -950,11 +978,8 @@ class FDomainDetFrameTwoPolGenerator(BaseFDomainDetFrameGenerator):
                 dethc = apply_fd_time_shift(hc, tc + tshift, copy=True)
                 if self.recalib:
                     # recalibrate with given calibration model
-                    dethp = self.recalib[detname].map_to_adjust(
-                        dethp, **self.current_params
-                    )
-                    dethc = self.recalib[detname].map_to_adjust(
-                        dethc, **self.current_params
+                    dethp, dethc = recalibrate_all(
+                        self.recalib[detname], [dethp, dethc], self.current_params
                     )
                 h[detname] = (dethp, dethc)
         else:
@@ -1237,8 +1262,9 @@ class FDomainDetFrameTwoPhaseGenerator(BaseFDomainDetFrameGenerator):
                 hs = apply_fd_time_shift(thishs, tc + tshift, copy=False)
                 if self.recalib:
                     # recalibrate with given calibration model
-                    hc = self.recalib[detname].map_to_adjust(hc, **self.current_params)
-                    hs = self.recalib[detname].map_to_adjust(hs, **self.current_params)
+                    hc, hs = recalibrate_all(
+                        self.recalib[detname], [hc, hs], self.current_params
+                    )
                 h[detname] = (hc, hs)
         else:
             # no detector response, just use the + polarization
@@ -1395,11 +1421,8 @@ class FDomainDetFrameModesGenerator(BaseFDomainDetFrameGenerator):
                     detvlm = apply_fd_time_shift(vlm, tc + tshift, copy=True)
                     if self.recalib:
                         # recalibrate with given calibration model
-                        detulm = self.recalib[detname].map_to_adjust(
-                            detulm, **self.current_params
-                        )
-                        detvlm = self.recalib[detname].map_to_adjust(
-                            detvlm, **self.current_params
+                        detulm, detvlm = recalibrate_all(
+                            self.recalib[detname], [detulm, detvlm], self.current_params
                         )
                     h[detname][mode] = (detulm, detvlm)
             else:
@@ -1591,11 +1614,10 @@ class FDomainDetFrameTwoPhaseModesGenerator(BaseFDomainDetFrameGenerator):
                     dethlm_sin = apply_fd_time_shift(thishlms, tc + tshift, copy=True)
                     if self.recalib:
                         # recalibrate with given calibration model
-                        dethlm_cos = self.recalib[detname].map_to_adjust(
-                            dethlm_cos, **self.current_params
-                        )
-                        dethlm_sin = self.recalib[detname].map_to_adjust(
-                            dethlm_sin, **self.current_params
+                        dethlm_cos, dethlm_sin = recalibrate_all(
+                            self.recalib[detname],
+                            [dethlm_cos, dethlm_sin],
+                            self.current_params,
                         )
                     hlm[detname][mode] = (dethlm_cos, dethlm_sin)
             else:
