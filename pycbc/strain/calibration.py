@@ -92,7 +92,8 @@ class Recalibrate(metaclass=ABCMeta):
 
         """
         raise NotImplementedError(
-            f"{type(self).__name__} can't evaluate its correction at arbitrary frequencies"
+            f"{type(self).__name__} can't evaluate its correction at "
+            "arbitrary frequencies"
         )
 
     def map_to_factor(self, frequencies, prefix="recalib_", **params):
@@ -242,7 +243,11 @@ class CubicSpline(Recalibrate):
         phase_spline = UnivariateSpline(self.spline_points, phase_parameters)
         delta_phase = phase_spline(frequencies)
 
-        return (1.0 + delta_amplitude) * (2.0 + 1j * delta_phase) / (2.0 - 1j * delta_phase)
+        return (
+            (1.0 + delta_amplitude)
+            * (2.0 + 1j * delta_phase)
+            / (2.0 - 1j * delta_phase)
+        )
 
 
 all_models = {CubicSpline.name: CubicSpline}
