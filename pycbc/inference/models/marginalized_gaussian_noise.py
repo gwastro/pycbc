@@ -25,8 +25,8 @@ import logging
 import numpy
 from scipy import special
 
-from pycbc.detector import Detector
 from pycbc import waveform
+from pycbc.detector import Detector
 from pycbc.waveform import generator
 
 from .gaussian_noise import (
