@@ -39,6 +39,7 @@ from pycbc.waveform import (
     get_fd_waveform_sequence,
     get_td_waveform,
     get_waveform_filter,
+    hc_proportional_to_hp,
 )
 
 _scheme, _context = parse_args_all_schemes("Waveform")
@@ -287,6 +288,20 @@ class TestWaveform(unittest.TestCase):
                 phase_order=7,
             )
             self.assertRaises(ValueError, func, approximant="IMRPhenomB", mass1=3)
+
+    def test_hc_proportional_to_hp(self):
+        # (2, 2) only, without precession
+        for apx in ["TaylorF2", "IMRPhenomD", "IMRPhenomXAS_NRTidalv2"]:
+            self.assertTrue(hc_proportional_to_hp(apx), apx)
+        # Higher modes, precession or eccentric harmonics
+        for apx in [
+            "IMRPhenomXHM",
+            "IMRPhenomXP",
+            "IMRPhenomPv2",
+            "EccentricFD",
+            "SpinTaylorT5",
+        ]:
+            self.assertFalse(hc_proportional_to_hp(apx), apx)
 
 
 suite = unittest.TestSuite()

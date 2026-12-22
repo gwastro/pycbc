@@ -1002,7 +1002,7 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
 
     def test_dominant_mode_only(self):
         """
-        For an approximant in DOMINANT_MODE_APPROXIMANTS the cross series
+        For an approximant whose hc is a multiple of hp the cross series
         is taken from the plus series, which gives the loglr of filtering hc
         itself.
         """

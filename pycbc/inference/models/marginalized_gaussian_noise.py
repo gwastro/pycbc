@@ -26,6 +26,7 @@ import numpy
 from scipy import special
 
 from pycbc.detector import Detector
+from pycbc import waveform
 from pycbc.waveform import generator
 
 from .gaussian_noise import (
@@ -212,29 +213,6 @@ class MarginalizedPhaseGaussianNoise(GaussianNoise):
         return marginalize_likelihood(hd, hh, phase=True)
 
 
-# Approximants with only the (2, 2) mode and no precession, for which hc is a
-# constant multiple of hp. Precessing models are left out even though they
-# reduce to this when the in-plane spins are zero, as some do not exactly.
-DOMINANT_MODE_APPROXIMANTS = frozenset(
-    [
-        "IMRPhenomA",
-        "IMRPhenomB",
-        "IMRPhenomC",
-        "IMRPhenomD",
-        "IMRPhenomD_NRTidal",
-        "IMRPhenomD_NRTidalv2",
-        "IMRPhenomNSBH",
-        "IMRPhenomXAS",
-        "IMRPhenomXAS_NRTidalv2",
-        "IMRPhenomXAS_NRTidalv3",
-        "TaylorF2",
-        "TaylorF2Ecc",
-        "TaylorF2RedSpin",
-        "TaylorF2RedSpinTidal",
-    ]
-)
-
-
 class MarginalizedTime(DistMarg, BaseGaussianNoise):
     r"""
     This likelihood numerically marginalizes over time
@@ -244,8 +222,10 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
 
-    If the approximant is fixed and is in ``DOMINANT_MODE_APPROXIMANTS``,
-    one inverse FFT per detector is saved.
+    If the approximant is fixed and gives a cross polarization that is a
+    constant multiple of the plus one (only the (2, 2) mode and no
+    precession), one inverse FFT per detector is saved. This is looked up by
+    approximant name with :py:func:`pycbc.waveform.hc_proportional_to_hp`.
     """
 
     name = "marginalized_time"
@@ -267,8 +247,9 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
-        self.dominant_mode_only = (
-            kwargs["static_params"].get("approximant") in DOMINANT_MODE_APPROXIMANTS
+        approximant = kwargs["static_params"].get("approximant")
+        self.dominant_mode_only = approximant is not None and (
+            waveform.hc_proportional_to_hp(approximant)
         )
 
         # set up the boiler-plate attributes
