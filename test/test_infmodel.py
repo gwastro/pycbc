@@ -1010,6 +1010,8 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
         static.pop("mass1")
         loglrs, filters = [], []
         for dominant in (True, False):
+            # The marginalization draws are seeded at setup
+            numpy.random.seed(0)
             model = models.MarginalizedTime(
                 ["tc", "mass1"],
                 copy.deepcopy(self.data),
@@ -1026,7 +1028,6 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
             )
             self.assertTrue(model.dominant_mode_only)
             model.dominant_mode_only = dominant
-            numpy.random.seed(0)
             with mock.patch(
                 "pycbc.filter.matched_filter_core", wraps=matched_filter_core
             ) as filt:
