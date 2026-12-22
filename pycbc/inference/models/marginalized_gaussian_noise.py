@@ -377,9 +377,12 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
 
-            # With only the (2, 2) mode and no precession, hc is a constant
-            # multiple of hp, so its series is that multiple of hp's and
-            # needs no inverse FFT of its own
+            # For a waveform with only the (2, 2) mode and no precession,
+            # hc = alpha * hp for a single complex number alpha. The matched
+            # filter correlates the data with conj(h), so the hc series is
+            # conj(alpha) times the hp series: take it from that instead of
+            # running a second inverse FFT. alpha is the projection of hc
+            # onto hp, <hp|hc> / <hp|hp>.
             if self.dominant_mode_only:
                 alpha = hp[slc].vdot(hc[slc]) / hphp[det]
                 cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
