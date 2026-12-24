@@ -205,7 +205,135 @@ def detect_loud_glitches(
     return [idx * strain.delta_t + strain.start_time for idx in indices[cluster_idx]]
 
 
-def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None):
+def read_frame_strain(opt, start_time, end_time, missing_value=None):
+    """
+    Read the raw strain of one detector from the frame files, frame cache,
+    frame type or HDF store given in the strain options, without any
+    conditioning.
+
+    Parameters
+    ----------
+    opt : object
+        Strain options for one detector, as for `from_cli`.
+    start_time : float
+        GPS time of the start of the data to read.
+    end_time : float
+        GPS time of the end of the data to read.
+    missing_value : float, optional
+        If given, samples that no file covers are set to this value instead
+        of raising an error; see `pycbc.frame.read_frame`. Not available for
+        an HDF store.
+
+    Returns
+    -------
+    strain : TimeSeries
+        The strain as read.
+
+    """
+    if not (opt.frame_cache or opt.frame_files or opt.frame_type or opt.hdf_store):
+        raise ValueError("No frame files, frame cache, frame type or HDF store given")
+    if opt.frame_cache:
+        frame_source = opt.frame_cache
+    if opt.frame_files:
+        frame_source = opt.frame_files
+
+    logger.info("Reading Frames")
+    sieve = getattr(opt, "frame_sieve", None) or None
+
+    if opt.frame_type:
+        return pycbc.frame.query_and_read_frame(
+            opt.frame_type,
+            opt.channel_name,
+            start_time=start_time,
+            end_time=end_time,
+            sieve=sieve,
+            missing_value=missing_value,
+        )
+    if opt.frame_files or opt.frame_cache:
+        return pycbc.frame.read_frame(
+            frame_source,
+            opt.channel_name,
+            start_time=start_time,
+            end_time=end_time,
+            sieve=sieve,
+            missing_value=missing_value,
+        )
+    if missing_value is not None:
+        raise ValueError("Missing data cannot be filled when reading an HDF store")
+    return pycbc.frame.read_store(opt.hdf_store, opt.channel_name, start_time, end_time)
+
+
+def _nonfinite_runs(data):
+    """
+    Return the (start, end) indices of the runs of samples in `data` that are
+    not finite, each from its first such sample to the sample after its last.
+    """
+    bad = numpy.concatenate(([0], ~numpy.isfinite(data), [0])).astype(numpy.int8)
+    edges = numpy.flatnonzero(numpy.diff(bad))
+    return list(zip(edges[::2], edges[1::2], strict=True))
+
+
+def nonfinite_segments(strain):
+    """
+    Return the stretches of a time series whose samples are not finite (NaN
+    or infinite), as a list of GPS (start, end) times. Each stretch runs from
+    its first such sample to the sample after its last.
+    """
+    start = float(strain.start_time)
+    return [
+        (float(start + i * strain.delta_t), float(start + j * strain.delta_t))
+        for i, j in _nonfinite_runs(strain.numpy())
+    ]
+
+
+def fill_gaps(strain, taper_duration):
+    """
+    Fill the gaps in a time series with zeros, in place.
+
+    The samples that are not finite (NaN or infinite, as GWOSC marks missing
+    data) are set to zero, and the data on each side of every such stretch
+    are tapered to zero over `taper_duration` seconds, with the half-Hann
+    window that `gate_data` uses.
+
+    Parameters
+    ----------
+    strain : TimeSeries
+        The time series to fill. It is changed in place.
+    taper_duration : float
+        Length in seconds of the taper on each side of a gap.
+
+    Returns
+    -------
+    list of tuple
+        The GPS (start, end) times of the stretches that were set to zero,
+        as given by `nonfinite_segments` before the fill.
+
+    """
+    filled = nonfinite_segments(strain)
+    data = strain.numpy()
+    runs = [
+        (
+            round((start - float(strain.start_time)) * strain.sample_rate),
+            round((end - float(strain.start_time)) * strain.sample_rate),
+        )
+        for start, end in filled
+    ]
+    for i, j in runs:
+        data[i:j] = 0
+    ntaper = round(taper_duration * strain.sample_rate)
+    if ntaper > 0:
+        taper = 0.5 * (1.0 + numpy.cos(numpy.pi * numpy.arange(ntaper) / ntaper))
+        for i, j in runs:
+            lo = max(0, i - ntaper)
+            data[lo:i] *= taper[ntaper - (i - lo) :]
+            hi = min(len(data), j + ntaper)
+            data[j:hi] *= taper[::-1][: hi - j]
+    return filled
+
+
+def from_cli(
+    opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None, gap_taper=None
+):
     """
     Parses the CLI options related to strain data reading and conditioning.
 
@@ -224,6 +352,14 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
         If given send the InjFilterRejector instance to the inject module so
         that it can store a reduced representation of injections if
         necessary.
+    gap_taper : float, optional
+        If given, gaps in the data are filled with zeros by `fill_gaps`, with
+        a taper of this many seconds, right after the data are read and
+        before any conditioning. A gap is a stretch of samples that are NaN or
+        infinite, or, when reading frame files, a stretch no file covers. The
+        filled stretches are stored in the ``filled_gaps`` attribute of the
+        returned strain. If not given (the default), a stretch no file covers
+        raises an error and NaN samples are kept.
 
     Returns
     -------
@@ -236,41 +372,13 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
     injector = InjectionSet.from_cli(opt)
 
     if opt.frame_cache or opt.frame_files or opt.frame_type or opt.hdf_store:
-        if opt.frame_cache:
-            frame_source = opt.frame_cache
-        if opt.frame_files:
-            frame_source = opt.frame_files
-
-        logger.info("Reading Frames")
-
-        if hasattr(opt, "frame_sieve") and opt.frame_sieve:
-            sieve = opt.frame_sieve
-        else:
-            sieve = None
-
-        if opt.frame_type:
-            strain = pycbc.frame.query_and_read_frame(
-                opt.frame_type,
-                opt.channel_name,
-                start_time=opt.gps_start_time - opt.pad_data,
-                end_time=opt.gps_end_time + opt.pad_data,
-                sieve=sieve,
-            )
-        elif opt.frame_files or opt.frame_cache:
-            strain = pycbc.frame.read_frame(
-                frame_source,
-                opt.channel_name,
-                start_time=opt.gps_start_time - opt.pad_data,
-                end_time=opt.gps_end_time + opt.pad_data,
-                sieve=sieve,
-            )
-        elif opt.hdf_store:
-            strain = pycbc.frame.read_store(
-                opt.hdf_store,
-                opt.channel_name,
-                opt.gps_start_time - opt.pad_data,
-                opt.gps_end_time + opt.pad_data,
-            )
+        reads_files = opt.frame_type or opt.frame_files or opt.frame_cache
+        strain = read_frame_strain(
+            opt,
+            opt.gps_start_time - opt.pad_data,
+            opt.gps_end_time + opt.pad_data,
+            missing_value=numpy.nan if gap_taper is not None and reads_files else None,
+        )
 
     elif opt.fake_strain or opt.fake_strain_from_file:
         logger.info("Generating Fake Strain")
@@ -320,6 +428,13 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
             err_msg += "e.g. If using LISA with delta_t = 15 the duration "
             err_msg += "must be a multiple of 15 seconds."
             raise ValueError(err_msg)
+
+    if gap_taper is not None:
+        filled_gaps = fill_gaps(strain, gap_taper)
+        for gap_start, gap_end in filled_gaps:
+            logger.info(
+                "Filled a gap in the data with zeros: %.3f to %.3f", gap_start, gap_end
+            )
 
     if opt.injection_frame_files or opt.injection_frame_type:
         if opt.injection_frame_files and opt.injection_frame_type:
@@ -512,6 +627,8 @@ def from_cli(opt, dyn_range_fac=1, precision="single", inj_filter_rejector=None)
     if injector is not None:
         strain.injections = injections
     strain.gating_info = gating_info
+    if gap_taper is not None:
+        strain.filled_gaps = filled_gaps
 
     return strain
 

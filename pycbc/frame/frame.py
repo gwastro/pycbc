@@ -33,12 +33,28 @@ from pycbc.types import TimeSeries
 logger = logging.getLogger(__name__)
 
 
-def read_channel(cache, channel, start, end, check_integrity=False):
+def read_channel(
+    cache, channel, start, end, check_integrity=False, *, missing_value=None
+):
     """
     Read one channel from the files in `cache`, a FrameCache from
     `locations_to_cache`, which must hold contiguous data from `start` to
     `end`. If `end` is None, read up to the end of the contiguous data.
+
+    If `missing_value` is given, `end` must be too, and the stretches of
+    [`start`, `end`) that no file covers are set to `missing_value` instead
+    of raising an error. The files must then share one sample rate and one
+    grid of sample times.
     """
+    if missing_value is not None:
+        return _read_channel_filling_missing(
+            cache,
+            channel,
+            start,
+            end,
+            check_integrity=check_integrity,
+            missing_value=missing_value,
+        )
     start = float(start)
     end = None if end is None else float(end)
     pieces = []
@@ -85,6 +101,69 @@ def read_channel(cache, channel, start, end, check_integrity=False):
     return TimeSeries(data, delta_t=delta_t, epoch=epoch)
 
 
+def _read_channel_filling_missing(
+    cache, channel, start, end, *, check_integrity, missing_value
+):
+    """
+    Read one channel as `read_channel` does, setting the samples that no
+    file covers to `missing_value`.
+    """
+    if end is None:
+        raise ValueError("An end time is needed to fill missing data")
+    start = float(start)
+    end = float(end)
+    # Group the files into runs of contiguous files
+    runs = []
+    for entry in cache.sieve(start=start, end=end):
+        if runs and entry.start <= runs[-1][1] + _FUZZ:
+            runs[-1][1] = max(runs[-1][1], entry.end)
+        else:
+            runs.append([entry.start, entry.end])
+    # Read each run on its own
+    pieces = []
+    for run_start, run_end in runs:
+        lo = max(start, run_start)
+        hi = min(end, run_end)
+        piece = read_channel(cache, channel, lo, hi, check_integrity=check_integrity)
+        if len(piece):
+            pieces.append(piece)
+    if not pieces:
+        # Nothing is covered: take the sample rate from any file
+        if not cache:
+            raise ValueError(f"No data found for {channel}")
+        dtype, sample_rate = file_format(cache[0].path).channel_info(
+            cache[0].path, channel
+        )
+        dtype = numpy.result_type(dtype, numpy.min_scalar_type(missing_value))
+        count = int((end - start) * sample_rate)
+        return TimeSeries(
+            numpy.full(count, missing_value, dtype=dtype),
+            delta_t=1.0 / sample_rate,
+            epoch=start,
+        )
+    delta_t = pieces[0].delta_t
+    if any(p.delta_t != delta_t for p in pieces):
+        raise ValueError(f"{channel} changes sample rate in [{start}, {end})")
+    # Place the runs on the sample grid of the first one, which starts
+    # at the first sample at or within _FUZZ after `start`
+    first = int(numpy.floor((float(pieces[0].start_time) - start + _FUZZ) / delta_t))
+    epoch = pieces[0].start_time - first * delta_t
+    count = int((end - start) / delta_t)
+    dtype = numpy.result_type(pieces[0].dtype, numpy.min_scalar_type(missing_value))
+    data = numpy.full(count, missing_value, dtype=dtype)
+    for piece in pieces:
+        offset = (float(piece.start_time) - float(epoch)) / delta_t
+        index = round(offset)
+        if abs(offset - index) * delta_t > _FUZZ:
+            raise ValueError(
+                f"{channel} data at GPS time {piece.start_time} is not on the "
+                "sample grid of the data before it"
+            )
+        size = max(0, min(len(piece), count - index))
+        data[index : index + size] = piece.numpy()[:size]
+    return TimeSeries(data, delta_t=delta_t, epoch=epoch)
+
+
 def read_frame(
     location,
     channels,
@@ -93,6 +172,8 @@ def read_frame(
     duration=None,
     check_integrity=False,
     sieve=None,
+    *,
+    missing_value=None,
 ):
     """
     Read time series from frame data.
@@ -124,6 +205,10 @@ def read_frame(
     sieve : string, optional
         Selects only frames where the frame URL matches the regular
         expression sieve
+    missing_value : float, optional
+        If given, samples between `start_time` and the end time that no file
+        covers are set to this value (for example ``numpy.nan``), instead of
+        raising an error. An end time or duration must then be given.
 
     Returns
     -------
@@ -154,12 +239,22 @@ def read_frame(
     if type(channels) is list:
         return [
             read_channel(
-                cache, channel, start_time, end_time, check_integrity=check_integrity
+                cache,
+                channel,
+                start_time,
+                end_time,
+                check_integrity=check_integrity,
+                missing_value=missing_value,
             )
             for channel in channels
         ]
     return read_channel(
-        cache, channels, start_time, end_time, check_integrity=check_integrity
+        cache,
+        channels,
+        start_time,
+        end_time,
+        check_integrity=check_integrity,
+        missing_value=missing_value,
     )
 
 
@@ -265,6 +360,8 @@ def query_and_read_frame(
     sieve=None,
     check_integrity=False,
     sample_rate=None,
+    *,
+    missing_value=None,
 ):
     """
     Read time series from frame data.
@@ -295,6 +392,10 @@ def query_and_read_frame(
     sample_rate : int, optional
         Sample rate in Hz for GWOSC/LOSC frames only. See
         `pycbc.frame.gwosc.get_run`. Ignored for other frame types.
+    missing_value : float, optional
+        If given, samples that no frame file found covers are set to this
+        value, as in `read_frame`. Not available for the GWOSC/LOSC frame
+        types, which are downloaded.
 
     Returns
     -------
@@ -309,6 +410,13 @@ def query_and_read_frame(
 
     """
     site, frame_type = get_site_from_type_or_channel(frame_type, channels)
+    if missing_value is not None and frame_type in [
+        "LOSC_STRAIN",
+        "GWOSC_STRAIN",
+        "LOSC",
+        "GWOSC",
+    ]:
+        raise ValueError(f"missing_value cannot be used with frame type {frame_type}")
 
     # Allows compatibility with our standard tools
     # We may want to place this into a higher level frame getting tool
@@ -339,6 +447,7 @@ def query_and_read_frame(
         end_time=end_time,
         sieve=sieve,
         check_integrity=check_integrity,
+        missing_value=missing_value,
     )
 
 
