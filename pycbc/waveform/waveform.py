@@ -817,6 +817,45 @@ get_fd_waveform.__doc__ = get_fd_waveform.__doc__.format(
 )
 
 
+# Approximants with only the (2, 2) mode and no precession, so that hc is a
+# constant multiple of hp
+_dominant_mode_approximants = frozenset(
+    [
+        "IMRPhenomA",
+        "IMRPhenomB",
+        "IMRPhenomC",
+        "IMRPhenomD",
+        "IMRPhenomD_NRTidal",
+        "IMRPhenomD_NRTidalv2",
+        "IMRPhenomNSBH",
+        "IMRPhenomXAS",
+        "IMRPhenomXAS_NRTidalv2",
+        "IMRPhenomXAS_NRTidalv3",
+        "TaylorF2",
+        "TaylorF2Ecc",
+        "TaylorF2RedSpin",
+        "TaylorF2RedSpinTidal",
+    ]
+)
+
+
+def hc_proportional_to_hp(approximant):
+    """Return whether an approximant gives a cross polarization that is a
+    constant multiple of the plus polarization, as it does for a waveform
+    with only the (2, 2) mode and no precession.
+
+    Parameters
+    ----------
+    approximant : str
+        The name of the approximant.
+
+    Returns
+    -------
+    bool
+    """
+    return approximant in _dominant_mode_approximants
+
+
 def get_fd_waveform_from_td(**params):
     """
     Return time domain version of fourier domain approximant.
@@ -1675,6 +1714,7 @@ __all__ = [
     "get_waveform_filter",
     "get_waveform_filter_length_in_time",
     "get_waveform_filter_norm",
+    "hc_proportional_to_hp",
     "print_fd_approximants",
     "print_sgburst_approximants",
     "print_td_approximants",
