@@ -194,6 +194,46 @@ class TestMatchedFilter(unittest.TestCase):
             )
             self._check_accuracy_subsample_offset(o, i, ph)
 
+    def test_optimized_match_finds_highest_peak(self):
+        # Broadband signals correlate with several peaks of similar height, so
+        # the highest is often not the one next to the largest sample.
+        tlen, over = 512, 64
+        k = numpy.arange(1, tlen // 2)
+        rng = numpy.random.default_rng(5144)
+        num_other_peak = 0
+        with self.context:
+            for _ in range(100):
+                x, y = [1, 1j] @ rng.normal(size=(2, 2, tlen // 2 + 1))
+                a, b = (FrequencySeries(z, delta_f=1.0) for z in (x, y))
+                o, i, ph = optimized_match(a, b, return_phase=True)
+
+                integrand = x[k].conj() * y[k]
+                integrand /= numpy.linalg.norm(x[k]) * numpy.linalg.norm(y[k])
+
+                def overlap_at(shift, integrand=integrand):
+                    offset = numpy.exp(2j * numpy.pi * k * shift / tlen)
+                    return numpy.sum(integrand * offset)
+
+                # the shift and the phase are the ones that give the match
+                rotated = overlap_at(i) * numpy.exp(1j * ph)
+                self.assertAlmostEqual(o, rotated, places=12)
+
+                # it is a peak, and none is higher
+                self.assertGreater(o, abs(overlap_at(i - 1e-4)))
+                self.assertGreater(o, abs(overlap_at(i + 1e-4)))
+                padded = numpy.zeros(over * tlen, dtype=complex)
+                padded[k] = integrand
+                fine = abs(numpy.fft.ifft(padded, norm="forward"))
+                self.assertGreaterEqual(o, fine.max() - 1e-12)
+
+                # so it is not below the match at whole samples
+                m, max_id = match(a, b)
+                self.assertGreaterEqual(o, m - 1e-12)
+                distance = abs((i - max_id + tlen / 2) % tlen - tlen / 2)
+                num_other_peak += distance > 1
+        # check that the signals do exercise this
+        self.assertGreater(num_other_peak, 0)
+
     def _check_accuracy_subsample_offset(self, o, i, ph):
         self.assertAlmostEqual(1.0, o, places=10)
         self.assertAlmostEqual(5 + 1 / 2, i, places=4)
