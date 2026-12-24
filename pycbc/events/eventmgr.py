@@ -848,8 +848,9 @@ class EventManagerCoherent(EventManagerMultiDetBase):
         starts = []
         ends = []
         for seg in self.segments[self.ifos[0]]:
-            starts.append(int(seg.start_time))
-            ends.append(int(seg.end_time))
+            seg_start = int(seg.start_time)
+            starts.append(seg_start + round(seg.analyze.start / seg.sample_rate))
+            ends.append(seg_start + round(seg.analyze.stop / seg.sample_rate))
         f["search/segments/start_times"] = starts
         f["search/segments/end_times"] = ends
         # Individual ifo stuff
