@@ -1840,8 +1840,8 @@ class LiveBatchMatchedFilter:
         self.tgroups, self.mids = [], []
         for i, size in mem_types:
             dur, count = i
-            self.out_mem[i] = self._out_pool[0:int(size)]
-            self.cout_mem[i] = self._cout_pool[0:int(size)]
+            self.out_mem[i] = self._out_pool[0 : int(size)]
+            self.cout_mem[i] = self._cout_pool[0 : int(size)]
             self.ifts[i] = IFFT(
                 self.cout_mem[i],
                 self.out_mem[i],
@@ -2352,7 +2352,9 @@ def optimized_match(
     of scipy.minimize_scalar.
 
     This function computes the same quantities as "match";
-    it is more accurate and slower.
+    it is more accurate and slower. It finds the highest peak at any time
+    shift, not only at whole samples, so its match is never below the one from
+    "match" without subsample interpolation.
 
     Parameters
     ----------
@@ -2378,7 +2380,7 @@ def optimized_match(
     Returns
     -------
     match: float
-    index: int
+    index: float
         The number of samples to shift to get the match.
     phi: float
         Phase to rotate complex waveform to get the match, if desired.
@@ -2395,10 +2397,8 @@ def optimized_match(
     assert numpy.isclose(htilde.delta_t, stilde.delta_t)
     delta_t = stilde.delta_t
 
-    # a first time shift to get in the nearby region;
-    # then the optimization is only used to move to the
-    # correct subsample-timeshift witin (-delta_t, delta_t)
-    # of this
+    # a first time shift to the largest sample; the subsample
+    # time shifts below are relative to this
     _, max_id, _ = match(
         htilde,
         stilde,
@@ -2450,12 +2450,47 @@ def optimized_match(
 
     norm = numpy.sqrt(norm_1 * norm_2)
 
-    res = minimize_scalar(to_minimize, method="brent", bracket=(-delta_t, delta_t))
-    m, angle = product_offset(res.x)
+    # The match is a band-limited function of the time shift, and its highest
+    # peak is not always the one next to its largest sample. Zero-pad to sample
+    # it more finely, in double precision whatever that of the waveforms.
+    oversample = 4
+    padded = numpy.zeros(oversample * tlen, dtype=numpy.complex128)
+    padded[mask] = numpy.conj(waveform_1).astype(numpy.complex128) * waveform_2
+    padded[mask] /= psd_arr
+    fine = 4 * delta_f * abs(numpy.fft.ifft(padded, norm="forward"))
+
+    # A parabola through a peak's largest sample and its two neighbours rises
+    # above that sample by at most drop / 8; allow for twice as much.
+    left, right = numpy.roll(fine, 1), numpy.roll(fine, -1)
+    drop = 2 * fine - left - right
+    peaks = numpy.flatnonzero((fine >= left) & (fine >= right))
+    highest = fine[peaks] + drop[peaks] / 4
+
+    # Optimize every peak that could be higher than the best so far, keeping
+    # within one fine sample of it. Optimize the distance from the peak, as
+    # the precision of the optimizer is relative to the size of its variable.
+    best, shift = fine.max(), fine.argmax() / oversample
+    for i in numpy.argsort(-highest):
+        if highest[i] <= best * (1 + 1e-14):
+            break
+        center = peaks[i] / oversample
+        res = minimize_scalar(
+            lambda x, center=center: to_minimize((center + x) * delta_t),
+            method="bounded",
+            bounds=(-1 / oversample, 1 / oversample),
+            options={"xatol": 1e-7},
+        )
+        if -res.fun > best:
+            best, shift = -res.fun, center + res.x
+
+    m, angle = product_offset(shift * delta_t)
+
+    # the time shift is cyclic: report one just before zero as negative
+    index = (max_id + shift + 0.5) % tlen - 0.5
 
     if return_phase:
-        return m / norm, res.x / delta_t + max_id, -angle
-    return m / norm, res.x / delta_t + max_id
+        return m / norm, index, -angle
+    return m / norm, index
 
 
 __all__ = [
