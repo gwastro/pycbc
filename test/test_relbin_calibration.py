@@ -186,16 +186,15 @@ class TestRelbinCalibration(unittest.TestCase):
 
         self.assertAlmostEqual(model.loglr, exact.loglr, delta=0.05)
 
-    def test_the_matrix_is_dropped_where_the_spline_stops_being_linear(self):
+    def test_the_correction_is_the_spline(self):
         """
-        The matrix stands in for a spline that is only sometimes linear.
+        The matrix product must give what scipy's spline gives.
 
-        scipy's spline smooths rather than interpolates, and reduces to a
-        linear map of its control values only while its residual
-        constraint does not bind. Nothing a calibration model is asked for
-        comes near that bound, but the matrix is kept between calls and
-        the control values are not, so what is safe on the call that built
-        it does not stay safe by itself.
+        That spline smooths rather than interpolates, and is a single
+        cubic only while its residual constraint does not bind. Nothing a
+        calibration model is asked for comes near that bound, but the
+        matrix is kept between calls and the control values are not, so
+        both sides of it are checked on one model.
         """
         # ten control points, as a real calibration model has: with four
         # the constraint never binds over any range worth trying
@@ -206,33 +205,34 @@ class TestRelbinCalibration(unittest.TestCase):
             n_points=npoint,
             ifo_name="H1",
         )
-        freqs = numpy.linspace(FLOW, 1000.0, 512)
-
-        # build the matrix on a correction of the expected size
-        small = {"recalib_amplitude_H1_%d" % i: 0.05 * (-1) ** i for i in range(npoint)}
-        small.update(
-            {"recalib_phase_H1_%d" % i: 0.05 * (-1) ** i for i in range(npoint)}
-        )
+        # a waveform is sampled beyond the control points at both ends
+        freqs = numpy.linspace(0, 2048.0, 512)
         ones = numpy.ones(len(freqs))
-        recalib.set_params(**small)
-        recalib.apply_calibration(ones, frequencies=freqs)
-        recalib.apply_calibration(ones, frequencies=freqs)
-        self.assertIsNotNone(recalib.spline_basis(freqs), "the matrix was never built")
 
-        # then ask for one far past where the spline is that linear map
-        big = {k: 30.0 * v for k, v in small.items()}
-        recalib.set_params(**big)
-        factor = recalib.apply_calibration(ones, frequencies=freqs)
+        for size in (0.05, 1.5, 0.05):
+            amplitude = [size * (-1) ** i for i in range(npoint)]
+            phase = [size * numpy.cos(i) for i in range(npoint)]
+            recalib.set_params(
+                **{"recalib_amplitude_H1_%d" % i: v for i, v in enumerate(amplitude)},
+                **{"recalib_phase_H1_%d" % i: v for i, v in enumerate(phase)},
+            )
+            factor = recalib.apply_calibration(ones, frequencies=freqs)
 
-        amplitude = [recalib.params["amplitude_H1_%d" % i] for i in range(npoint)]
-        phase = [recalib.params["phase_H1_%d" % i] for i in range(npoint)]
-        expected = UnivariateSpline(recalib.spline_points, amplitude)(freqs)
-        direct = UnivariateSpline(recalib.spline_points, phase)(freqs)
-        expected = (1.0 + expected) * (2.0 + 1j * direct) / (2.0 - 1j * direct)
-        self.assertTrue(
-            numpy.allclose(factor, expected, rtol=1e-12),
-            "the matrix answered where the spline is not one",
-        )
+            da = UnivariateSpline(recalib.spline_points, amplitude)(freqs)
+            dp = UnivariateSpline(recalib.spline_points, phase)(freqs)
+            expected = (1.0 + da) * (2.0 + 1j * dp) / (2.0 - 1j * dp)
+            numpy.testing.assert_allclose(factor, expected, rtol=1e-10)
+
+        self.assertEqual(recalib.spline_basis(freqs).shape, (len(freqs), 4))
+
+    def test_a_model_taking_only_the_waveform_still_works(self):
+        """Frequencies are only passed on to a model when they are given."""
+
+        class Doubled(Recalibrate):
+            def apply_calibration(self, strain):
+                return strain * 2
+
+        self.assertEqual(Doubled("h1").map_to_adjust(3.0), 6.0)
 
 
 suite = unittest.TestSuite()

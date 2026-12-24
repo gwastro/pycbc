@@ -18,6 +18,7 @@
 from abc import ABCMeta, abstractmethod
 
 import numpy as np
+from numpy.polynomial.chebyshev import chebvander
 from scipy.interpolate import UnivariateSpline
 
 
@@ -103,6 +104,9 @@ class Recalibrate(metaclass=ABCMeta):
         """
         self.set_params(prefix=prefix, **params)
 
+        if frequencies is None:
+            # models whose apply_calibration takes only the waveform
+            return self.apply_calibration(waveform)
         return self.apply_calibration(waveform, frequencies=frequencies)
 
     @classmethod
@@ -175,6 +179,13 @@ class CubicSpline(Recalibrate):
         self._shape = None
         self._frequencies = None
         self._basis = None
+        # control values to the coefficients of their least squares cubic
+        self._to_cubic = np.linalg.pinv(self.cubics(self.spline_points))
+
+    def cubics(self, frequencies):
+        """Four polynomials spanning the cubics, one per column."""
+        low, high = self.spline_points[0], self.spline_points[-1]
+        return chebvander((2 * frequencies - low - high) / (high - low), 3)
 
     def waveform_frequencies(self, waveform):
         """
@@ -193,18 +204,16 @@ class CubicSpline(Recalibrate):
 
     def spline_basis(self, frequencies):
         """
-        The two splines reduced to one matrix, or None if that would
-        not pay for itself.
+        The cubics at the given frequencies, kept between calls.
 
         Over the range of control values a calibration correction covers,
-        the spline is a linear map of them, so for a fixed set of
-        frequencies it becomes a matrix product with the control values,
-        which is what makes it cheap enough to apply inside a likelihood.
-        The range is not unlimited and the caller checks it; see
+        the spline has no interior knots and is the least squares cubic
+        through them. Four columns therefore hold it at any number of
+        control points, and applying it is a matrix product, which is what
+        makes it cheap enough to apply inside a likelihood. The range is
+        not unlimited and the caller checks it; see
         :py:meth:`apply_calibration`.
 
-        Building the matrix costs more than one correction does, so it is
-        only built once the same frequencies have been asked for twice.
         Frequencies that change must arrive as a new array, which is what
         rebinning and :py:meth:`waveform_frequencies` both produce.
         """
@@ -212,13 +221,8 @@ class CubicSpline(Recalibrate):
             self._shape = None
             self._frequencies = frequencies
             self._basis = None
-        elif self._basis is None:
-            self._basis = np.column_stack(
-                [
-                    UnivariateSpline(self.spline_points, unit)(frequencies)
-                    for unit in np.eye(self.n_points)
-                ]
-            )
+        if self._basis is None:
+            self._basis = self.cubics(frequencies)
         return self._basis
 
     def apply_calibration(self, waveform, frequencies=None):
@@ -257,26 +261,22 @@ class CubicSpline(Recalibrate):
             self.params[f"phase_{self.ifo_name}_{ii}"] for ii in range(self.n_points)
         ]
 
-        basis = self.spline_basis(frequencies)
         if (
-            basis is not None
-            and max(
+            max(
                 np.dot(amplitude_parameters, amplitude_parameters),
                 np.dot(phase_parameters, phase_parameters),
             )
             > self.n_points
         ):
-            # UnivariateSpline smooths rather than interpolates, and is a
-            # linear map of the control values only while its residual
-            # constraint does not bind. It cannot bind while their sum of
-            # squares stays under scipy's default s, which is n_points.
-            # A calibration correction is a few percent, some 300 times
-            # below that at ten control points, so this is not the path
-            # anything real takes; past the bound the matrix and the
+            # UnivariateSpline smooths rather than interpolates, and is the
+            # least squares cubic only while its residual constraint does
+            # not bind. It cannot bind while the sum of squares of the
+            # control values stays under scipy's default s, which is
+            # n_points. A calibration correction is a few percent, some 300
+            # times below that at ten control points, so this is not the
+            # path anything real takes; past the bound the cubic and the
             # spline part company by order unity rather than gracefully,
             # so it is checked rather than assumed.
-            basis = None
-        if basis is None:
             delta_amplitude = UnivariateSpline(
                 self.spline_points, amplitude_parameters
             )(frequencies)
@@ -284,8 +284,9 @@ class CubicSpline(Recalibrate):
                 frequencies
             )
         else:
-            delta_amplitude = basis.dot(amplitude_parameters)
-            delta_phase = basis.dot(phase_parameters)
+            basis = self.spline_basis(frequencies)
+            delta_amplitude = basis.dot(self._to_cubic.dot(amplitude_parameters))
+            delta_phase = basis.dot(self._to_cubic.dot(phase_parameters))
 
         factor = (
             (1.0 + delta_amplitude)
