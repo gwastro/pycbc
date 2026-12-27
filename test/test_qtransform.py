@@ -22,7 +22,7 @@ import unittest
 
 import numpy
 
-from pycbc.filter.qtransform import qseries
+from pycbc.filter.qtransform import qplane, qseries, qtiling
 from pycbc.types import TimeSeries
 
 
@@ -108,6 +108,47 @@ class TestQTransform(unittest.TestCase):
             self.assertEqual(qplane_c.shape, (len(freqs_c), n))
             self.assertEqual(qplane_c.dtype, numpy.complex128)
             self.assertTrue(numpy.isfinite(qplane_c).all())
+
+    def test_qplane_keeps_peak_in_first_q_plane(self):
+        """Verify qplane keeps the maximum across all frequencies in Q-plane 0."""
+        dur = 4.0
+        fs = 1024.0
+        times = numpy.arange(int(dur * fs)) / fs - dur / 2.0
+
+        def make_burst(q_sig, f0_sig, seed):
+            rng = numpy.random.default_rng(seed)
+            tau = q_sig / (2.0 * numpy.pi * f0_sig)
+            burst = 8.0 * numpy.exp(-((times / tau) ** 2)) * numpy.cos(
+                2.0 * numpy.pi * f0_sig * times
+            )
+            data = burst + 0.1 * rng.normal(size=len(times))
+            ts = TimeSeries(data, delta_t=1.0 / fs, epoch=-dur / 2.0)
+            return ts.to_frequencyseries()
+
+        # Low-Q burst peaks in Q-plane 0 before its highest frequency tile.
+        fser_lo = make_burst(q_sig=4.5, f0_sig=80.0, seed=42)
+        qdict_lo = qtiling(fser_lo, qrange=(4, 64), frange=(30, 400), mismatch=0.2)
+        true_max_lo = {
+            q: max(float(abs(qseries(fser_lo, q, f0)).max()) for f0 in qdict_lo[q])
+            for q in qdict_lo
+        }
+        best_q_lo = max(true_max_lo, key=true_max_lo.get)
+        q_lo, _, _, plane_lo = qplane(qdict_lo, fser_lo)
+        self.assertEqual(q_lo, best_q_lo)
+        self.assertAlmostEqual(float(plane_lo.max()), true_max_lo[best_q_lo], places=6)
+
+        # Control: high-Q burst peaking in a later Q-plane (i > 0) stays exact.
+        fser_hi = make_burst(q_sig=45.0, f0_sig=200.0, seed=7)
+        qdict_hi = qtiling(fser_hi, qrange=(4, 64), frange=(30, 400), mismatch=0.2)
+        true_max_hi = {
+            q: max(float(abs(qseries(fser_hi, q, f0)).max()) for f0 in qdict_hi[q])
+            for q in qdict_hi
+        }
+        best_q_hi = max(true_max_hi, key=true_max_hi.get)
+        self.assertNotEqual(best_q_hi, next(iter(qdict_hi)))
+        q_hi, _, _, plane_hi = qplane(qdict_hi, fser_hi)
+        self.assertEqual(q_hi, best_q_hi)
+        self.assertAlmostEqual(float(plane_hi.max()), true_max_hi[best_q_hi], places=6)
 
 
 if __name__ == "__main__":
