@@ -18,7 +18,11 @@ import pycbc
 import pycbc.conversions as cv
 from pycbc import fft, scheme
 from pycbc.detector import Detector
-from pycbc.io.gracedb import CandidateForGraceDB, insert_gracedb_option_group
+from pycbc.io.gracedb import (
+    CandidateForGraceDB,
+    insert_gracedb_option_group,
+    validate_git_hash,
+)
 from pycbc.io.hdf import HFile, load_hdf5_to_dict
 from pycbc.live import snr_optimizer
 from pycbc.psd import interpolate
@@ -94,6 +98,12 @@ parser.add_argument(
     action="store_true",
     default=False,
     help="Upload triggers to GraceDB",
+)
+parser.add_argument(
+    "--config-git-hash",
+    type=validate_git_hash,
+    help="40-character hex Git commit ID of the configuration used for "
+    "this analysis; uploaded to GraceDB with the event.",
 )
 parser.add_argument(
     "--output-path", required=True, help="Path to a directory to store results in"
@@ -406,6 +416,7 @@ if args.enable_gracedb_upload:
         extra_strings=[comment],
         search=args.gracedb_search,
         labels=args.gracedb_labels,
+        config_git_hash=args.config_git_hash,
     )
     if gid is not None:
         logger.info("Event uploaded as %s", gid)

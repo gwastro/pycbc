@@ -20,6 +20,7 @@ import os.path
 import platform
 import subprocess
 import sys
+import shlex
 from multiprocessing.dummy import threading
 
 import certifi
@@ -47,7 +48,11 @@ from pycbc.filter import (
     followup_event_significance,
     resample,
 )
-from pycbc.io.gracedb import CandidateForGraceDB, insert_gracedb_option_group
+from pycbc.io.gracedb import (
+    CandidateForGraceDB,
+    insert_gracedb_option_group,
+    validate_git_hash,
+)
 from pycbc.io.hdf import recursively_save_dict_contents_to_group
 from pycbc.pool import BroadcastPool
 from pycbc.population import live_pastro_utils as livepau
@@ -131,6 +136,11 @@ class LiveEventManager:
         self.bootstrap_servers = args.bootstrap_servers
         self.gracedb_search = args.gracedb_search
         self.gracedb_labels = args.gracedb_labels
+        self.config_git_hash = (
+            validate_git_hash(args.config_git_hash)
+            if args.config_git_hash is not None
+            else None
+        )
         self.gracedb_testing = not args.enable_production_gracedb_upload
         self.enable_gracedb_upload = args.enable_gracedb_upload
         self.run_snr_optimization = args.run_snr_optimization
@@ -399,6 +409,9 @@ class LiveEventManager:
         cmd += f"--bootstrap-servers {self.bootstrap_servers} "
         cmd += f"--gracedb-search {self.gracedb_search} "
 
+        if self.config_git_hash:
+            cmd += f"--config-git-hash {shlex.quote(self.config_git_hash)} "
+
         labels = self.snr_opt_label
         labels += " ".join(self.gracedb_labels or [])
         cmd += f"--gracedb-labels {labels} "
@@ -513,6 +526,7 @@ class LiveEventManager:
                 extra_strings=[comment],
                 search=self.gracedb_search,
                 labels=self.gracedb_labels,
+                config_git_hash=self.config_git_hash,
             )
 
         if optimize_snr_checks:
@@ -1314,7 +1328,12 @@ parser.add_argument(
     help="How often to refresh the statistic object, "
     "in seconds. If omitted, no refreshing is done.",
 )
-
+parser.add_argument(
+    "--config-git-hash",
+    type=validate_git_hash,
+    help="40-character hex Git commit ID of the configuration used for "
+    "this analysis; uploaded to GraceDB with the event.",
+)
 scheme.insert_processing_option_group(parser)
 LiveSingle.insert_args(parser)
 fft.insert_fft_option_group(parser)

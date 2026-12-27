@@ -6,6 +6,7 @@ import copy
 import json
 import logging
 import os
+import re
 from multiprocessing.dummy import threading
 
 import certifi
@@ -393,6 +394,7 @@ class CandidateForGraceDB:
         extra_strings=None,
         search="AllSky",
         labels=None,
+        config_git_hash=None,
         **kwargs,
     ):
         """
@@ -415,6 +417,9 @@ class CandidateForGraceDB:
             String going into the "search" field of the GraceDB event.
         labels: list
             Optional list of labels to tag the new event with.
+        config_git_hash: str, optional
+            Git commit ID of the configuration used for this analysis. If
+            provided, it is added to the GraceDB log with the ``config`` tag.
         kwargs: named keyword arguments
             Extra keyword arguments to be passed to GraceDB upload function.
             Can also overwrite reload_certificate and reload_buffer here.
@@ -629,7 +634,9 @@ class CandidateForGraceDB:
         if gid is not None:
             try:
                 # Add code version info
-                gracedb_tag_with_version(self.gracedb, gid)
+                gracedb_tag_with_version(
+                    self.gracedb, gid, config_git_hash=config_git_hash
+                )
                 # Add any annotations to the event log
                 for text in extra_strings or []:
                     self.gracedb.write_log(gid, text, tag_name=["analyst_comments"])
@@ -642,9 +649,23 @@ class CandidateForGraceDB:
 
         return gid
 
+GIT_HASH_RE = re.compile(r"[0-9a-fA-F]{40}")
+def validate_git_hash(value):
+    """Validate and normalize a 40-character hexadecimal Git commit ID."""
+    if not isinstance(value, str):
+        raise TypeError(
+            f"Invalid config_git_hash: {value!r} (expected a string)"
+        )
+    cleaned = value.strip()
+    if not GIT_HASH_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"Invalid config_git_hash: {value!r} (expected 40 hex characters)"
+        )
+    return cleaned
 
-def gracedb_tag_with_version(gracedb, event_id):
-    """Add a GraceDB log entry reporting PyCBC's version and install location."""
+def gracedb_tag_with_version(gracedb, event_id, config_git_hash=None):
+    """Add a GraceDB log entry reporting PyCBC's version,
+       install location and config revision."""
     version_str = "Using PyCBC version {}{} at {}"
     version_str = version_str.format(
         pycbc_version.version,
@@ -652,6 +673,12 @@ def gracedb_tag_with_version(gracedb, event_id):
         os.path.dirname(pycbc.__file__),
     )
     gracedb.write_log(event_id, version_str)
+    if config_git_hash:
+        gracedb.write_log(
+            event_id,
+            f"Configuration git commit: {config_git_hash}",
+            tag_name=["config"],
+        )
 
 
 __all__ = [
