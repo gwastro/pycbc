@@ -18,6 +18,7 @@
 from abc import ABCMeta, abstractmethod
 
 import numpy as np
+from numpy.polynomial.chebyshev import chebvander
 from scipy.interpolate import UnivariateSpline
 
 
@@ -29,7 +30,7 @@ class Recalibrate(metaclass=ABCMeta):
         self.params = {}
 
     @abstractmethod
-    def apply_calibration(self, strain):
+    def apply_calibration(self, waveform, frequencies=None):
         """
         Apply calibration model
 
@@ -37,36 +38,36 @@ class Recalibrate(metaclass=ABCMeta):
 
         Parameters
         ----------
-        strain : FrequencySeries
-            The strain to be recalibrated.
+        waveform : FrequencySeries, array, or list of either
+            The waveform to be recalibrated. Several waveforms sharing
+            frequencies may be given together, and are corrected on one
+            evaluation of the model.
+        frequencies : array, optional
+            The frequencies the waveform is sampled at. Models that can be
+            evaluated away from a waveform's own frequencies accept this,
+            which lets a likelihood correct a waveform wherever it happens
+            to have sampled it. Taken from the waveform if not given.
 
         Return
         ------
-        strain_adjusted : FrequencySeries
-            The recalibrated strain.
+        waveform_adjusted : same as the input
+            The recalibrated waveform, or waveforms.
 
         """
         return
 
-    def map_to_adjust(self, strain, prefix="recalib_", **params):
+    def set_params(self, prefix="recalib_", **params):
         """
-        Map an input dictionary of sampling parameters to the
-        adjust_strain function by filtering the dictionary for the
-        calibration parameters, then calling adjust_strain.
+        Pick the calibration parameters out of a set of sampling
+        parameters and keep them for the next correction.
 
         Parameters
         ----------
-        strain : FrequencySeries
-            The strain to be recalibrated.
         prefix: str
             Prefix for calibration parameter names
         params : dict
             Dictionary of sampling parameters which includes
             calibration parameters.
-        Return
-        ------
-        strain_adjusted : FrequencySeries
-            The recalibrated strain.
 
         """
         self.params.update(
@@ -77,7 +78,36 @@ class Recalibrate(metaclass=ABCMeta):
             }
         )
 
-        return self.apply_calibration(strain)
+    def map_to_adjust(self, waveform, prefix="recalib_", frequencies=None, **params):
+        """
+        Map an input dictionary of sampling parameters to the
+        adjust_strain function by filtering the dictionary for the
+        calibration parameters, then calling adjust_strain.
+
+        Parameters
+        ----------
+        waveform : FrequencySeries, array, or list of either
+            The waveform to be recalibrated.
+        prefix: str
+            Prefix for calibration parameter names
+        frequencies : array, optional
+            The frequencies the waveform is sampled at, if it is not one
+            that carries them.
+        params : dict
+            Dictionary of sampling parameters which includes
+            calibration parameters.
+        Return
+        ------
+        waveform_adjusted : FrequencySeries or array
+            The recalibrated waveform.
+
+        """
+        self.set_params(prefix=prefix, **params)
+
+        if frequencies is None:
+            # models whose apply_calibration takes only the waveform
+            return self.apply_calibration(waveform)
+        return self.apply_calibration(waveform, frequencies=frequencies)
 
     @classmethod
     def from_config(cls, cp, ifo, section):
@@ -146,43 +176,127 @@ class CubicSpline(Recalibrate):
         self.spline_points = np.logspace(
             np.log10(minimum_frequency), np.log10(maximum_frequency), n_points
         )
+        self._shape = None
+        self._frequencies = None
+        self._basis = None
+        # control values to the coefficients of their least squares cubic
+        self._to_cubic = np.linalg.pinv(self.cubics(self.spline_points))
 
-    def apply_calibration(self, strain):
+    def cubics(self, frequencies):
+        """Four polynomials spanning the cubics, one per column."""
+        low, high = self.spline_points[0], self.spline_points[-1]
+        return chebvander((2 * frequencies - low - high) / (high - low), 3)
+
+    def waveform_frequencies(self, waveform):
+        """
+        The frequencies a waveform is sampled at, kept between calls.
+
+        Asking a series for them builds a new array each time, which costs
+        more than the correction does, and a model is normally handed the
+        same shape of waveform for the length of a run.
+        """
+        shape = (len(waveform), float(waveform.delta_f))
+        if shape != self._shape:
+            self._shape = shape
+            self._frequencies = waveform.sample_frequencies.numpy()
+            self._basis = None
+        return self._frequencies
+
+    def spline_basis(self, frequencies):
+        """
+        The cubics at the given frequencies, kept between calls.
+
+        Over the range of control values a calibration correction covers,
+        the spline has no interior knots and is the least squares cubic
+        through them. Four columns therefore hold it at any number of
+        control points, and applying it is a matrix product, which is what
+        makes it cheap enough to apply inside a likelihood. The range is
+        not unlimited and the caller checks it; see
+        :py:meth:`apply_calibration`.
+
+        Frequencies that change must arrive as a new array, which is what
+        rebinning and :py:meth:`waveform_frequencies` both produce.
+        """
+        if frequencies is not self._frequencies:
+            self._shape = None
+            self._frequencies = frequencies
+            self._basis = None
+        if self._basis is None:
+            self._basis = self.cubics(frequencies)
+        return self._basis
+
+    def apply_calibration(self, waveform, frequencies=None):
         """
         Apply calibration model
 
-        This applies cubic spline calibration to the strain.
+        This applies cubic spline calibration to the waveform.
 
         Parameters
         ----------
-        strain : FrequencySeries
-            The strain to be recalibrated.
+        waveform : FrequencySeries, array, or list of either
+            The waveform to be recalibrated. Several waveforms sharing
+            frequencies may be given together, and are corrected on one
+            evaluation of the spline.
+        frequencies : array, optional
+            The frequencies the waveform is sampled at. Taken from the
+            waveform itself if not given.
 
         Return
         ------
-        strain_adjusted : FrequencySeries
-            The recalibrated strain.
+        waveform_adjusted : same as the input
+            The recalibrated waveform, or waveforms.
 
         """
+        several = isinstance(waveform, (list, tuple))
+        if frequencies is None:
+            frequencies = self.waveform_frequencies(
+                waveform[0] if several else waveform
+            )
+
         amplitude_parameters = [
             self.params[f"amplitude_{self.ifo_name}_{ii}"]
             for ii in range(self.n_points)
         ]
-        amplitude_spline = UnivariateSpline(self.spline_points, amplitude_parameters)
-        delta_amplitude = amplitude_spline(strain.sample_frequencies.numpy())
-
         phase_parameters = [
             self.params[f"phase_{self.ifo_name}_{ii}"] for ii in range(self.n_points)
         ]
-        phase_spline = UnivariateSpline(self.spline_points, phase_parameters)
-        delta_phase = phase_spline(strain.sample_frequencies.numpy())
 
-        return (
-            strain
-            * (1.0 + delta_amplitude)
+        if (
+            max(
+                np.dot(amplitude_parameters, amplitude_parameters),
+                np.dot(phase_parameters, phase_parameters),
+            )
+            > self.n_points
+        ):
+            # UnivariateSpline smooths rather than interpolates, and is the
+            # least squares cubic only while its residual constraint does
+            # not bind. It cannot bind while the sum of squares of the
+            # control values stays under scipy's default s, which is
+            # n_points. A calibration correction is a few percent, some 300
+            # times below that at ten control points, so this is not the
+            # path anything real takes; past the bound the cubic and the
+            # spline part company by order unity rather than gracefully,
+            # so it is checked rather than assumed.
+            delta_amplitude = UnivariateSpline(
+                self.spline_points, amplitude_parameters
+            )(frequencies)
+            delta_phase = UnivariateSpline(self.spline_points, phase_parameters)(
+                frequencies
+            )
+        else:
+            basis = self.spline_basis(frequencies)
+            delta_amplitude = basis.dot(self._to_cubic.dot(amplitude_parameters))
+            delta_phase = basis.dot(self._to_cubic.dot(phase_parameters))
+
+        factor = (
+            (1.0 + delta_amplitude)
             * (2.0 + 1j * delta_phase)
             / (2.0 - 1j * delta_phase)
         )
+
+        if several:
+            return type(waveform)(each * factor for each in waveform)
+        return waveform * factor
 
 
 all_models = {CubicSpline.name: CubicSpline}
