@@ -27,6 +27,7 @@ These are the unittests for pycbc.inference.models
 
 import copy
 import unittest
+from unittest import mock
 
 import numpy
 from scipy import special
@@ -42,7 +43,13 @@ from pycbc.distributions import (
     Uniform,
     UniformAngle,
 )
-from pycbc.filter import highpass, match, resample_to_delta_t, sigma
+from pycbc.filter import (
+    highpass,
+    match,
+    matched_filter_core,
+    resample_to_delta_t,
+    sigma,
+)
 from pycbc.frame import read_frame
 from pycbc.inference import models
 from pycbc.io import get_file
@@ -993,6 +1000,44 @@ class TestMarginalizedTimeRefFrame(unittest.TestCase):
             )
             self.assertAlmostEqual(geo, det, delta=5.0, msg=msg)
 
+    def test_dominant_mode_only(self):
+        """
+        For an approximant whose hc is a multiple of hp the cross series
+        is taken from the plus series, which gives the loglr of filtering hc
+        itself.
+        """
+        static = dict(self.inj, approximant="IMRPhenomD", f_lower=self.flow)
+        static.pop("mass1")
+        loglrs, filters = [], []
+        for dominant in (True, False):
+            # The marginalization draws are seeded at setup
+            numpy.random.seed(0)
+            model = models.MarginalizedTime(
+                ["tc", "mass1"],
+                copy.deepcopy(self.data),
+                dict.fromkeys(self.ifos, self.flow),
+                psds=self.psds,
+                static_params=static,
+                sample_rate=2048,
+                prior=JointDistribution(
+                    ["tc", "mass1"],
+                    Uniform(tc=(self.tc - 0.05, self.tc + 0.05)),
+                    Uniform(mass1=(20.0, 50.0)),
+                ),
+                marginalize_vector_params="tc",
+            )
+            self.assertTrue(model.dominant_mode_only)
+            model.dominant_mode_only = dominant
+            with mock.patch(
+                "pycbc.filter.matched_filter_core", wraps=matched_filter_core
+            ) as filt:
+                model.update(mass1=self.inj["mass1"])
+                loglrs.append(model.loglr)
+            filters.append(filt.call_count)
+        self.assertGreater(loglrs[0], 100)
+        self.assertEqual(filters, [len(self.ifos), 2 * len(self.ifos)])
+        self.assertAlmostEqual(loglrs[0], loglrs[1], delta=1e-8)
+
 
 class TestConditionalPolarization(unittest.TestCase):
     """
@@ -1026,7 +1071,8 @@ class TestConditionalPolarization(unittest.TestCase):
     def _loglrs(self, model, calls):
         numpy.random.seed(0)
         loglrs = []
-        for _ in range(calls):
+        for seed in range(calls):
+            model._draw_seed = seed  # the draws at a point are fixed by it
             model.update()
             loglrs.append(model.loglr)
         return numpy.array(loglrs)
@@ -1036,7 +1082,8 @@ class TestConditionalPolarization(unittest.TestCase):
         model = self._model(True)
         model.update()
         weights = []
-        for _ in range(10):
+        for seed in range(10):
+            model._draw_seed = seed  # the draws at a point are fixed by it
             model.marginalize_vector_weights = 0.0
             model.draw_polarization(300 + 100j, -50 + 200j, 400.0, 380.0, 10.0)
             weights.append(numpy.exp(model.marginalize_vector_weights))
@@ -1050,6 +1097,16 @@ class TestConditionalPolarization(unittest.TestCase):
         self.assertAlmostEqual(conditional.mean(), prior.mean(), delta=0.1)
         few_prior = self._loglrs(self._model(False), 5)
         self.assertLess(conditional.std(), few_prior.std())
+
+    def test_a_point_gives_the_same_value(self):
+        """Whatever the global random state, so in any process."""
+        model = self._model(True)
+        loglrs = []
+        for seed in (0, 1):
+            numpy.random.seed(seed)
+            model.update()
+            loglrs.append(model.loglr)
+        self.assertEqual(loglrs[0], loglrs[1])
 
     def test_given_polarization_is_used(self):
         """A polarization given as a number, as in reconstruct, is not drawn."""

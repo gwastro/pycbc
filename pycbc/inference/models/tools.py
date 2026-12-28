@@ -34,9 +34,9 @@ def str_to_bool(sval):
     return sval
 
 
-def draw_sample(loglr, size=None):
+def draw_sample(loglr, size=None, rng=numpy.random):
     """Draw a random index from a 1-d vector with loglr weights"""
-    x = numpy.random.uniform(size=size) if size else numpy.random.uniform()
+    x = rng.uniform(size=size) if size else rng.uniform()
     loglr = loglr - loglr.max()
     cdf = numpy.exp(loglr).cumsum()
     cdf /= cdf[-1]
@@ -140,7 +140,7 @@ class DistMarg:
         self.vsamples = int(marginalize_vector_samples)
 
         # seeded from the global stream so numpy.random.seed still works
-        self._choice_rng = numpy.random.default_rng(numpy.random.randint(0, 2**63))
+        self._draw_seed = numpy.random.randint(0, 2**63)
 
         self.marginalize_sky_initial_samples = int(
             float(marginalize_sky_initial_samples)
@@ -297,6 +297,33 @@ class DistMarg:
             vprior = self.marginalized_vector_priors[param]
             values = vprior.rvs(self.vsamples)[param]
             self.marginalize_vector_params[param] = values
+        self._prior_vector_draws = dict(self.marginalize_vector_params)
+
+    def _point_rng(self, stream=0):
+        """A generator seeded by the draw seed and the current point
+
+        Generators made at the same point with a different ``stream`` give
+        draws independent of each other.
+        """
+        seed = [self._draw_seed]
+        if self._current_params is not None:
+            params = self._current_params
+            values = [params.get(p, numpy.nan) for p in self.variable_params]
+            seed += list(numpy.array(values, dtype=float).view(numpy.uint32))
+        spawn_key = (stream,) if stream else ()
+        return numpy.random.default_rng(
+            numpy.random.SeedSequence(seed, spawn_key=spawn_key)
+        )
+
+    def _use_prior_draws(self, size):
+        """Use the prior draws, for a point whose SNR-based draws failed"""
+        for param in ("tc", "ra", "dec"):
+            if param in self._prior_vector_draws:
+                self.marginalize_vector_params[param] = self._prior_vector_draws[param]
+        self.marginalize_vector_params["logw_partial"] = numpy.zeros(size)
+        self.precalc_antenna_factors = False
+        if self._current_params is not None:
+            self._current_params.update(self.marginalize_vector_params)
 
     def marginalize_loglr(
         self, sh_total, hh_total, skip_vector=False, return_peak=False
@@ -352,7 +379,7 @@ class DistMarg:
         if self.vsamples == len(logw):
             choice = slice(None, None)
         else:
-            choice = self._choice_rng.choice(
+            choice = self._point_rng().choice(
                 len(logw), size=self.vsamples, replace=False
             )
 
@@ -463,6 +490,7 @@ class DistMarg:
         start = max(starts)
         end = min(ends)
         if end <= start:
+            self._use_prior_draws(vsamples)
             return None
 
         # get the weights
@@ -479,9 +507,10 @@ class DistMarg:
 
         # Draw proportional to the incoherent likelihood
         # Draw first which time sample
-        tci = draw_sample(logweight, size=vsamples)
+        rng = self._point_rng()
+        tci = draw_sample(logweight, size=vsamples, rng=rng)
         # Second draw a subsample size offset so that all times are covered
-        tct = numpy.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=vsamples)
+        tct = rng.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=vsamples)
         tc = tct + tci * snr.delta_t + float(snr.start_time) - dt
 
         # Update the current proposed times and the marginalization values
@@ -607,6 +636,7 @@ class DistMarg:
         Returns False if no sample is usable, and the caller then uses the
         map.
         """
+        self._choice_rng = self._point_rng()
         tcmin, tcmax = self.marginalized_vector_priors["tc"].bounds["tc"]
         tcmin, tcmax = float(tcmin), float(tcmax)
         if self._sky_detectors is None:
@@ -646,7 +676,7 @@ class DistMarg:
         delta0 = float(snr0.delta_t)
         l0max = logl0.max()
         shifted0 = numpy.exp(logl0 - l0max)
-        i0 = draw_sample(logl0, size=vsamples)
+        i0 = draw_sample(logl0, size=vsamples, rng=self._choice_rng)
         # times below are offsets from this epoch: a double resolves an
         # absolute GPS time only to 2.4e-7 s
         epoch = snr0.start_time
@@ -660,8 +690,11 @@ class DistMarg:
         if ndet == 1:
             # no delay to invert, so the sky comes from the prior and only
             # the arrival time carries anything
+            state = numpy.random.get_state()
+            numpy.random.seed(self._choice_rng.integers(2**32))
             ra = self.marginalized_vector_priors["ra"].rvs(size=vsamples)["ra"]
             dec = self.marginalized_vector_priors["dec"].rvs(size=vsamples)["dec"]
+            numpy.random.set_state(state)
             lon = ra - gmst
             nhat = numpy.array(
                 [
@@ -807,15 +840,19 @@ class DistMarg:
 
         # No good SNR peaks, go with prior draw
         if len(ifos) == 0:
-            self.marginalize_vector_params["logw_partial"] = numpy.zeros(vsamples)
+            self._use_prior_draws(vsamples)
             return None
 
         def make_init():
             self.snr_params = ["tc", "ra", "dec"]
             size = self.marginalize_sky_initial_samples
             logger.info("drawing samples: %s", size)
+            # the same grid in every process
+            state = numpy.random.get_state()
+            numpy.random.seed(self._draw_seed % 2**32)
             ra = self.marginalized_vector_priors["ra"].rvs(size=size)["ra"]
             dec = self.marginalized_vector_priors["dec"].rvs(size=size)["dec"]
+            numpy.random.set_state(state)
             tcmin, tcmax = self.marginalized_vector_priors["tc"].bounds["tc"]
             tcave = (tcmax + tcmin) / 2.0
             d = {ifo: Detector(ifo, reference_time=tcave) for ifo in self.data}
@@ -880,6 +917,7 @@ class DistMarg:
         idx = []
         dx = []
         mcweight = None
+        rng = self._point_rng()
         peak = {}
         for ifo in ifos:
             snr = snrs[ifo]
@@ -894,7 +932,7 @@ class DistMarg:
             snr = snr.time_slice(start, end, mode="nearest")
 
             w = snr.squared_norm().numpy() / 2.0
-            i = draw_sample(w, size=vsamples)
+            i = draw_sample(w, size=vsamples, rng=rng)
             peak[ifo] = w.max()
             # the times are drawn from this detector's series in proportion
             # to its likelihood, so normalizing over that series gives the
@@ -916,7 +954,7 @@ class DistMarg:
         # find the bin of each drawn delay tuple, and throw out those with
         # none; a draw picks a random member, weighted by the bin's share of
         # the sky prior
-        rand = numpy.random.uniform(0, 1, size=vsamples)
+        rand = rng.uniform(0, 1, size=vsamples)
         keys, start, count, flat = bins
         drawn = numpy.zeros((vsamples, len(ifos)), dtype=numpy.int64)
         if dx:
@@ -937,7 +975,7 @@ class DistMarg:
             louder = [ifo for ifo in ifos if ifo != quietest]
             return self.draw_sky_times(snrs, size=size, ifos=louder)
         if len(ix) < 0.05 * vsamples:
-            self.marginalize_vector_params["logw_partial"] = numpy.zeros(vsamples)
+            self._use_prior_draws(vsamples)
             return None
 
         # fill back to fixed size with repeat samples
@@ -956,7 +994,7 @@ class DistMarg:
         wi = numpy.resize(numpy.array(wi), vsamples)
 
         # Second draw a subsample size offset so that all times are covered
-        tct = numpy.random.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=len(ti))
+        tct = rng.uniform(-snr.delta_t / 2.0, snr.delta_t / 2.0, size=len(ti))
 
         # convert from the reference ifo's time to the frame tc is sampled in
         tc = (
@@ -1242,7 +1280,9 @@ class DistMarg:
         prior = self.marginalized_vector_priors["polarization"]
         lo, hi = prior.bounds["polarization"]
         copies = round((hi - lo) / numpy.pi)
-        n, rng = self.vsamples, self._choice_rng
+        # a stream of its own, as the sky and time draws at this point use
+        # the default one
+        n, rng = self.vsamples, self._point_rng(stream=1)
         floor = 0.1
         a, b, alpha, beta, gamma = (
             numpy.broadcast_to(x, n) for x in (a, b, alpha, beta, gamma)
@@ -1260,7 +1300,10 @@ class DistMarg:
         psi = lo + numpy.mod(angle / 2 - lo, numpy.pi)
         psi += numpy.pi * rng.integers(copies, size=n)
         from_prior = rng.uniform(size=n) < floor
+        state = numpy.random.get_state()
+        numpy.random.seed(rng.integers(2**32))
         psi[from_prior] = prior.rvs(int(from_prior.sum()))["polarization"]
+        numpy.random.set_state(state)
 
         # the proposal density at psi; the log of the bracket in the
         # projected normal is taken in two ways, as either would overflow

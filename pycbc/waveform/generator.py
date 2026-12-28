@@ -1077,10 +1077,13 @@ class FDomainDetFrameTwoPolNoRespGenerator(BaseFDomainDetFrameGenerator):
 
         for detname in self.detectors:
             if self.recalib:
-                # recalibrate with given calibration model
-                hp = self.recalib[detname].map_to_adjust(hp, **self.current_params)
-                hc = self.recalib[detname].map_to_adjust(hc, **self.current_params)
-            h[detname] = (hp.copy(), hc.copy())
+                # recalibrate with this detector's calibration model; the
+                # polarizations themselves stay uncalibrated for the next one
+                dethp = self.recalib[detname].map_to_adjust(hp, **self.current_params)
+                dethc = self.recalib[detname].map_to_adjust(hc, **self.current_params)
+                h[detname] = (dethp, dethc)
+            else:
+                h[detname] = (hp.copy(), hc.copy())
         return h
 
     @staticmethod

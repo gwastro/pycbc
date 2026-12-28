@@ -5,12 +5,23 @@ ADD docker/etc/profile.d/pycbc.csh /etc/profile.d/pycbc.csh
 ADD docker/etc/cvmfs/default.local /etc/cvmfs/default.local
 ADD docker/etc/cvmfs/60-osg.conf /etc/cvmfs/60-osg.conf
 ADD docker/etc/cvmfs/config-osg.opensciencegrid.org.conf /etc/cvmfs/config-osg.opensciencegrid.org.conf
+ADD docker/etc/pip-constraints.txt /etc/pip/constraints.txt
 
 # We are going to use pip as root a lot; tell it not to complain
 ENV PIP_ROOT_USER_ACTION=ignore
 
+# Make sure our custom pip constraints are applied to all pip invocations
+ENV PIP_CONSTRAINT=/etc/pip/constraints.txt
+
+# Libs installed via pip (notably MKL) will be installed in /usr/local/lib,
+# so make that location visible to PyCBC.
+COPY <<EOF /etc/ld.so.conf.d/usr-local.conf
+/usr/local/lib
+EOF
+
 # Set up extra repositories
 RUN <<EOF
+set -e
 dnf -y install https://cvmrepo.s3.cern.ch/cvmrepo/yum/cvmfs-release-latest.noarch.rpm
 dnf -y install cvmfs cvmfs-config-default
 dnf makecache
@@ -41,12 +52,12 @@ dnf -y install \
     zlib-devel
 python3 -m pip install --no-cache-dir --upgrade pip setuptools wheel cython
 python3 -m pip install --no-cache-dir mkl ipython jupyter jupyterhub jupyterlab lalsuite
-dnf -y install https://repo.opensciencegrid.org/osg/3.5/el8/testing/x86_64/osg-wn-client-3.5-5.osg35.el8.noarch.rpm
 dnf clean all
 EOF
 
 # set up environment
 RUN <<EOF
+set -e
 mkdir -p /cvmfs/config-osg.opensciencegrid.org /cvmfs/software.igwn.org /cvmfs/gwosc.osgstorage.org
 echo "config-osg.opensciencegrid.org /cvmfs/config-osg.opensciencegrid.org cvmfs ro,noauto 0 0" >> /etc/fstab
 echo "software.igwn.org /cvmfs/software.igwn.org cvmfs ro,noauto 0 0" >> /etc/fstab
@@ -58,6 +69,7 @@ EOF
 
 # Install MPI software needed for pycbc_inference at the end.
 RUN <<EOF
+set -e
 dnf -y install \
     libibmad \
     libibmad-devel \
