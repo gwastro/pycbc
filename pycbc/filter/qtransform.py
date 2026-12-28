@@ -67,14 +67,14 @@ def qplane(qplane_tile_dict, fseries, return_complex=False):
     # store q-transforms for each q in a dict
     qplanes = {}
     max_energy, max_key = None, None
-    for i, q in enumerate(qplane_tile_dict):
+    for q in qplane_tile_dict:
         energies = []
         for f0 in qplane_tile_dict[q]:
             energy = qseries(fseries, q, f0, return_complex=return_complex)
             menergy = abs(energy).max()
             energies.append(energy)
 
-            if i == 0 or menergy > max_energy:
+            if max_energy is None or menergy > max_energy:
                 max_energy = menergy
                 max_key = q
 
