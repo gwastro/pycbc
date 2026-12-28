@@ -25,6 +25,7 @@ import logging
 import numpy
 from scipy import special
 
+from pycbc import waveform
 from pycbc.detector import Detector
 from pycbc.waveform import generator
 
@@ -220,6 +221,11 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
     handle marginalization over polarization, phase (where appropriate),
     and sky location. The time series is interpolated using a
     quadratic apparoximation for sub-sample times.
+
+    If the approximant is fixed and gives a cross polarization that is a
+    constant multiple of the plus one (only the (2, 2) mode and no
+    precession), one inverse FFT per detector is saved. This is looked up by
+    approximant name with :py:func:`pycbc.waveform.hc_proportional_to_hp`.
     """
 
     name = "marginalized_time"
@@ -241,6 +247,10 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
+        approximant = kwargs["static_params"].get("approximant")
+        self.dominant_mode_only = approximant is not None and (
+            waveform.hc_proportional_to_hp(approximant)
+        )
 
         # set up the boiler-plate attributes
         super().__init__(
@@ -363,17 +373,27 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
                 high_frequency_cutoff=self._f_upper[det],
                 h_norm=1,
             )
-            cplx_hcd[det], _, _ = matched_filter_core(
-                hc,
-                self._whitened_data[det],
-                low_frequency_cutoff=self._f_lower[det],
-                high_frequency_cutoff=self._f_upper[det],
-                h_norm=1,
-            )
-
             hphp[det] = hp[slc].inner(hp[slc]).real
             hchc[det] = hc[slc].inner(hc[slc]).real
             hphc[det] = hp[slc].inner(hc[slc]).real
+
+            # For a waveform with only the (2, 2) mode and no precession,
+            # hc = alpha * hp for a single complex number alpha. The matched
+            # filter correlates the data with conj(h), so the hc series is
+            # conj(alpha) times the hp series: take it from that instead of
+            # running a second inverse FFT. alpha is the projection of hc
+            # onto hp, <hp|hc> / <hp|hp>.
+            if self.dominant_mode_only:
+                alpha = hp[slc].vdot(hc[slc]) / hphp[det]
+                cplx_hcd[det] = cplx_hpd[det] * numpy.conj(alpha)
+            else:
+                cplx_hcd[det], _, _ = matched_filter_core(
+                    hc,
+                    self._whitened_data[det],
+                    low_frequency_cutoff=self._f_lower[det],
+                    high_frequency_cutoff=self._f_upper[det],
+                    h_norm=1,
+                )
 
             snr_proxy = (cplx_hpd[det] / hphp[det] ** 0.5).squared_norm() + (
                 cplx_hcd[det] / hchc[det] ** 0.5
