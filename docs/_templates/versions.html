@@ -1,0 +1,58 @@
+{#- Version selector in the sphinx_rtd_theme flyout position (bottom left).
+    Pages are served from <root>/<version>/html/<page>; the list of versions
+    is read from <root>/versions.json, which the deploy_documentation CI job
+    writes to the gh-pages branch. With no versions.json, nothing is shown. -#}
+<div class="rst-versions" data-toggle="rst-versions" role="note"
+     aria-label="Documentation versions" id="pycbc-versions" hidden>
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> PyCBC</span>
+    v: <span id="pycbc-current-version"></span>
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl id="pycbc-version-list">
+      <dt>Versions</dt>
+    </dl>
+  </div>
+</div>
+<script>
+(function () {
+  // Split the URL into the site root, the version folder and the page
+  var match = window.location.pathname.match(/^(.*\/)([^\/]+)\/html\/(.*)$/);
+  if (!match) {
+    return;
+  }
+  var root = match[1], current = match[2], page = match[3];
+
+  fetch(root + "versions.json")
+    .then(function (response) {
+      if (!response.ok) {
+        throw new Error("versions.json: HTTP " + response.status);
+      }
+      return response.json();
+    })
+    .then(function (versions) {
+      var list = document.getElementById("pycbc-version-list");
+      versions.forEach(function (version) {
+        var item = document.createElement("dd");
+        var link = document.createElement("a");
+        // Link to the same page in the other version
+        link.href = root + version + "/html/" + page;
+        link.textContent = version;
+        if (version === current) {
+          var strong = document.createElement("strong");
+          strong.appendChild(link);
+          item.appendChild(strong);
+        } else {
+          item.appendChild(link);
+        }
+        list.appendChild(item);
+      });
+      document.getElementById("pycbc-current-version").textContent = current;
+      document.getElementById("pycbc-versions").hidden = false;
+    })
+    .catch(function (error) {
+      console.debug("PyCBC version selector disabled:", error);
+    });
+})();
+</script>
