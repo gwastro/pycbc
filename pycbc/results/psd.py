@@ -72,6 +72,6 @@ def generate_asd_plot(psddict, output_filename, f_min=10.0):
     asd_ax.set_xlabel("Frequency (Hz)")
     asd_ax.set_ylabel("ASD")
     asd_fig.savefig(output_filename)
-
+    plt.close()
 
 __all__ = ["generate_asd_plot"]
