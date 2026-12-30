@@ -1072,7 +1072,7 @@ class TestConditionalPolarization(unittest.TestCase):
         numpy.random.seed(0)
         loglrs = []
         for seed in range(calls):
-            model._draw_seed = seed  # the draws at a point are fixed by it
+            model.draw_seed = seed  # the draws at a point are fixed by it
             model.update()
             loglrs.append(model.loglr)
         return numpy.array(loglrs)
@@ -1083,7 +1083,7 @@ class TestConditionalPolarization(unittest.TestCase):
         model.update()
         weights = []
         for seed in range(10):
-            model._draw_seed = seed  # the draws at a point are fixed by it
+            model.draw_seed = seed  # the draws at a point are fixed by it
             model.marginalize_vector_weights = 0.0
             model.draw_polarization(300 + 100j, -50 + 200j, 400.0, 380.0, 10.0)
             weights.append(numpy.exp(model.marginalize_vector_weights))

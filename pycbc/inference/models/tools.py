@@ -299,6 +299,39 @@ class DistMarg:
             self.marginalize_vector_params[param] = values
         self._prior_vector_draws = dict(self.marginalize_vector_params)
 
+    @property
+    def draw_seed(self):
+        """
+        The seed of the draws made for the marginalization at each point
+
+        The draws are fixed by this seed and the point, so a point always
+        gives the same likelihood. Its scatter over seeds is the random
+        error of the marginalization::
+
+            for seed in range(20):
+                model.draw_seed = seed
+                model.update(**point)
+                loglrs.append(model.loglr)
+
+        Call ``update`` after setting it, as above. The sky map is drawn from
+        the seed too, so it is made again. Setting the first seed again gives
+        the first likelihood again. Parameters drawn from their prior keep
+        their values; :py:meth:`reset_vector_params` redraws those.
+        """
+        return self._draw_seed
+
+    @draw_seed.setter
+    def draw_seed(self, seed):
+        if hasattr(self, "premarg"):
+            raise ValueError(
+                "draw_seed cannot be changed when the marginalization points "
+                "are precalculated, as they were drawn with the old one"
+            )
+        self._draw_seed = seed
+        # where the sky map is kept
+        if hasattr(self, "tinfo"):
+            del self.tinfo
+
     def _point_rng(self, stream=0):
         """A generator seeded by the draw seed and the current point
 
