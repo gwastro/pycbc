@@ -228,9 +228,6 @@ class Relative(DistMarg, BaseGaussianNoise):
         self.fid_params = self.static_params.copy()
         self.fid_params.update(fiducial_params)
 
-        # the flag used in `_loglr`
-        self.return_sh_hh = False
-
         for k in self.static_params:
             if self.fid_params[k] == "REPLACE":
                 self.fid_params.pop(k)
@@ -883,6 +880,7 @@ class RelativeTime(Relative):
     def _loglr(self):
         r"""
         Computes the log likelihood ratio,
+        or inner product <s|h> and <h|h> if `self.return_sh_hh` is True.
 
         .. math::
 
@@ -896,6 +894,9 @@ class RelativeTime(Relative):
         -------
         float
             The value of the log likelihood ratio.
+        or
+        tuple
+            The inner product (<s|h>, <h|h>).
 
         """
         # get model params
@@ -974,7 +975,8 @@ class RelativeTime(Relative):
                     )
             filt += filter_i
             norm += norm_i
-        return self.marginalize_loglr(filt, norm)
+        loglr = self.marginalize_loglr(filt, norm)
+        return (filt, norm) if self.return_sh_hh else loglr
 
     def _nowaveform_handler(self):
         """Sets loglr values if no waveform generated."""

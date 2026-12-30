@@ -242,4 +242,5 @@ class SingleTemplate(DistMarg, BaseGaussianNoise):
             sh_total += sh * htf
             hh_total += self.hh[ifo] * abs(htf) ** 2.0
 
-        return self.marginalize_loglr(sh_total, hh_total)
+        loglr = self.marginalize_loglr(sh_total, hh_total)
+        return (sh_total, hh_total) if self.return_sh_hh else loglr

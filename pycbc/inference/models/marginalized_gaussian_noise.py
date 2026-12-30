@@ -249,8 +249,6 @@ class MarginalizedTime(DistMarg, BaseGaussianNoise):
         **kwargs,
     ):
 
-        # the flag used in `_loglr`
-        self.return_sh_hh = False
         self.sample_rate = float(sample_rate) if sample_rate is not None else None
         self.kwargs = kwargs
         variable_params, kwargs = self.setup_marginalization(variable_params, **kwargs)
@@ -657,7 +655,7 @@ class MarginalizedPolarization(DistMarg, BaseGaussianNoise):
             p = f"{det}_optimal_snrsq"
             setattr(self._current_stats, p, getattr(self._current_stats, p)[idx])
 
-        return lr
+        return (sh_total, hh_total) if self.return_sh_hh else lr
 
 
 class MarginalizedHMPolPhase(BaseGaussianNoise):

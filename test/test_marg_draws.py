@@ -27,7 +27,7 @@ from pycbc.distributions import CosAngle, JointDistribution, Uniform, UniformAng
 from pycbc.inference import models
 from pycbc.noise import noise_from_psd
 from pycbc.psd import aLIGOZeroDetHighPower
-from pycbc.waveform import get_td_waveform
+from pycbc.waveform import FailedWaveformError, get_td_waveform
 
 IFOS = ("H1", "L1", "V1")
 TC, FLOW, SEGLEN, SRATE = 1300000000.3, 30.0, 8, 2048
@@ -154,6 +154,38 @@ class TestMargDraws(unittest.TestCase):
                     )
                 self.assertEqual(moved.tstart, new.tstart)
                 self.assertEqual(self.loglr(moved), self.loglr(new))
+
+    def test_get_sh_hh(self):
+        """The inner products are those of loglr, and leave the model as is."""
+        for name in MODELS:
+            with self.subTest(model=name):
+                model = self.model(name)
+                loglr = self.loglr(model)
+                stats = model.current_stats
+                weights = numpy.copy(model.marginalize_vector_weights)
+                sh, hh = model.get_sh_hh()
+                self.assertEqual(numpy.shape(hh), (300,))
+                self.assertEqual(model.marginalize_loglr(sh, hh), loglr)
+                self.assertEqual(model.current_stats, stats)
+                numpy.testing.assert_array_equal(
+                    model.marginalize_vector_weights, weights
+                )
+                # asked for before the likelihood, they do not change it
+                model.update(**{p: SIGNAL[p] for p in ("mass1", "distance")})
+                again, _ = model.get_sh_hh()
+                numpy.testing.assert_array_equal(again, sh)
+                self.assertEqual(model.loglr, loglr)
+
+    def test_get_sh_hh_without_waveform(self):
+        """There is nothing to return where the waveform cannot be made."""
+        for name in (*TIME_MODELS, "Relative"):
+            with self.subTest(model=name):
+                model = self.model(name, ignore_failed_waveforms=True)
+                model.update(mass1=-1.0)
+                self.assertEqual(model.loglr, -numpy.inf)
+                with self.assertRaises(FailedWaveformError):
+                    model.get_sh_hh()
+                self.assertEqual(self.loglr(model), self.loglr(self.model(name)))
 
 
 suite = unittest.TestSuite()
