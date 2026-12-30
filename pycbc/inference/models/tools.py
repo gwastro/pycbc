@@ -13,6 +13,7 @@ from scipy.special import erfcx, i0e, log_ndtr, logsumexp
 from pycbc.constants import C_SI
 from pycbc.detector import Detector
 from pycbc.distributions import JointDistribution
+from pycbc.waveform import FailedWaveformError
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +134,9 @@ class DistMarg:
         self.reconstruct_distance = False
         self.reconstruct_vector = False
         self.precalc_antenna_factors = False
+
+        # the flag used in `_loglr`
+        self.return_sh_hh = False
 
         # Handle any requested parameter vector / brute force marginalizations
         self.marginalize_vector_params = {}
@@ -299,6 +303,39 @@ class DistMarg:
             self.marginalize_vector_params[param] = values
         self._prior_vector_draws = dict(self.marginalize_vector_params)
 
+    @property
+    def draw_seed(self):
+        """
+        The seed of the draws made for the marginalization at each point
+
+        The draws are fixed by this seed and the point, so a point always
+        gives the same likelihood. Its scatter over seeds is the random
+        error of the marginalization::
+
+            for seed in range(20):
+                model.draw_seed = seed
+                model.update(**point)
+                loglrs.append(model.loglr)
+
+        Call ``update`` after setting it, as above. The sky map is drawn from
+        the seed too, so it is made again. Setting the first seed again gives
+        the first likelihood again. Parameters drawn from their prior keep
+        their values; :py:meth:`reset_vector_params` redraws those.
+        """
+        return self._draw_seed
+
+    @draw_seed.setter
+    def draw_seed(self, seed):
+        if hasattr(self, "premarg"):
+            raise ValueError(
+                "draw_seed cannot be changed when the marginalization points "
+                "are precalculated, as they were drawn with the old one"
+            )
+        self._draw_seed = seed
+        # where the sky map is kept
+        if hasattr(self, "tinfo"):
+            del self.tinfo
+
     def _point_rng(self, stream=0):
         """A generator seeded by the draw seed and the current point
 
@@ -371,6 +408,42 @@ class DistMarg:
             return_peak=return_peak,
             monitor_ess=self.monitor_vector_ess,
         )
+
+    def get_sh_hh(self):
+        """
+        Return the inner products at the current point
+
+        With a vector marginalization they are arrays, with a value for each
+        of the draws that ``loglr`` is made from. The log weights of those
+        draws are in ``marginalize_vector_weights``, and
+        ``marginalize_loglr(sh, hh, skip_vector=True)`` gives the likelihood
+        of each. The model is left as reading ``loglr`` leaves it.
+
+        Returns
+        -------
+        sh_total: complex or ndarray
+            The total <s|h> inner product summed over detectors
+        hh_total: float or ndarray
+            The total <h|h> inner product summed over detectors
+
+        """
+        # sets the point up, and is then what later reads of it return
+        _ = self.loglr
+        # the same draws are made again, and would add to the weights again
+        weights = self.marginalize_vector_weights
+        self.marginalize_vector_weights = -numpy.log(self.vsamples)
+        self.return_sh_hh = True
+        try:
+            products = self._loglr()
+        finally:
+            self.return_sh_hh = False
+            self.marginalize_vector_weights = weights
+
+        # without a waveform a model gives -inf, for both or in their place
+        hh_total = products[1] if isinstance(products, tuple) else products
+        if numpy.any(hh_total == -numpy.inf):
+            raise FailedWaveformError("There is no waveform at the current point")
+        return products
 
     def premarg_draw(self):
         """Choose random samples from prechosen set"""

@@ -228,9 +228,6 @@ class Relative(DistMarg, BaseGaussianNoise):
         self.fid_params = self.static_params.copy()
         self.fid_params.update(fiducial_params)
 
-        # the flag used in `_loglr`
-        self.return_sh_hh = False
-
         for k in self.static_params:
             if self.fid_params[k] == "REPLACE":
                 self.fid_params.pop(k)
@@ -824,8 +821,22 @@ class RelativeTime(Relative):
         self.setup_peak_lock(sample_rate=self.sample_rate, **kwargs)
         self.draw_ifos(self.ref_snr, **kwargs)
 
+    def setup_bin_layout(self, *args, **kwargs):
+        """
+        Place the frequency bins and compute the summary data for them.
+
+        The reference SNR is made from these, so it is made again when next
+        used. The locked time region and the detectors to draw from follow
+        from it: redo them with :py:meth:`setup_peak_lock` and
+        :py:meth:`draw_ifos`.
+        """
+        super().setup_bin_layout(*args, **kwargs)
+        if hasattr(self, "_ref_snr"):
+            del self._ref_snr
+
     @property
     def ref_snr(self):
+        """The SNR time series of the fiducial waveform in each detector"""
         if not hasattr(self, "_ref_snr"):
             wfs = {
                 ifo: (self.h00_sparse[ifo], self.h00_sparse[ifo])
@@ -869,6 +880,7 @@ class RelativeTime(Relative):
     def _loglr(self):
         r"""
         Computes the log likelihood ratio,
+        or inner product <s|h> and <h|h> if `self.return_sh_hh` is True.
 
         .. math::
 
@@ -882,6 +894,9 @@ class RelativeTime(Relative):
         -------
         float
             The value of the log likelihood ratio.
+        or
+        tuple
+            The inner product (<s|h>, <h|h>).
 
         """
         # get model params
@@ -960,7 +975,8 @@ class RelativeTime(Relative):
                     )
             filt += filter_i
             norm += norm_i
-        return self.marginalize_loglr(filt, norm)
+        loglr = self.marginalize_loglr(filt, norm)
+        return (filt, norm) if self.return_sh_hh else loglr
 
     def _nowaveform_handler(self):
         """Sets loglr values if no waveform generated."""

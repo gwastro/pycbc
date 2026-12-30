@@ -359,7 +359,7 @@ class TestThroughAModel(unittest.TestCase):
         )
         values = []
         for seed in range(5):
-            model._draw_seed = seed  # the draws at a point are fixed by it
+            model.draw_seed = seed  # the draws at a point are fixed by it
             model.update(**(self.POINT if point is None else point))
             values.append(model.loglr)
         return numpy.array(values), model
