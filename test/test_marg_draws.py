@@ -136,6 +136,25 @@ class TestMargDraws(unittest.TestCase):
         with self.assertRaises(ValueError):
             model.draw_seed = 1
 
+    def test_moved_fiducial(self):
+        """Moving the fiducial gives the model that is set up there."""
+        lock = {"peak_lock_snr": 4.0}
+        for name in ("RelativeTime", "RelativeTimeDom"):
+            with self.subTest(model=name):
+                new = self.model(name, fiducial_mass1=26.0, **lock)
+                moved = self.model(name, **lock)
+                moved.fid_params["mass1"] = 26.0
+                moved.setup_fiducial()
+                moved.setup_bin_layout(0.1, None, False, 2)
+                moved.setup_peak_lock(sample_rate=moved.sample_rate, **lock)
+                moved.draw_ifos(moved.ref_snr)
+                for ifo in IFOS:
+                    numpy.testing.assert_array_equal(
+                        moved.ref_snr[ifo].numpy(), new.ref_snr[ifo].numpy()
+                    )
+                self.assertEqual(moved.tstart, new.tstart)
+                self.assertEqual(self.loglr(moved), self.loglr(new))
+
 
 suite = unittest.TestSuite()
 suite.addTest(unittest.TestLoader().loadTestsFromTestCase(TestMargDraws))

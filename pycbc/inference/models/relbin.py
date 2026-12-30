@@ -824,8 +824,22 @@ class RelativeTime(Relative):
         self.setup_peak_lock(sample_rate=self.sample_rate, **kwargs)
         self.draw_ifos(self.ref_snr, **kwargs)
 
+    def setup_bin_layout(self, *args, **kwargs):
+        """
+        Place the frequency bins and compute the summary data for them.
+
+        The reference SNR is made from these, so it is made again when next
+        used. The locked time region and the detectors to draw from follow
+        from it: redo them with :py:meth:`setup_peak_lock` and
+        :py:meth:`draw_ifos`.
+        """
+        super().setup_bin_layout(*args, **kwargs)
+        if hasattr(self, "_ref_snr"):
+            del self._ref_snr
+
     @property
     def ref_snr(self):
+        """The SNR time series of the fiducial waveform in each detector"""
         if not hasattr(self, "_ref_snr"):
             wfs = {
                 ifo: (self.h00_sparse[ifo], self.h00_sparse[ifo])
