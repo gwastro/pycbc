@@ -533,25 +533,15 @@ class Relative(DistMarg, BaseGaussianNoise):
         likelihood
         """
         # Check if this model *can* be included in a multi-signal model.
-        # All marginalizations must currently be disabled to work: each
-        # submodel marginalizes before the cross terms are added, and the
-        # log of a product of integrals is not the integral of the joint,
-        # so combining the two gives a wrong answer rather than a slow one.
+        # All marginalizations must currently be disabled to work!
         if (
             self.marginalize_vector_params
             or self.marginalize_distance
             or self.marginalize_phase
         ):
             raise ValueError(
-                f"Cannot use {type(self).__name__} inside of multi_signal while "
-                "any marginalization is enabled. Each submodel marginalizes "
-                "before the cross terms <h_i|h_j> are added, so the result "
-                "is a wrong likelihood rather than a slow one. Disable "
-                "marginalize_phase, marginalize_distance and "
-                "marginalize_vector_params. If instead the submodels "
-                "describe independent data, so that the cross terms vanish, "
-                "joint_primary_marginalized marginalizes the combined "
-                "likelihood and can be used."
+                f"Cannot use {type(self).__name__} inside of multi_signal "
+                "if marginalizations are enabled"
             )
         return [type(self)]
 
@@ -567,58 +557,38 @@ class Relative(DistMarg, BaseGaussianNoise):
                 # Combine the grids
                 edge = numpy.union1d(m1.edges[ifo], m2.edges[ifo])
 
-                # A reference waveform is zero outside the band its own
-                # model analyzes, and the ratio of signal to reference is
-                # what gets interpolated, so an edge only one of them
-                # covers would be divided by zero. Dropping those leaves
-                # the band both models see.
-                edge = edge[(h1[edge] != 0) & (h2[edge] != 0)]
+                # Remove any points where either reference is zero
+                keep = numpy.where((h1[edge] != 0) & (h2[edge] != 0))[0]
+                edge = edge[keep]
+                if len(edge) < 2:
+                    continue  # no band in common, so no cross term
                 fedge = m1.f[ifo][edge]
-
-                # Each model stores its reference without the time shift it
-                # applies to its own copy of the data instead, so the shifts
-                # go back on before the references are combined; only the
-                # difference between them survives. The kernels pair this
-                # summary data with r1 conj(r2), so the references enter in
-                # the opposite order and what is summed is <h2|h1>. Only the
-                # real part is used, and the two agree there.
-                s1 = numpy.exp(-2.0j * numpy.pi * m1.f[ifo] * m1.ta[ifo])
-                s2 = numpy.exp(-2.0j * numpy.pi * m2.f[ifo] * m2.ta[ifo])
 
                 bins = numpy.array(
                     [(edge[i], edge[i + 1]) for i in range(len(edge) - 1)]
                 )
-                a0, a1 = self.summary_product(h2 * s2, h1 * s1, bins, ifo)
+                # the references are stored without their time shift
+                h1 = h1 * numpy.exp(-2.0j * numpy.pi * m1.f[ifo] * m1.ta[ifo])
+                h2 = h2 * numpy.exp(-2.0j * numpy.pi * m2.f[ifo] * m2.ta[ifo])
+                a0, a1 = self.summary_product(h1, h2, bins, ifo)
                 self.hihj[(m1, m2)][ifo] = a0, a1, fedge
 
-    def project_wf_parts(self, parts, ifo, fedge):
-        """Re-express the current waveform pieces on other frequencies
-
-        The waveform itself oscillates far too quickly to be interpolated,
-        but its ratio to the reference waveform does not; that smoothness is
-        the assumption relative binning is built on. So it is the ratio that
-        is moved onto the requested frequencies here, and the reference
-        waveform is replaced by ones. The likelihood kernels divide by the
-        reference waveform, so they recover the same ratio either way.
+    def wf_parts_at(self, ifo, fedge):
+        """The current waveform parts, moved onto other bin edges. Only the
+        ratio to the reference is smooth enough to be interpolated.
         """
-        freqs = self.fedges[ifo]
-        if numpy.array_equal(freqs, fedge):
+        parts = self._current_wf_parts[ifo]
+        if numpy.array_equal(self.fedges[ifo], fedge):
             return parts
 
-        def onto(x):
-            # numpy.interp takes complex values directly; the antenna
-            # factors arrive as scalars and have nothing to move
+        def move(x):
             if numpy.ndim(x) == 0:
                 return x
-            return numpy.interp(fedge, freqs, x)
+            if numpy.iscomplexobj(x):
+                x = x / parts[-1]
+            return numpy.interp(fedge, self.fedges[ifo], x)
 
-        ones = numpy.ones(len(fedge), dtype=numpy.complex128)
-        if self.still_needs_det_response:
-            dtc, channel, h00 = parts
-            return onto(dtc), onto(channel / h00), ones
-
-        fp, fc, dtc, hp, hc, h00 = parts
-        return (onto(fp), onto(fc), onto(dtc), onto(hp / h00), onto(hc / h00), ones)
+        return [move(x) for x in parts]
 
     def multi_loglikelihood(self, models):
         """Calculate a multi-model (signal) likelihood"""
@@ -633,15 +603,9 @@ class Relative(DistMarg, BaseGaussianNoise):
 
         if self.still_needs_det_response:
             for m1, m2 in itertools.combinations(models, 2):
-                for det in self.data:
-                    a0, a1, fedge = self.hihj[(m1, m2)][det]
-
-                    dtc, channel, h00 = m1.project_wf_parts(
-                        m1._current_wf_parts[det], det, fedge
-                    )
-                    dtc2, channel2, h002 = m2.project_wf_parts(
-                        m2._current_wf_parts[det], det, fedge
-                    )
+                for det, (a0, a1, fedge) in self.hihj[(m1, m2)].items():
+                    dtc, channel, h00 = m1.wf_parts_at(det, fedge)
+                    dtc2, channel2, h002 = m2.wf_parts_at(det, fedge)
 
                     c1c2 = self.mlik(
                         fedge, dtc, channel, h00, dtc2, channel2, h002, a0, a1
@@ -650,15 +614,10 @@ class Relative(DistMarg, BaseGaussianNoise):
         else:
             # finally add in the lognl term from this model
             for m1, m2 in itertools.combinations(models, 2):
-                for det in self.data:
-                    a0, a1, fedge = self.hihj[(m1, m2)][det]
-
-                    fp, fc, dtc, hp, hc, h00 = m1.project_wf_parts(
-                        m1._current_wf_parts[det], det, fedge
-                    )
-                    fp2, fc2, dtc2, hp2, hc2, h002 = m2.project_wf_parts(
-                        m2._current_wf_parts[det], det, fedge
-                    )
+                for det, (a0, a1, fedge) in self.hihj[(m1, m2)].items():
+                    # these kernels conjugate the second signal, not the first
+                    fp, fc, dtc, hp, hc, h00 = m2.wf_parts_at(det, fedge)
+                    fp2, fc2, dtc2, hp2, hc2, h002 = m1.wf_parts_at(det, fedge)
 
                     h1h2 = self.mlik(
                         fedge,

@@ -16,349 +16,220 @@
 
 """Tests of the multi-signal likelihood of the relative binning model.
 
-When several signals overlap in the same data the likelihood ratio picks up a
-cross term for every pair, -Re<h_i|h_j>, which is what the relative binning
-model calculates in ``multi_loglikelihood``. That term is zero-error at the
-point the summary data was built at, so it can be badly wrong everywhere else
-and still look right in a spot check; these tests therefore compare against a
-direct, unbinned inner product at parameters displaced from the fiducial ones.
+Every pair of overlapping signals adds a cross term, -Re<h_i|h_j>. It is exact
+at the reference parameters, so an error there is easy to miss; these tests
+compare with a direct inner product away from them.
 """
 
+import itertools
 import unittest
+from unittest import mock
 
 import numpy
 from utils import parse_args_cpu_only, simple_exit
 
 from pycbc.detector import Detector
-from pycbc.inference.models import Relative
+from pycbc.inference.models import Relative, SingleTemplate
 from pycbc.psd import aLIGOZeroDetHighPower
-from pycbc.types import FrequencySeries
+from pycbc.types import Array, FrequencySeries
 from pycbc.waveform import get_fd_waveform_sequence
+from pycbc.waveform.waveform import fd_det_sequence
 
 parse_args_cpu_only("Relative binning multi-signal model")
 
 IFOS = ["H1", "L1"]
-SEGLEN = 8
-DF = 1.0 / SEGLEN
-FLOW = 25.0
-FHIGH = 300.0
-FNYQ = 512.0
+DF = 1.0 / 8
+FLOW, FHIGH, FNYQ = 25.0, 300.0, 512.0
 TC = 1234567890.0
+END = TC + 2
 
-# Three overlapping signals. They differ in sky position and time as well as
-# in mass, so the pieces the cross term has to line up -- the reference
-# waveform of one model against the time shift of another -- are all distinct.
+NAMES = ["mass1", "mass2", "spin1z", "spin2z", "distance", "inclination"]
+NAMES += ["coa_phase", "polarization", "ra", "dec", "tc"]
 SIGNALS = [
-    {
-        "mass1": 40.0,
-        "mass2": 35.0,
-        "spin1z": 0.1,
-        "spin2z": 0.05,
-        "distance": 500.0,
-        "inclination": 0.4,
-        "coa_phase": 1.1,
-        "polarization": 0.3,
-        "ra": 1.7,
-        "dec": -0.5,
-        "tc": TC,
-    },
-    {
-        "mass1": 22.0,
-        "mass2": 18.0,
-        "spin1z": -0.2,
-        "spin2z": 0.3,
-        "distance": 400.0,
-        "inclination": 1.1,
-        "coa_phase": 0.2,
-        "polarization": 2.0,
-        "ra": 0.6,
-        "dec": 0.9,
-        "tc": TC + 0.01,
-    },
-    {
-        "mass1": 30.0,
-        "mass2": 12.0,
-        "spin1z": 0.4,
-        "spin2z": -0.1,
-        "distance": 450.0,
-        "inclination": 0.8,
-        "coa_phase": 2.4,
-        "polarization": 1.2,
-        "ra": 4.1,
-        "dec": 0.2,
-        "tc": TC - 0.02,
-    },
+    dict(zip(NAMES, values, strict=True))
+    for values in [
+        (40.0, 35.0, 0.1, 0.05, 500.0, 0.4, 1.1, 0.3, 1.7, -0.5, TC),
+        (22.0, 18.0, -0.2, 0.3, 400.0, 1.1, 0.2, 2.0, 0.6, 0.9, TC + 0.01),
+        (30.0, 12.0, 0.4, -0.1, 450.0, 0.8, 2.4, 1.2, 4.1, 0.2, TC - 0.02),
+    ]
 ]
 FIXED = {"f_lower": 20.0, "approximant": "IMRPhenomD"}
-# The same signals with their higher modes. The modes beat against each
-# other across the band, so the ratio of signal to reference carries
-# structure the dominant mode alone does not, which is what the cross term
-# has to interpolate onto a grid neither model owns.
 HIGHER_MODES = {"f_lower": 20.0, "approximant": "IMRPhenomXHM"}
 VARIABLE = ["distance", "coa_phase", "tc"]
 
-# Displacements applied to every signal in turn: a shift in coalescence
-# phase, a factor on the distance and a shift in coalescence time. The
-# first is the fiducial point itself, where any cross term agrees. The time
-# shift is what makes the ratio of signal to reference vary across the band.
+# shifts from the reference: phase, factor on the distance, time
 OFFSETS = [(0.0, 1.0, 0.0), (0.2, 1.05, 0.001), (1.0, 0.8, -0.002), (2.5, 1.3, 0.003)]
 
-# How far the binned likelihood may sit from the unbinned one, in nats. This
-# is the truncation error of the binning at the epsilon used below, measured
-# at 0.0057 nats for one signal and 0.0071 for three; the defects it guards
-# against were 138 and 600 nats at these same displacements.
+# nats; the binning itself costs up to 0.007 here
 TOL = 0.02
 
 
-def project(params, ifo, freqs, end_time, fixed=FIXED):
+def project(params, ifo, freqs, fixed):
     """The detector frame waveform on the given frequencies."""
-    hp, hc = get_fd_waveform_sequence(sample_points=freqs, **dict(params, **fixed))
+    hp, hc = get_fd_waveform_sequence(sample_points=Array(freqs), **params, **fixed)
     det = Detector(ifo)
-    fp, fc = det.antenna_pattern(
-        params["ra"], params["dec"], params["polarization"], params["tc"]
-    )
-    dt = det.time_delay_from_earth_center(params["ra"], params["dec"], params["tc"])
-    h = fp * hp.numpy() + fc * hc.numpy()
-    return h * numpy.exp(
-        -2.0j * numpy.pi * numpy.array(freqs) * (params["tc"] + dt - end_time)
-    )
+    sky = params["ra"], params["dec"]
+    fp, fc = det.antenna_pattern(*sky, params["polarization"], params["tc"])
+    dt = params["tc"] + det.time_delay_from_earth_center(*sky, params["tc"]) - END
+    return (fp * hp + fc * hc).numpy() * numpy.exp(-2.0j * numpy.pi * freqs * dt)
+
+
+def with_response(ifos=None, sample_points=None, **params):
+    """A waveform that includes the detector response, as those for LISA do.
+
+    It is given in absolute time, hence the extra phase.
+    """
+    freqs = numpy.array(sample_points)
+    wave = project({k: params[k] for k in NAMES}, ifos, freqs, FIXED)
+    return {ifos: Array(wave * numpy.exp(-2.0j * numpy.pi * (freqs * END % 1)))}
+
+
+with_response.required = []
 
 
 class TestRelbinMultiSignal(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         flen = int(FNYQ / DF) + 1
+        cls.freqs = numpy.arange(flen) * DF
         cls.psd = aLIGOZeroDetHighPower(flen, DF, 15.0)
-        cls.psds = dict.fromkeys(IFOS, cls.psd)
-        cls.data = cls.make_data(SIGNALS, FIXED)
+        cls.data = cls.make_data(FIXED)
 
     @classmethod
-    def make_data(cls, signals, fixed):
+    def make_data(cls, fixed):
         """Zero noise data holding all of the signals at once."""
-        flen = int(FNYQ / DF) + 1
+        sl = slice(int(FLOW / DF), int(FHIGH / DF) + 1)
         data = {}
         for ifo in IFOS:
-            d = FrequencySeries(
-                numpy.zeros(flen, dtype=numpy.complex128),
-                delta_f=DF,
-                epoch=TC - SEGLEN + 2,
-            )
-            freqs = d.sample_frequencies.numpy()
-            sl = slice(int(FLOW / DF), int(FHIGH / DF) + 1)
-            for params in signals:
-                d.data[sl] += project(params, ifo, freqs[sl], float(d.end_time), fixed)
-            data[ifo] = d
+            d = numpy.zeros(len(cls.freqs), dtype=numpy.complex128)
+            d[sl] = sum(project(p, ifo, cls.freqs[sl], fixed) for p in SIGNALS)
+            data[ifo] = FrequencySeries(d, delta_f=DF, epoch=END - 1 / DF)
         return data
 
-    def make_model(
-        self, params, *, epsilon=0.05, flow=FLOW, fhigh=FHIGH, data=None, fixed=FIXED
-    ):
-        static = {k: v for k, v in params.items() if k not in VARIABLE}
-        static.update(fixed)
-        data = self.data if data is None else data
+    def make_model(self, index, *, flow=FLOW, fhigh=FHIGH, fixed=FIXED, **kwargs):
+        params = dict(SIGNALS[index], **fixed)
+        kwargs = {"epsilon": 0.05, "marginalize_phase": False, **kwargs}
         return Relative(
             VARIABLE,
-            {ifo: data[ifo].copy() for ifo in IFOS},
+            {ifo: d.copy() for ifo, d in self.data.items()},
             low_frequency_cutoff=dict.fromkeys(IFOS, flow),
             high_frequency_cutoff=dict.fromkeys(IFOS, fhigh),
-            psds=self.psds,
-            static_params=static,
-            fiducial_params=dict(params, **fixed),
-            epsilon=epsilon,
-            marginalize_phase=False,
+            psds=dict.fromkeys(IFOS, self.psd),
+            static_params={k: v for k, v in params.items() if k not in VARIABLE},
+            fiducial_params=params,
+            **kwargs,
         )
 
-    def direct_loglr(self, models, plist, data=None, fixed=FIXED):
-        """<d|h> - 0.5<h|h> for the summed signal, without any binning.
+    def direct_loglr(self, models, plist, fixed):
+        """The same likelihood, summed over frequency without binning.
 
-        The sum runs over exactly the samples the binned models cover, so
-        that the only difference left is the binning itself.
+        A signal counts in the band of its own model, and a pair of them
+        where both of their bands are.
         """
-        total = 0.0
-        data = self.data if data is None else data
+
+        def inner(a, b):
+            good = (a != 0) & (b != 0)
+            return 4 * DF * (a[good].conj() * b[good] / psd[good]).sum().real
+
+        total, psd = 0.0, self.psd.numpy()
         for ifo in IFOS:
-            d = data[ifo]
-            freqs = d.sample_frequencies.numpy()
-            sl = slice(
-                max(m.edges[ifo][0] for m in models),
-                min(m.edges[ifo][-1] for m in models),
-            )
-            h = sum(project(p, ifo, freqs[sl], float(d.end_time), fixed) for p in plist)
-            psd = self.psd.numpy()[sl]
-            sh = 4 * DF * (numpy.conjugate(h) * d.numpy()[sl] / psd).sum()
-            hh = 4 * DF * ((numpy.abs(h) ** 2) / psd).sum()
-            total += sh.real - 0.5 * hh.real
+            waves = []
+            for model, params in zip(models, plist, strict=True):
+                sl = slice(model.edges[ifo][0], model.edges[ifo][-1])
+                h = numpy.zeros(len(self.freqs), dtype=numpy.complex128)
+                h[sl] = project(params, ifo, self.freqs[sl], fixed)
+                waves.append(h)
+
+            total += sum(inner(self.data[ifo].numpy(), h) for h in waves)
+            total -= sum(0.5 * inner(h, h) for h in waves)
+            total -= sum(inner(a, b) for a, b in itertools.combinations(waves, 2))
         return total
 
-    def displaced(self, index, offset, scale, dt):
-        params = dict(SIGNALS[index])
-        params["coa_phase"] = params["coa_phase"] + offset
-        params["distance"] = params["distance"] * scale
-        params["tc"] = params["tc"] + dt
-        return params
-
-    def check_models(self, models, tolerance, data=None, fixed=FIXED):
-        """Multi-signal likelihood versus the summed waveform likelihood."""
-        errors = []
-        for offset, scale, dt in OFFSETS:
-            plist = [
-                self.displaced(i, offset * (i + 1), scale, dt / (i + 1))
-                for i in range(len(models))
-            ]
-            for model, params in zip(models, plist, strict=True):
-                model.update(
-                    distance=params["distance"],
-                    coa_phase=params["coa_phase"],
-                    tc=params["tc"],
-                )
+    def check(self, *models, fixed=FIXED, tol=TOL):
+        """Compare with the direct sum at each of the offsets."""
+        for phase, scale, dt in OFFSETS:
+            plist = []
+            for i, model in enumerate(models):
+                p = dict(SIGNALS[i])
+                p["coa_phase"] += phase * (i + 1)
+                p["distance"] *= scale
+                p["tc"] += dt / (i + 1)
+                model.update(**{k: p[k] for k in VARIABLE})
+                plist.append(p)
             loglr = models[0].multi_loglikelihood(models[1:]) - models[0].lognl
-            errors.append(loglr - self.direct_loglr(models, plist, data, fixed))
-        largest = numpy.abs(errors).max()
-        self.assertLess(
-            largest,
-            tolerance,
-            f"multi-signal loglr is off by up to {largest} nats; "
-            f"errors at each point: {errors}",
-        )
-        return errors
+            direct = self.direct_loglr(models, plist, fixed)
+            self.assertAlmostEqual(loglr, direct, delta=tol, msg=f"{phase=} {dt=}")
 
-    def test_single_signal_reference(self):
-        """The unbinned reference has to agree with one model on its own.
-
-        Without this the other tests could be comparing two different
-        conventions for the waveform rather than testing the cross term.
-        """
-        model = self.make_model(SIGNALS[0])
-        for offset, scale, dt in OFFSETS:
-            params = self.displaced(0, offset, scale, dt)
-            model.update(
-                distance=params["distance"],
-                coa_phase=params["coa_phase"],
-                tc=params["tc"],
-            )
-            self.assertAlmostEqual(
-                model.loglr, self.direct_loglr([model], [params]), delta=TOL
-            )
-
-    def test_two_signals(self):
-        """Two overlapping signals sharing a bin layout."""
-        models = [self.make_model(p) for p in SIGNALS[:2]]
-        self.check_models(models, TOL)
-
-    def test_three_signals(self):
-        """All three pairs of cross terms have to be right at once."""
-        models = [self.make_model(p) for p in SIGNALS]
-        self.check_models(models, TOL)
-
-    def band_loglr(self, models, plist):
-        """The reference when the models do not analyze the same band.
-
-        A signal contributes where its own model is looking, and a pair of
-        signals interfere only where both are, so the two terms are summed
-        over different ranges. With one band this reduces to direct_loglr.
-        """
-        total = 0.0
-        for ifo in IFOS:
-            d = self.data[ifo]
-            freqs = d.sample_frequencies.numpy()
-            psd = self.psd.numpy()
-            waves, spans = [], []
-            for model, params in zip(models, plist, strict=True):
-                lo, hi = model.edges[ifo][0], model.edges[ifo][-1]
-                spans.append((lo, hi))
-                waves.append(project(params, ifo, freqs[lo:hi], float(d.end_time)))
-            for (lo, hi), h in zip(spans, waves, strict=True):
-                sh = 4 * DF * (numpy.conjugate(h) * d.numpy()[lo:hi] / psd[lo:hi]).sum()
-                hh = 4 * DF * ((numpy.abs(h) ** 2) / psd[lo:hi]).sum()
-                total += sh.real - 0.5 * hh.real
-            for i in range(len(models)):
-                for j in range(i + 1, len(models)):
-                    lo = max(spans[i][0], spans[j][0])
-                    hi = min(spans[i][1], spans[j][1])
-                    if hi <= lo:
-                        continue
-                    hi_i = waves[i][lo - spans[i][0] : hi - spans[i][0]]
-                    hj = waves[j][lo - spans[j][0] : hi - spans[j][0]]
-                    cross = 4 * DF * (numpy.conjugate(hi_i) * hj / psd[lo:hi]).sum()
-                    total -= cross.real
-        return total
+    def test_number_of_signals(self):
+        """One signal checks the direct sum, three have every pair at once."""
+        for n in (1, 2, 3):
+            with self.subTest(signals=n):
+                self.check(*[self.make_model(i) for i in range(n)])
 
     def test_higher_modes(self):
-        """Signals carrying their higher modes, not the dominant one alone.
-
-        The modes beat against each other across the band, so the ratio of
-        signal to reference is far less linear than for the dominant mode
-        alone, and the cross term has to interpolate that ratio onto a grid
-        neither model owns. That makes the cross term the demanding part:
-        at epsilon 0.05 a single higher-mode signal is good to 0.015 nats,
-        while the pair is off by 1.7. Both reach 0.0008 at 0.01, so a
-        multi-signal analysis of waveforms with higher modes wants finer
-        bins than the same waveforms one at a time.
-        """
-        data = self.make_data(SIGNALS[:2], HIGHER_MODES)
-        models = [
-            self.make_model(p, epsilon=0.01, data=data, fixed=HIGHER_MODES)
-            for p in SIGNALS[:2]
-        ]
-        self.check_models(models, TOL, data, HIGHER_MODES)
-
-    def test_differing_bands(self):
-        """Submodels do not have to analyze the same frequencies.
-
-        Where only one model is looking, only that signal contributes; the
-        two interfere only where both are. The reference waveform of a
-        model is zero outside its own band, so an edge taken from the
-        other model's range would be divided by zero if it were kept.
-        """
-        models = [
-            self.make_model(SIGNALS[0]),
-            self.make_model(SIGNALS[1], flow=FLOW + 15.0, fhigh=FHIGH - 60.0),
-        ]
-        for ifo in IFOS:
-            self.assertGreater(models[1].edges[ifo][0], models[0].edges[ifo][0])
-            self.assertLess(models[1].edges[ifo][-1], models[0].edges[ifo][-1])
-
-        errors = []
-        for offset, scale, dt in OFFSETS:
-            plist = [
-                self.displaced(i, offset * (i + 1), scale, dt / (i + 1))
-                for i in range(len(models))
+        """These need finer bins, as the modes beat against each other."""
+        with mock.patch.object(self, "data", self.make_data(HIGHER_MODES)):
+            models = [
+                self.make_model(i, epsilon=0.01, fixed=HIGHER_MODES) for i in range(2)
             ]
-            for model, params in zip(models, plist, strict=True):
-                model.update(
-                    distance=params["distance"],
-                    coa_phase=params["coa_phase"],
-                    tc=params["tc"],
-                )
-            loglr = models[0].multi_loglikelihood(models[1:]) - models[0].lognl
-            errors.append(loglr - self.band_loglr(models, plist))
-        largest = numpy.abs(errors).max()
-        self.assertTrue(
-            numpy.isfinite(largest), f"the cross term is not finite: {errors}"
-        )
-        self.assertLess(
-            largest,
-            TOL,
-            f"multi-signal loglr is off by up to {largest} nats; "
-            f"errors at each point: {errors}",
-        )
+            self.check(*models, fixed=HIGHER_MODES)
 
-    def test_differing_bin_layouts(self):
-        """Submodels do not have to agree on where the bin edges are.
+    def test_different_bins(self):
+        """The models do not have to share their bin edges."""
+        models = self.make_model(0), self.make_model(1, epsilon=0.02)
+        self.assertNotEqual(len(models[0].edges["H1"]), len(models[1].edges["H1"]))
+        self.check(*models)
 
-        Any difference in the band, the reference waveform or the binning
-        tolerance leaves the two models with unrelated sets of bin edges,
-        and the cross term then has to be evaluated on a grid that is
-        native to neither of them. Different epsilons is the cheapest way
-        to force that here.
+    def test_different_bands(self):
+        """Bands inside one another, that touch, and that are apart."""
+        for fhigh, band in [
+            (FHIGH, {"flow": 40.0, "fhigh": 240.0}),
+            (120.0, {"flow": 100.0}),
+            (120.0, {"flow": 120.0}),
+            (120.0, {"flow": 150.0}),
+        ]:
+            with self.subTest(
+                fhigh=fhigh, **{f"other_{k}": v for k, v in band.items()}
+            ):
+                self.check(self.make_model(0, fhigh=fhigh), self.make_model(1, **band))
+
+    def test_waveform_with_detector_response(self):
+        """These use another kernel.
+
+        The tolerance is wider as their phase holds the full GPS time, and
+        rounding it costs up to 0.07 nats.
         """
-        models = [
-            self.make_model(p, epsilon=e)
-            for p, e in zip(SIGNALS[:2], [0.05, 0.02], strict=True)
-        ]
-        for ifo in IFOS:
-            self.assertNotEqual(len(models[0].edges[ifo]), len(models[1].edges[ifo]))
-        self.check_models(models, TOL)
+        fixed = dict(FIXED, approximant="with_response")
+        with mock.patch.dict(fd_det_sequence, with_response=with_response):
+            for band in ({}, {"flow": 40.0, "fhigh": 240.0}):
+                models = [
+                    self.make_model(0, fixed=fixed),
+                    self.make_model(1, fixed=fixed, **band),
+                ]
+                self.assertTrue(models[0].still_needs_det_response)
+                self.check(*models, tol=0.1)
+
+    def test_marginalization_is_refused(self):
+        """The error has to get past the hasattr in MultiSignalModel."""
+
+        def single_template(marginalize_phase):
+            static = {k: v for k, v in SIGNALS[0].items() if k != "distance"}
+            return SingleTemplate(
+                ["distance"],
+                {ifo: d.copy() for ifo, d in self.data.items()},
+                low_frequency_cutoff=dict.fromkeys(IFOS, FLOW),
+                psds=dict.fromkeys(IFOS, self.psd),
+                static_params=dict(static, **FIXED),
+                sample_rate=1024,
+                marginalize_phase=marginalize_phase,
+            )
+
+        for make in (single_template, lambda **kw: self.make_model(0, **kw)):
+            model = make(marginalize_phase=False)
+            self.assertEqual(model.multi_signal_support, [type(model)])
+            model = make(marginalize_phase=True)
+            with self.assertRaisesRegex(ValueError, "multi_signal"):
+                hasattr(model, "multi_signal_support")
 
 
 suite = unittest.TestSuite()

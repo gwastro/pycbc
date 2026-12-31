@@ -16,6 +16,7 @@
 """This module provides model classes that assume the noise is Gaussian."""
 
 import itertools
+import logging
 
 import numpy
 
@@ -25,6 +26,8 @@ from pycbc.waveform import get_fd_waveform
 
 from .gaussian_noise import BaseGaussianNoise
 from .tools import DistMarg
+
+logger = logging.getLogger(__name__)
 
 
 class SingleTemplate(DistMarg, BaseGaussianNoise):
@@ -143,25 +146,15 @@ class SingleTemplate(DistMarg, BaseGaussianNoise):
         likelihood
         """
         # Check if this model *can* be included in a multi-signal model.
-        # All marginalizations must currently be disabled to work: each
-        # submodel marginalizes before the cross terms are added, and the
-        # log of a product of integrals is not the integral of the joint,
-        # so combining the two gives a wrong answer rather than a slow one.
+        # All marginalizations must currently be disabled to work!
         if (
             self.marginalize_vector_params
             or self.marginalize_distance
             or self.marginalize_phase
         ):
             raise ValueError(
-                f"Cannot use {type(self).__name__} inside of multi_signal while "
-                "any marginalization is enabled. Each submodel marginalizes "
-                "before the cross terms <h_i|h_j> are added, so the result "
-                "is a wrong likelihood rather than a slow one. Disable "
-                "marginalize_phase, marginalize_distance and "
-                "marginalize_vector_params. If instead the submodels "
-                "describe independent data, so that the cross terms vanish, "
-                "joint_primary_marginalized marginalizes the combined "
-                "likelihood and can be used."
+                f"Cannot use {type(self).__name__} inside of multi_signal "
+                "if marginalizations are enabled"
             )
         return [type(self)]
 
