@@ -539,9 +539,9 @@ class Relative(DistMarg, BaseGaussianNoise):
             or self.marginalize_distance
             or self.marginalize_phase
         ):
-            logger.info(
-                "Cannot use single template model inside of"
-                "multi_signal if marginalizations are enabled"
+            raise ValueError(
+                f"Cannot use {type(self).__name__} inside of multi_signal "
+                "if marginalizations are enabled"
             )
         return [type(self)]
 
@@ -555,18 +555,40 @@ class Relative(DistMarg, BaseGaussianNoise):
                 h2 = m2.h00[ifo]
 
                 # Combine the grids
-                edge = numpy.unique([m1.edges[ifo], m2.edges[ifo]])
+                edge = numpy.union1d(m1.edges[ifo], m2.edges[ifo])
 
                 # Remove any points where either reference is zero
-                keep = numpy.where((h1[edge] != 0) | (h2[edge] != 0))[0]
+                keep = numpy.where((h1[edge] != 0) & (h2[edge] != 0))[0]
                 edge = edge[keep]
+                if len(edge) < 2:
+                    continue  # no band in common, so no cross term
                 fedge = m1.f[ifo][edge]
 
                 bins = numpy.array(
                     [(edge[i], edge[i + 1]) for i in range(len(edge) - 1)]
                 )
+                # the references are stored without their time shift
+                h1 = h1 * numpy.exp(-2.0j * numpy.pi * m1.f[ifo] * m1.ta[ifo])
+                h2 = h2 * numpy.exp(-2.0j * numpy.pi * m2.f[ifo] * m2.ta[ifo])
                 a0, a1 = self.summary_product(h1, h2, bins, ifo)
                 self.hihj[(m1, m2)][ifo] = a0, a1, fedge
+
+    def wf_parts_at(self, ifo, fedge):
+        """The current waveform parts, moved onto other bin edges. Only the
+        ratio to the reference is smooth enough to be interpolated.
+        """
+        parts = self._current_wf_parts[ifo]
+        if numpy.array_equal(self.fedges[ifo], fedge):
+            return parts
+
+        def move(x):
+            if numpy.ndim(x) == 0:
+                return x
+            if numpy.iscomplexobj(x):
+                x = x / parts[-1]
+            return numpy.interp(fedge, self.fedges[ifo], x)
+
+        return [move(x) for x in parts]
 
     def multi_loglikelihood(self, models):
         """Calculate a multi-model (signal) likelihood"""
@@ -581,11 +603,9 @@ class Relative(DistMarg, BaseGaussianNoise):
 
         if self.still_needs_det_response:
             for m1, m2 in itertools.combinations(models, 2):
-                for det in self.data:
-                    a0, a1, fedge = self.hihj[(m1, m2)][det]
-
-                    dtc, channel, h00 = m1._current_wf_parts[det]
-                    dtc2, channel2, h002 = m2._current_wf_parts[det]
+                for det, (a0, a1, fedge) in self.hihj[(m1, m2)].items():
+                    dtc, channel, h00 = m1.wf_parts_at(det, fedge)
+                    dtc2, channel2, h002 = m2.wf_parts_at(det, fedge)
 
                     c1c2 = self.mlik(
                         fedge, dtc, channel, h00, dtc2, channel2, h002, a0, a1
@@ -594,11 +614,10 @@ class Relative(DistMarg, BaseGaussianNoise):
         else:
             # finally add in the lognl term from this model
             for m1, m2 in itertools.combinations(models, 2):
-                for det in self.data:
-                    a0, a1, fedge = self.hihj[(m1, m2)][det]
-
-                    fp, fc, dtc, hp, hc, h00 = m1._current_wf_parts[det]
-                    fp2, fc2, dtc2, hp2, hc2, h002 = m2._current_wf_parts[det]
+                for det, (a0, a1, fedge) in self.hihj[(m1, m2)].items():
+                    # these kernels conjugate the second signal, not the first
+                    fp, fc, dtc, hp, hc, h00 = m2.wf_parts_at(det, fedge)
+                    fp2, fc2, dtc2, hp2, hc2, h002 = m1.wf_parts_at(det, fedge)
 
                     h1h2 = self.mlik(
                         fedge,

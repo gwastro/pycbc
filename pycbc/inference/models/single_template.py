@@ -152,9 +152,9 @@ class SingleTemplate(DistMarg, BaseGaussianNoise):
             or self.marginalize_distance
             or self.marginalize_phase
         ):
-            logger.info(
-                "Cannot use single template model inside of"
-                "multi_signal if marginalizations are enabled"
+            raise ValueError(
+                f"Cannot use {type(self).__name__} inside of multi_signal "
+                "if marginalizations are enabled"
             )
         return [type(self)]
 
