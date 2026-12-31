@@ -36,7 +36,7 @@ from pycbc import pnutils
 from pycbc.filter import overlap
 from pycbc.types import complex64, zeros
 from pycbc.waveform import get_fd_waveform, get_waveform_filter
-from pycbc.waveform.spa_tmplt import findchirp_chirptime
+from pycbc.waveform.spa_tmplt import findchirp_chirptime, spa_tmplt
 
 _scheme, _context = parse_args_all_schemes("Waveform")
 
@@ -100,6 +100,111 @@ class TestSPAtmplt(unittest.TestCase):
                                 f"checked m1: {m1} m2:: {m2} s1z: {s1} s2z: {s2}] "
                                 f"overlap = {o}, diff = {diff}"
                             )
+
+    def test_spatmplt_sequence_and_edge_cases(self):
+        """Verify spa_tmplt sequence API and edge cases."""
+        from pycbc.types import FrequencySeries
+        from pycbc.waveform.spa_tmplt_cpu import (
+            spa_tmplt_engine,
+            spa_tmplt_inline_sequence,
+        )
+
+        # Sequence API vs uniform SPAtmplt filter on identical frequencies
+        delta_f = 1.0 / 64.0
+        f_lower = 25.0
+        out = zeros(16385, dtype=complex64)
+        with self.context:
+            hp_grid = get_waveform_filter(
+                out,
+                mass1=10.0,
+                mass2=1.4,
+                spin1z=0.3,
+                spin2z=-0.1,
+                delta_f=delta_f,
+                f_lower=f_lower,
+                approximant="SPAtmplt",
+                amplitude_order=0,
+                spin_order=-1,
+                phase_order=-1,
+            )
+        freqs = hp_grid.sample_frequencies.numpy().astype(numpy.float32)
+        nz = numpy.nonzero(hp_grid.numpy())[0]
+        hp_seq = spa_tmplt(
+            mass1=10.0,
+            mass2=1.4,
+            spin1z=0.3,
+            spin2z=-0.1,
+            distance=1.0,
+            phase_order=-1,
+            spin_order=-1,
+            sample_points=freqs[nz],
+        )
+        grid_nz = hp_grid.numpy()[nz]
+        ov = numpy.real(numpy.vdot(grid_nz, hp_seq)) / (
+            numpy.linalg.norm(grid_nz) * numpy.linalg.norm(hp_seq)
+        )
+        self.assertAlmostEqual(1.0, float(ov), places=4)
+
+        # Empty (N=0) and single-element (N=1) sequence calls
+        f0 = numpy.array([], dtype=numpy.float32)
+        h0 = numpy.array([], dtype=numpy.complex64)
+        spa_tmplt_inline_sequence(
+            1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0, f0, h0
+        )
+        self.assertEqual(h0.shape, (0,))
+
+        f1 = numpy.array([50.0], dtype=numpy.float32)
+        h1 = numpy.zeros(1, dtype=numpy.complex64)
+        spa_tmplt_inline_sequence(
+            1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0, f1, h1
+        )
+        self.assertTrue(numpy.all(numpy.isfinite(h1)) and abs(h1[0]) > 0)
+
+        # Output buffer shorter than input raises ValueError
+        f_short_test = numpy.linspace(20.0, 200.0, 16, dtype=numpy.float32)
+        h_too_short = numpy.zeros(8, dtype=numpy.complex64)
+        with self.assertRaises(ValueError):
+            spa_tmplt_inline_sequence(
+                1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0,
+                f_short_test, h_too_short,
+            )
+
+        # Non-contiguous slice handling in sequence API
+        f_full = numpy.linspace(20.0, 200.0, 128, dtype=numpy.float32)
+        h_full = numpy.zeros(128, dtype=numpy.complex64)
+        f_strided = f_full[::2]
+        h_strided = h_full[::2]
+        spa_tmplt_inline_sequence(
+            1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0,
+            f_strided, h_strided,
+        )
+        h_contig = numpy.zeros(64, dtype=numpy.complex64)
+        spa_tmplt_inline_sequence(
+            1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0,
+            numpy.ascontiguousarray(f_strided), h_contig,
+        )
+        numpy.testing.assert_allclose(h_strided, h_contig, rtol=1e-4, atol=1e-6)
+
+        # Verify zero starting index in spa_tmplt_engine
+        fs_k0 = FrequencySeries(numpy.zeros(64, dtype=numpy.complex64), delta_f=1.0)
+        spa_tmplt_engine(
+            fs_k0, 0, -1, 1.0, 1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0
+        )
+        self.assertTrue(numpy.all(numpy.isfinite(fs_k0.numpy()[1:])))
+
+        # Non-contiguous output in spa_tmplt_engine
+        fs_full = numpy.zeros(128, dtype=numpy.complex64)
+        fs_strided = FrequencySeries(fs_full[::2], delta_f=1.0, copy=False)
+        spa_tmplt_engine(
+            fs_strided, 20, -1, 1.0, 1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0
+        )
+        fs_contig = FrequencySeries(numpy.zeros(64, dtype=numpy.complex64), delta_f=1.0)
+        spa_tmplt_engine(
+            fs_contig, 20, -1, 1.0, 1e-4, 0.1, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 0.1, 1.0, 1.0
+        )
+        numpy.testing.assert_allclose(
+            fs_strided.numpy(), fs_contig.numpy(), rtol=1e-3, atol=1e-5
+        )
 
 
 class TestChirpTime(unittest.TestCase):

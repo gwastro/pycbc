@@ -14,13 +14,115 @@
 #  along with with program see the file COPYING. If not, write to the
 #  Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston,
 #  MA  02111-1307  USA
-cimport numpy, cython
+cimport cython
+cimport numpy
+from cython.parallel cimport prange
+from libc.math cimport cbrt, log, logf, sqrtf
 import numpy
-import lal
-import pycbc
-from pycbc.types import Array, float32, FrequencySeries
+from pycbc.scheme import mgr as _scheme_mgr
+from pycbc.types import FrequencySeries, float32
 from pycbc.waveform.spa_tmplt import spa_tmplt_precondition
-from libc.math cimport cbrt, log, M_PI, M_PI_2, M_PI_4, floor, fabs
+
+# Minimum sample count to engage OpenMP parallelization so tiny templates
+# incur zero thread fork/join overhead.
+cdef Py_ssize_t _OMP_INLINE_THRESHOLD = 16384
+cdef Py_ssize_t _OMP_SEQ_THRESHOLD = 4096
+
+# Declared in a C++ verbatim block so it is implicitly noexcept and
+# nogil-callable across both Cython 0.29.21+ and Cython 3.x with zero warnings.
+cdef extern from *:
+    """
+    #include <cmath>
+    #ifndef M_PI
+    #define M_PI 3.14159265358979323846
+    #endif
+    #ifndef M_PI_2
+    #define M_PI_2 1.57079632679489661923
+    #endif
+    #ifndef M_PI_4
+    #define M_PI_4 0.78539816339744830962
+    #endif
+
+    static inline void _spa_bin_kernel(
+        float v,
+        float logv,
+        float amp,
+        float pfaN,
+        float pfa2,
+        float pfa3,
+        float pfa4,
+        float pfa5,
+        float pfl5,
+        float pfa6_adj,
+        float pfl6,
+        float pfa7,
+        float* out_re,
+        float* out_im
+    ) {
+        const float pi = (float)M_PI;
+        const float pi_2 = (float)M_PI_2;
+        const float pi_4 = (float)M_PI_4;
+        const float two_pi = (float)(2.0 * M_PI);
+        const float inv_two_pi = (float)(1.0 / (2.0 * M_PI));
+        const float c1 = 1.273239545f;
+        const float c2 = 0.405284735f;
+        const float c3 = 0.225f;
+
+        float v2 = v * v;
+        float v5 = v2 * v2 * v;
+
+        float phasing = pfa7 * v;
+        phasing = (phasing + pfa6_adj + pfl6 * logv) * v;
+        phasing = (phasing + pfa5 + pfl5 * logv) * v;
+        phasing = (phasing + pfa4) * v;
+        phasing = (phasing + pfa3) * v;
+        phasing = (phasing + pfa2) * v2 + 1.0f;
+
+        phasing = phasing * pfaN / v5 - pi_4;
+        phasing -= std::nearbyintf(phasing * inv_two_pi) * two_pi;
+
+        float sinp = c1 * phasing - c2 * phasing * std::fabs(phasing);
+        sinp = c3 * (sinp * std::fabs(sinp) - sinp) + sinp;
+
+        phasing += pi_2;
+        if (phasing > pi) {
+            phasing -= two_pi;
+        }
+
+        float cosp = c1 * phasing - c2 * phasing * std::fabs(phasing);
+        cosp = c3 * (cosp * std::fabs(cosp) - cosp) + cosp;
+
+        out_re[0] = cosp * amp;
+        out_im[0] = -sinp * amp;
+    }
+    """
+    void _spa_bin_kernel(
+        float v,
+        float logv,
+        float amp,
+        float pfaN,
+        float pfa2,
+        float pfa3,
+        float pfa4,
+        float pfa5,
+        float pfl5,
+        float pfa6_adj,
+        float pfl6,
+        float pfa7,
+        float* out_re,
+        float* out_im,
+    ) nogil
+
+
+cdef inline int _get_num_threads():
+    cdef int nthreads = 1
+    state = getattr(_scheme_mgr, "state", None)
+    if state is not None:
+        nthreads = int(getattr(state, "num_threads", 1))
+    if nthreads < 1:
+        nthreads = 1
+    return nthreads
+
 
 # Precompute cbrt(f) ###########################################################
 
@@ -51,64 +153,101 @@ def get_log(vmax, delta):
         _logv_vec = logv_lookup(vmax, delta)
     return _logv_vec
 
+
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.cdivision(True)
-cdef spa_tmplt_inline(float piM, float pfaN,
-                      float pfa2, float pfa3,
-                      float pfa4, float pfa5,
-                      float pfl5, float pfa6,
-                      float pfl6, float pfa7,
-                      float ampc, int kmin,
-                      numpy.ndarray[numpy.float32_t, ndim=1] _logv_vec,
-                      numpy.ndarray[numpy.float32_t, ndim=1] _cbrt_vec,
-                      numpy.ndarray[numpy.float32_t, ndim=1] _kfac,
-                      numpy.ndarray[numpy.complex64_t, ndim=1] _htilde,
-                      ):
-    cdef float piM13 = cbrt(piM)
-    cdef float logpiM13 = log(piM13)
-    cdef float log4 = log(4.)
-    cdef float two_pi = 2 * M_PI
-    cdef float v, logv, v5, phasing, amp
+cdef void spa_tmplt_inline(float piM, float pfaN,
+                           float pfa2, float pfa3,
+                           float pfa4, float pfa5,
+                           float pfl5, float pfa6,
+                           float pfl6, float pfa7,
+                           float ampc, Py_ssize_t kmin,
+                           numpy.ndarray[numpy.float32_t, ndim=1] _logv_vec,
+                           numpy.ndarray[numpy.float32_t, ndim=1] _cbrt_vec,
+                           numpy.ndarray[numpy.float32_t, ndim=1] _kfac,
+                           numpy.ndarray[numpy.complex64_t, ndim=1] _htilde,
+                           ) except *:
+    cdef Py_ssize_t xmax = _htilde.shape[0]
+    if xmax <= 0:
+        return
+    if (
+        kmin < 0
+        or _kfac.shape[0] < xmax
+        or _cbrt_vec.shape[0] < kmin + xmax
+        or _logv_vec.shape[0] < kmin + xmax
+    ):
+        raise ValueError("Input precomputed arrays are too short for htilde/kmin")
 
-    cdef float complex* htilde = &_htilde[0]
-    cdef float* kfac = &_kfac[0]
-    cdef float* cbrt_vec = &_cbrt_vec[kmin]
-    cdef float* logv_vec = &_logv_vec[kmin]
-    cdef unsigned int i, xmax = _htilde.shape[0]
+    cdef double piM13_d = cbrt(<double>piM)
+    cdef float piM13 = <float>piM13_d
+    cdef float logpiM13 = <float>log(piM13_d)
+    cdef float pfa6_adj = <float>(<double>pfa6 + <double>pfl6 * log(4.0))
+    cdef float inv3 = <float>(1.0 / 3.0)
+    cdef int nthreads = _get_num_threads()
+    cdef Py_ssize_t i
+    cdef float v, logv, amp, re_val, im_val
 
-    for i in range(xmax):
-        v = piM13 * cbrt_vec[i]
-        logv = logv_vec[i] * 1.0/3.0 + logpiM13
-        amp = ampc * kfac[i]
-        v5 = v * v * v * v * v
+    cdef float* htilde_f
+    cdef float* kfac
+    cdef float* cbrt_vec
+    cdef float* logv_vec
 
-        phasing = pfa7 * v
-        phasing = (phasing + pfa6 + pfl6 * (logv + log4) ) * v
-        phasing = (phasing + pfa5 + pfl5 * logv) * v
-        phasing = (phasing + pfa4) * v
-        phasing = (phasing + pfa3) * v
-        phasing = (phasing + pfa2) * v * v + 1
+    cdef const float[:] logv_mv
+    cdef const float[:] cbrt_mv
+    cdef const float[:] kfac_mv
+    cdef float complex[:] htilde_mv
 
-        phasing = phasing * pfaN / v5 - M_PI_4
-        phasing -= <int>(phasing / two_pi) * two_pi
+    if (
+        _htilde.flags.c_contiguous
+        and _kfac.flags.c_contiguous
+        and _cbrt_vec.flags.c_contiguous
+        and _logv_vec.flags.c_contiguous
+    ):
+        htilde_f = <float*>&_htilde[0]
+        kfac = &_kfac[0]
+        cbrt_vec = &_cbrt_vec[kmin]
+        logv_vec = &_logv_vec[kmin]
 
-        if (phasing < -M_PI):
-            phasing += two_pi
-        if (phasing > M_PI):
-            phasing -= two_pi
+        if nthreads > 1 and xmax >= _OMP_INLINE_THRESHOLD:
+            for i in prange(xmax, nogil=True, schedule="static", num_threads=nthreads):
+                v = piM13 * cbrt_vec[i]
+                logv = logv_vec[i] * inv3 + logpiM13
+                amp = ampc * kfac[i]
+                _spa_bin_kernel(
+                    v, logv, amp,
+                    pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                    &htilde_f[2 * i], &htilde_f[2 * i + 1],
+                )
+        else:
+            with nogil:
+                for i in range(xmax):
+                    v = piM13 * cbrt_vec[i]
+                    logv = logv_vec[i] * inv3 + logpiM13
+                    amp = ampc * kfac[i]
+                    _spa_bin_kernel(
+                        v, logv, amp,
+                        pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                        &htilde_f[2 * i], &htilde_f[2 * i + 1],
+                    )
+    else:
+        logv_mv = _logv_vec
+        cbrt_mv = _cbrt_vec
+        kfac_mv = _kfac
+        htilde_mv = _htilde
+        with nogil:
+            for i in range(xmax):
+                v = piM13 * cbrt_mv[kmin + i]
+                logv = logv_mv[kmin + i] * inv3 + logpiM13
+                amp = ampc * kfac_mv[i]
+                _spa_bin_kernel(
+                    v, logv, amp,
+                    pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                    &re_val, &im_val,
+                )
+                htilde_mv[i].real = re_val
+                htilde_mv[i].imag = im_val
 
-        sinp = 1.273239545 * phasing - .405284735 * phasing * fabs(phasing)
-        sinp = .225 * (sinp * fabs(sinp) - sinp) + sinp
-
-        phasing += M_PI_2
-        if phasing > M_PI:
-            phasing -= two_pi
-
-        cosp = 1.273239545 * phasing - .405284735 * phasing * fabs(phasing)
-        cosp = .225 * (cosp * fabs(cosp) - cosp) + cosp
-
-        htilde[i] = (cosp - sinp * 1j) * amp
 
 @cython.wraparound(False)
 @cython.boundscheck(False)
@@ -122,55 +261,82 @@ def spa_tmplt_inline_sequence(float piM, float pfaN,
                       numpy.ndarray[numpy.float32_t, ndim=1] _fvals,
                       numpy.ndarray[numpy.complex64_t, ndim=1] _htilde,
                       ):
-    cdef float piM13 = cbrt(piM)
-    cdef float logpiM13 = log(piM13)
-    cdef float log4 = log(4.)
-    cdef float two_pi = 2 * M_PI
-    cdef float v, logv, v5, phasing, amp
+    cdef Py_ssize_t xmax = _fvals.shape[0]
+    if xmax <= 0:
+        return
+    if _htilde.shape[0] < xmax:
+        raise ValueError("Output array _htilde is shorter than _fvals")
 
-    cdef float complex* htilde = &_htilde[0]
-    cdef float* fvals = &_fvals[0]
-    cdef unsigned int xmax = len(_fvals)
+    cdef double piM13_d = cbrt(<double>piM)
+    cdef float logpiM13 = <float>log(piM13_d)
+    cdef float pfa6_adj = <float>(<double>pfa6 + <double>pfl6 * log(4.0))
+    cdef float inv3 = <float>(1.0 / 3.0)
+    cdef int nthreads = _get_num_threads()
+    cdef Py_ssize_t i
+    cdef double f13_d
+    cdef float f, v, logv, amp, re_val, im_val
 
-    for i in range(xmax):
-        f = fvals[i]
-        v = piM13 * f ** (1.0/3.0)
-        logv = log(f) * 1.0/3.0 + logpiM13
-        amp = ampc * f ** (-7.0/6.0)
-        v5 = v * v * v * v * v
+    cdef float* htilde_f
+    cdef float* fvals
 
-        phasing = pfa7 * v
-        phasing = (phasing + pfa6 + pfl6 * (logv + log4) ) * v
-        phasing = (phasing + pfa5 + pfl5 * logv) * v
-        phasing = (phasing + pfa4) * v
-        phasing = (phasing + pfa3) * v
-        phasing = (phasing + pfa2) * v * v + 1
+    cdef const float[:] fvals_mv
+    cdef float complex[:] htilde_mv
 
-        phasing = phasing * pfaN / v5 - M_PI_4
-        phasing -= <int>(phasing / two_pi) * two_pi
+    if _fvals.flags.c_contiguous and _htilde.flags.c_contiguous:
+        htilde_f = <float*>&_htilde[0]
+        fvals = &_fvals[0]
 
-        if (phasing < -M_PI):
-            phasing += two_pi
-        if (phasing > M_PI):
-            phasing -= two_pi
+        if nthreads > 1 and xmax >= _OMP_SEQ_THRESHOLD:
+            for i in prange(xmax, nogil=True, schedule="static", num_threads=nthreads):
+                f = fvals[i]
+                f13_d = cbrt(<double>f)
+                v = <float>(piM13_d * f13_d)
+                logv = logf(f) * inv3 + logpiM13
+                amp = ampc / (f * sqrtf(<float>f13_d))
+                _spa_bin_kernel(
+                    v, logv, amp,
+                    pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                    &htilde_f[2 * i], &htilde_f[2 * i + 1],
+                )
+        else:
+            with nogil:
+                for i in range(xmax):
+                    f = fvals[i]
+                    f13_d = cbrt(<double>f)
+                    v = <float>(piM13_d * f13_d)
+                    logv = logf(f) * inv3 + logpiM13
+                    amp = ampc / (f * sqrtf(<float>f13_d))
+                    _spa_bin_kernel(
+                        v, logv, amp,
+                        pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                        &htilde_f[2 * i], &htilde_f[2 * i + 1],
+                    )
+    else:
+        fvals_mv = _fvals
+        htilde_mv = _htilde
+        with nogil:
+            for i in range(xmax):
+                f = fvals_mv[i]
+                f13_d = cbrt(<double>f)
+                v = <float>(piM13_d * f13_d)
+                logv = logf(f) * inv3 + logpiM13
+                amp = ampc / (f * sqrtf(<float>f13_d))
+                _spa_bin_kernel(
+                    v, logv, amp,
+                    pfaN, pfa2, pfa3, pfa4, pfa5, pfl5, pfa6_adj, pfl6, pfa7,
+                    &re_val, &im_val,
+                )
+                htilde_mv[i].real = re_val
+                htilde_mv[i].imag = im_val
 
-        sinp = 1.273239545 * phasing - .405284735 * phasing * fabs(phasing)
-        sinp = .225 * (sinp * fabs(sinp) - sinp) + sinp
-
-        phasing += M_PI_2
-        if phasing > M_PI:
-            phasing -= two_pi
-
-        cosp = 1.273239545 * phasing - .405284735 * phasing * fabs(phasing)
-        cosp = .225 * (cosp * fabs(cosp) - cosp) + cosp
-
-        htilde[i] = (cosp - sinp * 1j) * amp
 
 def spa_tmplt_engine(htilde,  kmin,  phase_order, delta_f, piM,  pfaN,
                     pfa2,  pfa3,  pfa4,  pfa5,  pfl5,
                     pfa6,  pfl6,  pfa7, amp_factor):
     """ Calculate the spa tmplt phase
     """
+    if len(htilde) == 0:
+        return
     kfac = spa_tmplt_precondition(len(htilde), delta_f, kmin).data
     cbrt_vec = get_cbrt(len(htilde)*delta_f + kmin, delta_f).data
     logv_vec = get_log(len(htilde)*delta_f + kmin, delta_f).data
