@@ -22,6 +22,10 @@ jobs:
             --include-fragments
             -E
             --require-https
+            --host-concurrency 2
+            --host-request-interval 1s
+            --max-retries 5
+            --retry-wait-time 5
             ./*.md
             ./**/*.rst
 
